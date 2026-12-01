@@ -49,5 +49,6 @@ Serve a repeat outfit suggestion on the same day from a server cache, so the sam
 - Manual: none.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
 
 ## Handoff
