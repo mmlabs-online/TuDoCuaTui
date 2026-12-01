@@ -48,5 +48,7 @@ Split of F-706.6 (plan.md "Split proposal", approved by Ming 2026-12-01, M-52). 
 - Manual (Ming): approve a real pending account and add credits on production.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
+Merge approved (2026-12-01, batch 2026-12-01-1)
 
 ## Handoff
