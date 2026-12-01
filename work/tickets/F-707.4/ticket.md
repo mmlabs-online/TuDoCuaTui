@@ -47,5 +47,7 @@ Let the user pick an occasion in the outfits modal and call the AI only when the
 - Manual: one-off Playwright check at 390px/dark.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
+Merge approved (2026-12-01, batch 2026-12-01-1)
 
 ## Handoff
