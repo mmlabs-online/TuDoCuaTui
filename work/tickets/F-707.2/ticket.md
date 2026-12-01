@@ -47,5 +47,6 @@ Make the server's suggestion route accept a validated occasion and refuse more t
 - Manual: none.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
 
 ## Handoff
