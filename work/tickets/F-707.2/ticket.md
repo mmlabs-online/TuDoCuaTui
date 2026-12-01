@@ -13,8 +13,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-01T04:47:20Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/116 |
 
 ## Goal
 Make the server's suggestion route accept a validated occasion and refuse more than 20 candidates, so token use is bounded on the server and not only in the client.
@@ -50,3 +50,9 @@ Make the server's suggestion route accept a validated occasion and refuse more t
 Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
 
 ## Handoff
+
+### 2026-12-01 — claude — DONE
+- Done: batch 2026-12-01-1 ticket 2/5. No consult (Areas security, data). Plan READY, approved in the batch round (defaults); attempt 1 implemented; reviewer PASS (incl. Postgres test run 2485/2485); security audit PASS, no 🔴; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/116.
+- In progress / next: tier high → Ming merges #116 (the batch stops and waits: F-707.3 and F-707.4 build on it). Then `/run-batch --resume`.
+- Gotchas: cap parity check is a hard-coded 20 in outfitSuggest.test.ts (client import broke the server typecheck); F-707.3 must build its cache key from parsed.value.occasion with the same hash shape.
+- Usage: agents — 1 planner, 1 implementer, 1 reviewer, 1 security auditor; ≈ 250k subagent tokens.
