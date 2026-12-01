@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-01T04:19:58Z |
 | PR | — |
 
 ## Goal
@@ -48,6 +48,7 @@ Give the owner one screen to manage the shared AI key, grant settings, manual cr
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) — M-52.
+Plan approved (2026-12-01), including the split (F-706.6.2 created) and assumptions 2–4 of M-52.
 
 ## Handoff
 
