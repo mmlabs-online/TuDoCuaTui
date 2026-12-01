@@ -103,7 +103,7 @@ describe("spend meter (no database)", () => {
     expect(spendPricesSrc).not.toMatch(re);
   });
 
-  it("only app.js imports spend.js (F-706.4); only spend.js imports spendPrices.js; only spend.js and db.js mention withSpendMeter", () => {
+  it("only app.js imports spend.js (the AI spend cap, F-706.4, and the default meter for GET /api/admin/spend, F-706.5); only spend.js imports spendPrices.js; only spend.js and db.js mention withSpendMeter", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
