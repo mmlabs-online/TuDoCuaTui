@@ -106,7 +106,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | BUG-008 | Stale "Tiếp tục với" list after a retry, and no re-list after a join-lookup sign-out | MERGED | P2 | XS | ui, security | — | plan-approval | 1 | 2026-11-23 |
 | BUG-009 | Editor test "a result for a replaced photo is ignored" fails intermittently | MERGED | P2 | XS | architecture | — | none | 2 | 2026-11-19 |
 | F-705 | Sticker spike on 10 hard items | BACKLOG | P1 | M | architecture, security | — | none | 0 | 2026-11-22 |
-| F-706.6 | Owner admin screen for the shared key, grants and approvals | BACKLOG | P1 | M | ui, ux, security | F-706.3, F-706.5 | plan-approval | 0 | 2026-11-22 |
+| F-706.6 | Owner admin screen for the shared key, grants and approvals | PLANNING | P1 | M | ui, ux, security | F-706.3, F-706.5 | plan-approval | 0 | 2026-12-01 |
 | F-707.2 | Suggest route accepts the occasion and enforces 20 candidates | BACKLOG | P1 | S | security, data | F-707.1 | plan-approval | 0 | 2026-11-22 |
 | F-707.3 | Same-day suggestion cache in Postgres | BACKLOG | P1 | M | db, security, data | F-707.2 | plan-approval | 0 | 2026-11-22 |
 | F-707.4 | Occasion picker; AI runs only on an explicit tap | BACKLOG | P1 | M | ui, ux, data | F-707.3 | none | 0 | 2026-11-22 |
