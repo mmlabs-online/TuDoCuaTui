@@ -1,11 +1,17 @@
+import { useState } from "react";
+
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import type { AiAdminClient } from "@/data/aiAdmin";
 import { ADMIN_COPY as COPY } from "./copy";
+import { CreditsSection } from "./CreditsSection";
+import { GrantSettingsSection } from "./GrantSettingsSection";
 import { KeysSection } from "./KeysSection";
+import { PendingSection } from "./PendingSection";
 import { SpendSection } from "./SpendSection";
 
 export function AdminModal({ client, onClose }: { client: AiAdminClient; onClose: () => void }) {
+  const [prefill, setPrefill] = useState<{ userId: string; nonce: number } | null>(null);
   return (
     <Modal wide onClose={onClose}>
       <div className="modal-header">
@@ -19,6 +25,12 @@ export function AdminModal({ client, onClose }: { client: AiAdminClient; onClose
       </div>
       <div className="admin-body">
         <SpendSection client={client} />
+        <PendingSection
+          client={client}
+          onAddCredits={(userId) => setPrefill((p) => ({ userId, nonce: (p?.nonce ?? 0) + 1 }))}
+        />
+        <CreditsSection client={client} prefill={prefill} />
+        <GrantSettingsSection client={client} />
         <KeysSection client={client} />
       </div>
     </Modal>
