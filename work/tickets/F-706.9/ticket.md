@@ -13,8 +13,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-11-24 |
-| Claimed by | claude@2026-12-01T06:46:38Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/117 |
 
 ## Goal
 Give the signed-in user one read endpoint with their credit balance, the cost of each AI action, whether they wait for welcome approval and whether the app-wide cap is reached, so the credit UI (F-706.7) can show it before a tap.
@@ -49,3 +49,9 @@ Split from F-706.4 (slice 2 of `work/tickets/F-706.4/plan.md`, approved by Ming 
 Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
 
 ## Handoff
+
+### 2026-12-01 — claude — DONE
+- Done: batch 2026-12-01-1 ticket 3/5. Consult software-architect; plan READY, approved in the batch round (defaults); attempt 1 implemented; reviewer PASS (Postgres run 2505/2505); security audit PASS with one 🟡 (log field order) carried as a follow-up; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/117.
+- In progress / next: tier high → Ming merges #117; batch stops and waits, then `/run-batch --resume` (F-707.3, F-707.4).
+- Gotchas: createApp replaces null ai.credits/spend/appKeys with pool defaults, so the 503 db_unavailable tests run with pool null; F-706.7 must not expect rate_limited from this route.
+- Usage: agents — 1 consult, 1 planner, 1 implementer, 1 reviewer, 1 security auditor; ≈ 330k subagent tokens.
