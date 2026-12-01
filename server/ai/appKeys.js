@@ -1,7 +1,7 @@
 // @ts-check
 // App-wide shared AI keys (F-706.3, D52).
 // Owner-only storage, replacement and testing of one shared key per provider (Claude, Gemini, OpenAI).
-// Plaintext keys never leave this module except through open() (F-706.4, to the provider adapter): responses
+// has() is an existence check (no decrypt). Plaintext keys never leave this module except through open() (F-706.4, to the provider adapter): responses
 // carry masked hints only, and logs never carry keys or hints.
 import { withAppKeys } from "../db.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
@@ -100,6 +100,25 @@ export function createAppKeyStore(pool, kek, { fetch = globalThis.fetch } = {}) 
         await client.query("delete from ai_app_keys where provider = $1", [provider]);
       });
       return { ok: true };
+    },
+
+    /**
+     * Existence check only (F-706.9): never decrypts. An invalid provider is false without touching the pool.
+     * @param {string} provider
+     * @returns {Promise<boolean>}
+     */
+    async has(provider) {
+      if (!isAppKeyProvider(provider)) return false;
+      return withAppKeys(
+        pool,
+        async (client) => {
+          const res = await client.query("select 1 from ai_app_keys where provider = $1", [
+            provider,
+          ]);
+          return res.rows.length > 0;
+        },
+        { readOnly: true },
+      );
     },
 
     /**
