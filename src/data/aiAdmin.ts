@@ -6,7 +6,13 @@ import { createAuthedFetch, type AuthOptions } from "./authFetch";
 type FetchFn = typeof fetch;
 
 /** Codes only the admin routes add; the shared AI list is mirrored by the server and stays untouched. */
-export const ADMIN_ERROR_CODES = ["forbidden", "not_found"] as const;
+export const ADMIN_ERROR_CODES = [
+  "forbidden",
+  "not_found",
+  "invalid_input",
+  "unknown_user",
+  "grant_key_mismatch",
+] as const;
 export type AdminErrorCode = AiServerErrorCode | (typeof ADMIN_ERROR_CODES)[number] | "network";
 
 const isAdminOnlyCode = (v: unknown): v is (typeof ADMIN_ERROR_CODES)[number] =>
@@ -40,6 +46,25 @@ export interface AdminSpend {
   remainingMicroUsd: number;
 }
 
+export interface AdminGrantSettings {
+  welcomeAmount: number;
+  monthlyAmount: number;
+  updatedAt: string;
+}
+export interface AdminPendingAccount {
+  userId: string;
+  amount: number;
+  createdAt: string;
+}
+export interface AdminApproveResult {
+  status: "approved" | "already_approved";
+  amount: number;
+}
+export interface AdminGrantResult {
+  amount: number;
+  replay: boolean;
+}
+
 export interface AiAdminClient {
   me(): Promise<AdminMe>;
   listKeys(): Promise<AdminKeyInfo[]>;
@@ -47,11 +72,32 @@ export interface AiAdminClient {
   putKey(provider: AdminKeyProvider, apiKey: string): Promise<string>;
   testKey(provider: AdminKeyProvider): Promise<void>;
   spend(): Promise<AdminSpend>;
+  getGrantSettings(): Promise<AdminGrantSettings>;
+  putGrantSettings(s: {
+    welcomeAmount: number;
+    monthlyAmount: number;
+  }): Promise<AdminGrantSettings>;
+  listPending(): Promise<AdminPendingAccount[]>;
+  approvePending(userId: string): Promise<AdminApproveResult>;
+  addCredits(userId: string, amount: number, requestKey: string): Promise<AdminGrantResult>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const bad = () => new AiAdminError(200, "internal");
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+
+const toSettings = (j: unknown): AdminGrantSettings => {
+  if (
+    !isObj(j) ||
+    !isInt(j.welcomeAmount) ||
+    !isInt(j.monthlyAmount) ||
+    typeof j.updatedAt !== "string"
+  )
+    throw bad();
+  return { welcomeAmount: j.welcomeAmount, monthlyAmount: j.monthlyAmount, updatedAt: j.updatedAt };
+};
 
 /** Owner admin routes through the Node API. The key is only ever in the PUT body. */
 export function createHttpAiAdmin(
@@ -99,6 +145,11 @@ export function createHttpAiAdmin(
   const keyPath = (provider: AdminKeyProvider) => {
     if (!isAdminKeyProvider(provider)) throw new AiAdminError(400, "invalid_provider");
     return `/admin/ai-keys/${provider}`;
+  };
+  const userPath = (area: "pending" | "users", id: string) => {
+    if (typeof id !== "string" || !UUID_RE.test(id) || id === NIL_UUID)
+      throw new AiAdminError(400, "invalid_input");
+    return `/admin/credits/${area}/${id}`;
   };
 
   return {
@@ -152,6 +203,38 @@ export function createHttpAiAdmin(
         spentMicroUsd: j.spentMicroUsd,
         remainingMicroUsd: j.remainingMicroUsd,
       };
+    },
+    getGrantSettings: async () => toSettings(await call("GET", "/admin/credits/settings")),
+    putGrantSettings: async ({ welcomeAmount, monthlyAmount }) =>
+      toSettings(await call("PUT", "/admin/credits/settings", { welcomeAmount, monthlyAmount })),
+    listPending: async () => {
+      const j = await call("GET", "/admin/credits/pending");
+      if (!isObj(j) || !Array.isArray(j.accounts)) throw bad();
+      return j.accounts.map((a: unknown) => {
+        if (
+          !isObj(a) ||
+          typeof a.userId !== "string" ||
+          !isInt(a.amount) ||
+          typeof a.createdAt !== "string"
+        )
+          throw bad();
+        return { userId: a.userId, amount: a.amount, createdAt: a.createdAt };
+      });
+    },
+    approvePending: async (userId) => {
+      const j = await call("POST", `${userPath("pending", userId)}/approve`);
+      if (
+        !isObj(j) ||
+        (j.status !== "approved" && j.status !== "already_approved") ||
+        !isInt(j.amount)
+      )
+        throw bad();
+      return { status: j.status, amount: j.amount };
+    },
+    addCredits: async (userId, amount, requestKey) => {
+      const j = await call("POST", `${userPath("users", userId)}/grants`, { amount, requestKey });
+      if (!isObj(j) || !isObj(j.grant) || !isInt(j.grant.amount)) throw bad();
+      return { amount: j.grant.amount, replay: j.replay === true };
     },
   };
 }

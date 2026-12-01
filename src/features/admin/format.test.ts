@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatUsd, periodLabel, spendLevel, spendPercent } from "./format";
+import { dateLabel, formatUsd, periodLabel, spendLevel, spendPercent } from "./format";
 
 describe("formatUsd", () => {
   it("formats micro-USD as dollars with cents", () => {
@@ -33,5 +33,15 @@ describe("periodLabel", () => {
   it("formats YYYY-MM as MM/YYYY and leaves other input alone", () => {
     expect(periodLabel("2026-12")).toBe("12/2026");
     expect(periodLabel("soon")).toBe("soon");
+  });
+});
+
+describe("dateLabel", () => {
+  it("shows the UTC+7 calendar day", () => {
+    expect(dateLabel("2026-11-27T17:30:00Z")).toBe("28/11/2026");
+    expect(dateLabel("2026-11-27T16:59:00Z")).toBe("27/11/2026");
+  });
+  it("returns an empty string for invalid input", () => {
+    expect(dateLabel("soon")).toBe("");
   });
 });

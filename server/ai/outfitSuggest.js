@@ -6,7 +6,7 @@ import { isUuid, SEASONS } from "../validate.js";
 import { cleanText } from "./tagging.js";
 
 export const SUGGEST_LIMITS = {
-  candidates: 40,
+  candidates: 20,
   avoid: 40,
   outfits: 3,
   items: 5,
@@ -14,6 +14,18 @@ export const SUGGEST_LIMITS = {
   name: 60,
   material: 60,
   bodyBytes: 8192,
+};
+
+/** Server copy of src/constants/occasions.ts ids; parity.test.ts keeps the two equal. */
+export const SUGGEST_OCCASIONS = ["di_lam", "di_choi", "hen_ho", "du_tiec", "du_lich"];
+
+/** Fixed English hints for the model, one per occasion id. No user text goes into the prompt. */
+export const OCCASION_PROMPT = {
+  di_lam: "work / office",
+  di_choi: "casual outing",
+  hen_ho: "date",
+  du_tiec: "party",
+  du_lich: "travel",
 };
 
 /** Categories that can be part of an outfit (bikini, other and the deprecated ones are skipped). */
@@ -50,24 +62,27 @@ function uuidList(v, min, max) {
 }
 
 /**
- * Body is exactly {candidateIds, season, weather, avoidIds?}.
+ * Body is {candidateIds, season, weather} plus optional avoidIds and occasion; any other key is bad.
  * @param {unknown} body
- * @returns {{ ok: true, value: { candidateIds: string[], season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[] } } | { ok: false, code: "bad_request" }}
+ * @returns {{ ok: true, value: { candidateIds: string[], season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], occasion: string | null } } | { ok: false, code: "bad_request" }}
  */
 export function parseSuggestBody(body) {
   const bad = /** @type {const} */ ({ ok: false, code: "bad_request" });
   if (!isPlain(body)) return bad;
   const o = /** @type {Record<string, unknown>} */ (body);
-  const keys = Object.keys(o);
-  const withAvoid = keys.includes("avoidIds");
+  const withAvoid = Object.hasOwn(o, "avoidIds");
+  const withOccasion = Object.hasOwn(o, "occasion");
+  const required = ["candidateIds", "season", "weather"];
   if (
-    !hasExactKeys(
-      o,
-      withAvoid
-        ? ["candidateIds", "season", "weather", "avoidIds"]
-        : ["candidateIds", "season", "weather"],
-    )
+    !hasExactKeys(o, [
+      ...required,
+      ...(withAvoid ? ["avoidIds"] : []),
+      ...(withOccasion ? ["occasion"] : []),
+    ])
   ) {
+    return bad;
+  }
+  if (withOccasion && !(typeof o.occasion === "string" && SUGGEST_OCCASIONS.includes(o.occasion))) {
     return bad;
   }
   const candidateIds = uuidList(o.candidateIds, 1, SUGGEST_LIMITS.candidates);
@@ -87,6 +102,7 @@ export function parseSuggestBody(body) {
       season: o.season,
       weather: { cold: w.cold, hot: w.hot, rain: w.rain },
       avoidIds,
+      occasion: withOccasion ? /** @type {string} */ (o.occasion) : null,
     },
   };
 }
@@ -120,10 +136,10 @@ function daysSince(lastWorn, today) {
 
 /**
  * @param {Candidate[]} candidates in the order aliases are assigned
- * @param {{ season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], today: string }} ctx
+ * @param {{ season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], today: string, occasion?: string | null }} ctx
  * @returns {{ prompt: string, aliases: Record<string, string> }} aliases maps "i1" -> real id
  */
-export function buildSuggestPrompt(candidates, { season, weather, avoidIds, today }) {
+export function buildSuggestPrompt(candidates, { season, weather, avoidIds, today, occasion }) {
   /** @type {Record<string, string>} */
   const aliases = {};
   const avoid = new Set(avoidIds);
@@ -146,6 +162,9 @@ export function buildSuggestPrompt(candidates, { season, weather, avoidIds, toda
     `Pick up to ${SUGGEST_LIMITS.outfits} different outfits to wear today from the wardrobe items below, ` +
     "by calling the tool once.\n" +
     `Today: season ${season}; weather cold=${weather.cold}, hot=${weather.hot}, rain=${weather.rain}.\n` +
+    (occasion && Object.hasOwn(OCCASION_PROMPT, occasion)
+      ? `Occasion: ${OCCASION_PROMPT[/** @type {keyof typeof OCCASION_PROMPT} */ (occasion)]} (${occasion}). Prefer items that suit it.\n`
+      : "") +
     "Rules:\n" +
     "- Each outfit is either exactly one of dress / set / ao_dai, or one top plus one bottom.\n" +
     "- Optionally add at most one shoes, one outer and one accessory. Never more than " +

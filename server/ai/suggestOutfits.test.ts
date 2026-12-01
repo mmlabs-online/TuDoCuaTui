@@ -261,6 +261,44 @@ describe("shared key and credits", () => {
     expect(s.state.fetches).toHaveLength(1);
   });
 
+  it("outgoing provider payload is text only, without and with occasion", async () => {
+    for (const extra of [{}, { occasion: "hen_ho" }]) {
+      const s = await start();
+      expect((await post(s.base, { ...BODY, ...extra })).status).toBe(200);
+      const raw = String(s.state.fetches[0].init.body);
+      const sent = JSON.parse(raw) as { contents: { parts: Record<string, unknown>[] }[] };
+      expect(sent.contents.length).toBeGreaterThan(0);
+      for (const c of sent.contents) {
+        for (const part of c.parts) expect(Object.keys(part)).toEqual(["text"]);
+      }
+      for (const w of ["inline_data", "inlineData", "file_data", "fileData", "image/", "/9j/"]) {
+        expect(raw).not.toContain(w);
+      }
+    }
+  });
+
+  it("occasion is accepted, appears in the sent prompt, and costs 1 credit", async () => {
+    const s = await start();
+    const res = await post(s.base, { ...BODY, occasion: "du_tiec" });
+    expect(res.status).toBe(200);
+    expect(String(s.state.fetches[0].init.body)).toContain("Occasion: party (du_tiec)");
+    expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
+    expect(s.credits.state.balance).toBe(999);
+  });
+
+  it("replay same key with a different occasion -> 400; same occasion -> stored result, one call", async () => {
+    const s = await start();
+    const body = { ...BODY, occasion: "di_lam" };
+    const a = await post(s.base, body, {}, "op-occ");
+    const first = await a.json();
+    const b = await post(s.base, body, {}, "op-occ");
+    expect([b.status, await b.json()]).toEqual([200, first]);
+    expect(s.state.fetches).toHaveLength(1);
+    const c = await post(s.base, { ...BODY, occasion: "di_choi" }, {}, "op-occ");
+    expect([c.status, await err(c)]).toEqual([400, "bad_request"]);
+    expect(s.state.fetches).toHaveLength(1);
+  });
+
   it("refunded key replays the stored error code, no second call", async () => {
     const s = await start({ fetch: () => new Response("{}", { status: 500 }) });
     const a = await post(s.base, BODY, {}, "op-2");
@@ -322,6 +360,24 @@ describe("candidates", () => {
     expect(sql).toContain("status = 'active'");
     expect(sql).toContain("items_with_stats");
     expect(params).toEqual([OWNER_A, BODY.candidateIds, SUGGEST_CATEGORIES]);
+  });
+
+  it("21 candidate ids -> 400 before any DB query or reserve; 20 -> 200 with aliases i1..i20 and no i21", async () => {
+    const wardrobe = Array.from({ length: 20 }, (_, i) =>
+      row(i + 1, i % 2 === 0 ? "top" : "bottom"),
+    );
+    const s = await start({ wardrobe });
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => uid(i + 1));
+    const over = await post(s.base, { ...BODY, candidateIds: ids(21) });
+    expect([over.status, await err(over)]).toEqual([400, "bad_request"]);
+    expect(s.state.queries).toHaveLength(0);
+    expect(s.credits.log).toEqual([]);
+    expect(s.state.fetches).toHaveLength(0);
+    const ok = await post(s.base, { ...BODY, candidateIds: ids(20) });
+    expect(ok.status).toBe(200);
+    const sent = String(s.state.fetches[0].init.body);
+    expect(sent).toContain('\\"alias\\":\\"i20\\"');
+    expect(sent).not.toContain("i21");
   });
 
   it("ids the DB does not return never reach the prompt", async () => {
@@ -445,6 +501,9 @@ describe("request guards", () => {
       [{ ...BODY, extra: 1 }, {}, 400, "bad_request"],
       [{ ...BODY, candidateIds: [] }, {}, 400, "bad_request"],
       [{ ...BODY, season: "Đông" }, {}, 400, "bad_request"],
+      [{ ...BODY, occasion: "Đi làm" }, {}, 400, "bad_request"],
+      [{ ...BODY, occasion: null }, {}, 400, "bad_request"],
+      [{ ...BODY, occasion: "party" }, {}, 400, "bad_request"],
       ["{not json", {}, 400, "invalid_json"],
       [BODY, { "Content-Type": "text/plain" }, 415, "unsupported_media_type"],
       [{ ...BODY, pad: "x".repeat(9000) }, {}, 413, "payload_too_large"],
