@@ -16,6 +16,8 @@ import { FilterBar } from "@/features/items/FilterBar";
 import { ItemGrid } from "@/features/items/ItemGrid";
 import { StatsRow } from "@/features/items/StatsRow";
 import { useItemFilters } from "@/features/items/useItemFilters";
+import { AdminModal } from "@/features/admin/AdminModal";
+import { useIsOwner } from "@/features/admin/useIsOwner";
 import { Header } from "@/features/layout/Header";
 import { AiSettingsModal } from "@/features/settings/AiSettingsModal";
 import { LAYOUT_COPY } from "@/features/layout/copy";
@@ -23,6 +25,7 @@ import { Hero } from "@/features/layout/Hero";
 import { Btn } from "@/components/Btn";
 import { Confirm } from "@/components/Confirm";
 import { Toast, useToast } from "@/components/Toast";
+import { createHttpAiAdmin } from "@/data/aiAdmin";
 import { createHttpAiOutfits } from "@/data/aiOutfits";
 import { createHttpAiSettings } from "@/data/aiSettings";
 import { createHttpAiTagger } from "@/data/aiTagging";
@@ -58,6 +61,12 @@ function App({
     () => createHttpWeather(undefined, undefined, { getToken, onAuthLost }),
     [], // same injection as aiClient
   );
+  const aiAdmin = useMemo(
+    () => createHttpAiAdmin(undefined, undefined, { getToken, onAuthLost }),
+    [], // same injection as aiClient
+  );
+  const isOwner = useIsOwner(aiAdmin);
+  const [adminOpen, setAdminOpen] = useState(false);
   const { items, loading } = wardrobe;
   const locationOptions = wardrobe.locations;
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === "dark");
@@ -134,6 +143,7 @@ function App({
           onExport={() => setExportOpen(true)}
           onAdd={openNew}
           onSettings={() => setSettingsOpen(true)}
+          onAdmin={isOwner ? () => setAdminOpen(true) : undefined}
           onSignOut={onSignOut}
         />
 
@@ -333,6 +343,9 @@ function App({
               setAiSettingsRev((r) => r + 1);
             }}
           />
+        )}
+        {adminOpen && isOwner && (
+          <AdminModal client={aiAdmin} onClose={() => setAdminOpen(false)} />
         )}
         <Toast message={toast} />
       </div>
