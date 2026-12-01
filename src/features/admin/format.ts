@@ -21,3 +21,12 @@ export function periodLabel(period: string): string {
   const m = /^(\d{4})-(\d{2})$/.exec(period);
   return m ? `${m[2]}/${m[1]}` : period;
 }
+
+/** ISO timestamp to "DD/MM/YYYY" in UTC+7; invalid input gives "". */
+export function dateLabel(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const d = new Date(t + 7 * 3_600_000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
