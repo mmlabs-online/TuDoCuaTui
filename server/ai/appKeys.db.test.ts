@@ -166,4 +166,17 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
       }),
     ).rejects.toMatchObject({ code: "42501" });
   });
+
+  it("has: false before put, true after put, false after delete; never decrypts (works with a wrong kek)", async () => {
+    const store = createAppKeyStore(pool, kek);
+    const wrongKek = await importKek(b64(32));
+    const other = createAppKeyStore(pool, wrongKek);
+    expect(await store.has("gemini")).toBe(false);
+    await store.put("gemini", "AIza-test-gemini-key-0123456789");
+    expect(await store.has("gemini")).toBe(true);
+    expect(await other.has("gemini")).toBe(true);
+    expect(await store.has("claude")).toBe(false);
+    await store.delete("gemini");
+    expect(await store.has("gemini")).toBe(false);
+  });
 });

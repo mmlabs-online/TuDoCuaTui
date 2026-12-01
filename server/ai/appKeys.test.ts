@@ -19,6 +19,16 @@ describe("appKeys unit", () => {
     expect(isAppKeyProvider(123)).toBe(false);
   });
 
+  it("has rejects an invalid provider (false) before touching the pool", async () => {
+    const kek = await importKek(b64(32));
+    const pool = {
+      connect: () => Promise.reject(new Error("pool touched")),
+    };
+    const store = createAppKeyStore(pool as any, kek);
+    expect(await store.has("unknown")).toBe(false);
+    expect(await store.has("")).toBe(false);
+  });
+
   it("put rejects invalid provider or invalid key format", async () => {
     const kek = await importKek(b64(32));
     const store = createAppKeyStore({} as any, kek);
