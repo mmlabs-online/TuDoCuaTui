@@ -13,8 +13,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-01 |
-| Claimed by | claude@2026-12-01T04:47:20Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/115 |
 
 ## Goal
 Let the owner change grant settings, approve accounts waiting for welcome credits and add credits by hand, from the admin screen built in F-706.6.
@@ -52,3 +52,9 @@ Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered 
 Merge approved (2026-12-01, batch 2026-12-01-1)
 
 ## Handoff
+
+### 2026-12-01 — claude — DONE
+- Done: batch 2026-12-01-1 ticket 1/5. Consults (frontend-developer, ux-architect), plan READY and approved in the batch round (defaults), attempt 1 implemented, reviewer PASS, security audit no 🔴; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/115 (tier medium, merge approved by Ming).
+- In progress / next: batch auto-merge after green CI.
+- Gotchas: inputs stay editable during an in-flight grant (edit resets the requestKey) — follow-up; src/index.css also edited by F-707.4.
+- Usage: agents — 2 consult, 1 planner, 1 implementer, 1 reviewer, 1 security auditor; ≈ 380k subagent tokens.
