@@ -108,7 +108,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-705 | Sticker spike on 10 hard items | BACKLOG | P1 | M | architecture, security | — | none | 0 | 2026-11-22 |
 | F-706.6 | Owner admin screen for the shared key, grants and approvals | MERGED | P1 | M | ui, ux, security | F-706.3, F-706.5 | plan-approval | 1 | 2026-12-01 |
 | F-706.6.2 | Owner admin screen — grant settings, welcome approvals and manual credits | MERGED | P1 | M | ui, ux, security | F-706.6 | none | 1 | 2026-12-01 |
-| F-707.2 | Suggest route accepts the occasion and enforces 20 candidates | IN_PROGRESS | P1 | S | security, data | F-707.1 | plan-approval | 0 | 2026-12-01 |
+| F-707.2 | Suggest route accepts the occasion and enforces 20 candidates | DONE | P1 | S | security, data | F-707.1 | plan-approval | 1 | 2026-12-01 |
 | F-707.3 | Same-day suggestion cache in Postgres | PLANNING | P1 | M | db, security, data | F-707.2 | plan-approval | 0 | 2026-12-01 |
 | F-707.4 | Occasion picker; AI runs only on an explicit tap | PLANNING | P1 | M | ui, ux, data | F-707.3 | none | 0 | 2026-12-01 |
 | F-706.9 | GET /api/ai/credits (user balance, costs and AI state) | PLANNING | P1 | S | security, architecture, data | F-706.4 | plan-approval | 0 | 2026-12-01 |
