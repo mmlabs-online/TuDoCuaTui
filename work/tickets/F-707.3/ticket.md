@@ -13,8 +13,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-02T10:40:02Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/118 |
 
 ## Goal
 Serve a repeat outfit suggestion on the same day from a server cache, so the same wardrobe, occasion and weather never pay for a second provider call.
@@ -52,3 +52,9 @@ Serve a repeat outfit suggestion on the same day from a server cache, so the sam
 Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
 
 ## Handoff
+
+### 2026-12-02 — claude — DONE
+- Done: batch 2026-12-01-1 ticket 4/5. Consult database-optimizer; plan READY, approved in the batch round (defaults); attempt 1 implemented; reviewer PASS (Postgres run 2533/2533); security audit PASS, two 🟡 carried as follow-ups; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/118.
+- In progress / next: tier high → Ming merges #118 and applies the migration (Ming's step); then `/run-batch --resume` (F-707.4, Medium, merge approved).
+- Gotchas: existing rate-limit/in-flight tests now send a shuffle body (identical bodies hit the cache); migration count is 14; a cache hit is served even with the shared key removed.
+- Usage: agents — 1 consult, 1 planner, 1 implementer, 1 reviewer, 1 security auditor; ≈ 410k subagent tokens.
