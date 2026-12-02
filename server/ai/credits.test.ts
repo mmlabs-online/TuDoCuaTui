@@ -46,7 +46,7 @@ describe("credit ledger (no database)", () => {
     expect([...kinds].sort()).toEqual(Object.keys(CREDIT_PRICES).sort());
   });
 
-  it("only app.js and paidCall.js import credits.js (F-706.4), and only credits.js imports creditMath.js", () => {
+  it("only app.js, creditsRoute.js and paidCall.js import credits.js (F-706.4, F-706.9), and only credits.js imports creditMath.js", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
@@ -58,7 +58,7 @@ describe("credit ledger (no database)", () => {
       importers("credits")
         .map((f) => path.basename(f))
         .sort(),
-    ).toEqual(["app.js", "paidCall.js"]);
+    ).toEqual(["app.js", "creditsRoute.js", "paidCall.js"]);
     expect(importers("creditMath").map((f) => path.basename(f))).toEqual(["credits.js"]);
   });
 

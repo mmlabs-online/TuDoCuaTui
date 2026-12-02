@@ -2,7 +2,7 @@
 // POST /api/ai/suggest-outfits: candidate item ids -> up to 3 AI-picked outfits (DB ids only), using the shared key
 // (F-706.4). The candidates are reloaded from the DB (own, active, outfit categories), so a foreign or unknown id
 // never reaches the provider. Text only: no photos. A paid call (suggest) unless fewer than 2 candidates remain,
-// which answers [] for free. The Idempotency-Key header is required. Logs carry fixed fields only: never the key,
+// which answers [] for free. Max 20 candidates, optional occasion (F-707.2). The Idempotency-Key header is required. Logs carry fixed fields only: never the key,
 // names or reasons.
 import { dbLogFields, mapDbError } from "../errors.js";
 import { readJson, sendError, sendJson } from "../http.js";
@@ -58,7 +58,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
     const parsed = parseSuggestBody(body.value);
     if (!parsed.ok) return fail(400, parsed.code);
     if (!pool) return fail(503, "db_unavailable");
-    const { candidateIds, season, weather, avoidIds } = parsed.value;
+    const { candidateIds, season, weather, avoidIds, occasion } = parsed.value;
     const rows = await loadSuggestCandidates(pool, userId, candidateIds, SUGGEST_CATEGORIES);
     if (rows.length < 2) {
       done("ok");
@@ -71,6 +71,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       weather,
       avoidIds,
       today: vnToday(now()),
+      occasion,
     });
     const categories = new Map(rows.map((x) => [x.id, x.category]));
     await runPaidCall({
@@ -87,7 +88,13 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       done,
       getInput: async () => ({
         ok: true,
-        hash: hashJson({ candidateIds, season, weather, avoidIds }),
+        hash: hashJson({
+          candidateIds,
+          season,
+          weather,
+          avoidIds,
+          ...(occasion ? { occasion } : {}),
+        }),
         input: null,
       }),
       call: async ({ key: apiKey, model, signal }) => {

@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createSpendMeter } from "./spend.js";
-import { KIND_CEILINGS } from "./spendPrices.js";
+import { cheapestEstimate, createSpendMeter, USER_KINDS, wouldRefuse } from "./spend.js";
+import { estimateMicroUsd, KIND_CEILINGS, MONTHLY_CAP_MICRO_USD } from "./spendPrices.js";
 
 const aiDir = import.meta.dirname;
 const server = path.resolve(aiDir, "..");
@@ -123,5 +123,33 @@ describe("spend meter (no database)", () => {
   it("backup.js never mentions ai_spend", () => {
     const backupSrc = readFileSync(path.join(server, "backup.js"), "utf8");
     expect(backupSrc).not.toMatch(/ai_spend/);
+  });
+});
+
+describe("cap helpers (F-706.9)", () => {
+  it("wouldRefuse: spent + est > CAP is true; spent + est = CAP is false; null est is true", () => {
+    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 11)).toBe(true);
+    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 10)).toBe(false);
+    expect(wouldRefuse(0, 10)).toBe(false);
+    expect(wouldRefuse(0, null)).toBe(true);
+  });
+
+  it("cheapestEstimate: gemini/gemini-2.5-flash is the photo_fill estimate; unknown model is null; USER_KINDS", () => {
+    const photo = estimateMicroUsd("gemini", "gemini-2.5-flash", "photo_fill");
+    expect(photo).toBe(10240);
+    expect(estimateMicroUsd("gemini", "gemini-2.5-flash", "suggest")).toBeGreaterThan(photo!);
+    expect(cheapestEstimate("gemini", "gemini-2.5-flash")).toBe(photo);
+    expect(cheapestEstimate("gemini", "no-such-model")).toBeNull();
+    expect([...USER_KINDS]).toEqual(["photo_fill", "suggest"]);
+  });
+
+  it("capReached for an unpriced model is true without touching the pool", async () => {
+    const pool = {
+      query: () => Promise.reject(new Error("pool touched")),
+      connect: () => Promise.reject(new Error("pool touched")),
+    };
+    expect(
+      await createSpendMeter(pool).capReached({ provider: "gemini", model: "no-such-model" }),
+    ).toBe(true);
   });
 });
