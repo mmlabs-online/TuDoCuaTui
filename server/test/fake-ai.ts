@@ -176,3 +176,36 @@ export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean; capReached?
     },
   };
 }
+
+interface CacheKey {
+  day: string;
+  fingerprint: string;
+  occasion: string;
+  weatherBucket: string;
+}
+
+/** In-memory suggest_cache (F-707.3): rows keyed by user and key parts, with get / put logs. */
+export function fakeSuggestCache(opts: { failPut?: boolean; failGet?: boolean } = {}) {
+  const rows = new Map<string, unknown>();
+  const gets: { userId: string; key: CacheKey }[] = [];
+  const puts: { userId: string; key: CacheKey }[] = [];
+  const id = (userId: string, k: CacheKey) =>
+    JSON.stringify([userId, k.day, k.fingerprint, k.occasion, k.weatherBucket]);
+  return {
+    rows,
+    gets,
+    puts,
+    flags: opts,
+    id,
+    async get(userId: string, key: CacheKey) {
+      gets.push({ userId, key });
+      if (opts.failGet) throw new Error("cache read down");
+      return rows.has(id(userId, key)) ? structuredClone(rows.get(id(userId, key))) : null;
+    },
+    async put(userId: string, key: CacheKey, result: unknown) {
+      puts.push({ userId, key });
+      if (opts.failPut) throw new Error("cache write down");
+      rows.set(id(userId, key), structuredClone(result));
+    },
+  };
+}

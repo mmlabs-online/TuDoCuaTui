@@ -76,6 +76,7 @@ export function settleOutcome(code) {
  *   fail: (status: number, code: string, headers?: Record<string, string>) => unknown,
  *   done: (code: string) => void,
  *   getInput: () => Promise<PaidInput>,
+ *   onCommitted?: (result: unknown) => Promise<void>,
  *   call: (p: { key: string, model: string, input: any, signal: AbortSignal }) => Promise<{ ok: true, result: unknown } | { ok: false, code: string }>,
  * }} PaidCall
  */
@@ -170,6 +171,18 @@ export async function runPaidCall(s) {
     const c = await credits.commit(userId, opKey, { requestHash: input.hash, result: out.result });
     settled = true;
     if (c.status === "expired") s.log({ event: "credit_commit_expired", id: s.id });
+    // Runs whether or not the client is still connected; a failure never fails the committed call.
+    if (c.status === "committed" && s.onCommitted) {
+      try {
+        await s.onCommitted(out.result);
+      } catch (err) {
+        s.log({
+          event: "suggest_cache_write_failed",
+          id: s.id,
+          code: err && typeof err === "object" && "code" in err ? err.code : null,
+        });
+      }
+    }
     s.done("ok");
     if (!res.destroyed) sendJson(res, 200, out.result);
   } catch (err) {

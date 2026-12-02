@@ -21,7 +21,8 @@ const ITEM_A = uuid(1);
 const ITEM_B = uuid(2);
 const TABLES = ["locations", "items", "item_photos", "wear_logs", "ai_settings"];
 const CREDIT_USER_TABLES = ["credit_grants", "credit_ops"];
-const READABLE = [...TABLES, ...CREDIT_USER_TABLES, "items_with_stats"];
+const READABLE = [...TABLES, ...CREDIT_USER_TABLES, "suggest_cache", "items_with_stats"];
+const CACHE_FP = "a".repeat(64);
 
 describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", () => {
   let db: TestDb;
@@ -48,7 +49,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
   });
   beforeEach(async () => {
     await admin.query(
-      "truncate wear_logs, item_photos, items, locations, ai_settings, credit_ops, credit_grants, ai_spend_ops, ai_app_keys cascade",
+      "truncate wear_logs, item_photos, items, locations, ai_settings, credit_ops, credit_grants, ai_spend_ops, ai_app_keys, suggest_cache cascade",
     );
     for (const [u, item, n] of [
       [OWNER_A, ITEM_A, "A"],
@@ -77,6 +78,11 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         `insert into credit_ops (user_id, op_key, kind, credits, monthly_part, lasting_part, period, state, expires_at)
          values ($1, 'k1', 'photo_fill', 1, 1, 0, '2026-11', 'reserved', now() + interval '10 minutes')`,
         [u],
+      );
+      await admin.query(
+        `insert into suggest_cache (user_id, day, fingerprint, occasion, weather_bucket, result)
+         values ($1, '2026-11-18', $2, 'none', 'c1h0r0:winter', '{"outfits":[]}')`,
+        [u, CACHE_FP],
       );
     }
     await admin.query(
@@ -255,6 +261,38 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       ).toEqual([{ amount: 5 }]);
     });
 
+    it("suggest cache (F-707.3): B cannot select A's row; insert for A -> 42501; update/delete of A's row touch 0 rows", async () => {
+      await withUser(pool, OWNER_B, async (c) => {
+        const own = await c.query("select user_id from suggest_cache where user_id = $1", [
+          OWNER_A,
+        ]);
+        expect(own.rowCount).toBe(0);
+      });
+      expect(
+        await sqlState(
+          withUser(pool, OWNER_B, (c) =>
+            c.query(
+              `insert into suggest_cache (user_id, day, fingerprint, occasion, weather_bucket, result)
+               values ($1, '2026-11-19', $2, 'none', 'c1h0r0:winter', '{}')`,
+              [OWNER_A, CACHE_FP],
+            ),
+          ),
+        ),
+      ).toBe("42501");
+      await withUser(pool, OWNER_B, async (c) => {
+        expect(
+          (await c.query("update suggest_cache set result = '{}' where user_id = $1", [OWNER_A]))
+            .rowCount,
+        ).toBe(0);
+        expect(
+          (await c.query("delete from suggest_cache where user_id = $1", [OWNER_A])).rowCount,
+        ).toBe(0);
+      });
+      expect(
+        (await admin.query("select result from suggest_cache where user_id = $1", [OWNER_A])).rows,
+      ).toEqual([{ result: { outfits: [] } }]);
+    });
+
     it("credit_settings: readable in any withUser transaction; insert -> 42501; update/delete touch 0 rows", async () => {
       await withUser(pool, OWNER_A, async (c) => {
         expect((await c.query("select 1 from credit_settings")).rowCount).toBe(1);
@@ -284,7 +322,14 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
           and c.relname <> 'schema_migrations'`,
     );
     expect(r.rows.map((x) => x.relname).sort()).toEqual(
-      [...TABLES, ...CREDIT_USER_TABLES, "credit_settings", "ai_spend_ops", "ai_app_keys"].sort(),
+      [
+        ...TABLES,
+        ...CREDIT_USER_TABLES,
+        "credit_settings",
+        "ai_spend_ops",
+        "ai_app_keys",
+        "suggest_cache",
+      ].sort(),
     );
     for (const x of r.rows) {
       expect(x.relrowsecurity, x.relname).toBe(true);
@@ -429,6 +474,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       },
       row("items"),
       row("locations"),
+      row("suggest_cache"),
       row("wear_logs"),
     ]);
   });

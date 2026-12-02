@@ -6,6 +6,7 @@ import { createCreditLedger } from "./ai/credits.js";
 import { createCreditAdmin } from "./ai/creditAdmin.js";
 import { createSpendMeter } from "./ai/spend.js";
 import { createAiStore } from "./ai/store.js";
+import { createSuggestCache } from "./ai/suggestCache.js";
 import { createLimiter } from "./ai/rateLimit.js";
 import { handleApi } from "./api.js";
 import { createFolderResolver } from "./driveFolders.js";
@@ -22,7 +23,7 @@ import { serveStatic } from "./static.js";
  * @param {{
  *   pool: { query(text: string, values?: unknown[]): Promise<any>, connect?(): Promise<any> } | null,
  *   distDir: string,
- *   ai?: { kek: import("./ai/crypto.js").AiKek, store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, fetch?: typeof globalThis.fetch } | null,
+ *   ai?: { kek: import("./ai/crypto.js").AiKek, store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, suggestCache?: ReturnType<typeof import("./ai/suggestCache.js").createSuggestCache>, fetch?: typeof globalThis.fetch } | null,
  *   creditAdmin?: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter?: import("./ai/spend.js").SpendMeter | null,
  *   drive?: ReturnType<typeof import("./drive.js").createDriveClient> | null,
@@ -82,6 +83,8 @@ export function createApp({
     // Credits and the spend cap (F-706.4): every paid AI call reserves both; injectable for tests.
     credits: ai.credits ?? (pool ? createCreditLedger(pool, { now }) : null),
     spend: ai.spend ?? (pool ? createSpendMeter(pool, { now }) : null),
+    // Same-day outfit-suggestion cache (F-707.3).
+    suggestCache: ai.suggestCache ?? (pool ? createSuggestCache(pool) : null),
     limiter: createLimiter({ now, ownerSub }),
     // Tag-photo calls in flight: 1 per user, 2 in total (this app instance).
     tagSlots: createInFlight({ perUser: 1, total: 2, exempt: ownerSub }),

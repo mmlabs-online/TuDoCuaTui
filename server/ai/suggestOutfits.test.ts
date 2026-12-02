@@ -7,7 +7,13 @@ import { createApp } from "../app.js";
 import { importKek } from "./crypto.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A, OWNER_B, OWNER_C } from "../test/auth.js";
-import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
+import {
+  fakeAppKeys,
+  fakeCredits,
+  fakeSpend,
+  fakeSuggestCache,
+  SHARED_KEY,
+} from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
 import { SUGGEST_CATEGORIES } from "./outfitSuggest.js";
 
@@ -79,6 +85,7 @@ async function start(
     welcomePending?: boolean;
     cap?: boolean;
     appKeys?: Parameters<typeof fakeAppKeys>[0];
+    suggestCache?: Parameters<typeof fakeSuggestCache>[0];
   } = {},
 ) {
   const kek = await importKek(randomBytes(32).toString("base64"));
@@ -103,6 +110,7 @@ async function start(
     welcomePending: opts.welcomePending,
   });
   const spend = fakeSpend({ cap: opts.cap });
+  const suggestCache = fakeSuggestCache(opts.suggestCache);
   const fetchFn = (async (url: string, init: RequestInit) => {
     state.fetches.push({ url, init });
     return (opts.fetch ?? (() => geminiAnswer(GOOD)))(url, init);
@@ -138,6 +146,7 @@ async function start(
               appKeys: appKeys as never,
               credits: credits as never,
               spend: spend as never,
+              suggestCache: suggestCache as never,
               fetch: fetchFn,
             },
       distDir: "/nonexistent",
@@ -151,7 +160,17 @@ async function start(
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   servers.push(server);
   const port = (server.address() as AddressInfo).port;
-  return { base: `http://127.0.0.1:${port}`, port, logs, state, appKeys, credits, spend };
+  return {
+    base: `http://127.0.0.1:${port}`,
+    port,
+    logs,
+    state,
+    appKeys,
+    credits,
+    spend,
+    suggestCache,
+    wardrobe,
+  };
 }
 
 const BODY = {
@@ -159,6 +178,8 @@ const BODY = {
   season: "winter",
   weather: { cold: true, hot: false, rain: false },
 };
+// A shuffle skips the same-day cache (F-707.3), so repeated calls reach the limiter and the provider.
+const SHUFFLE = { ...BODY, avoidIds: [uid(2)] };
 const post = (
   base: string,
   body: unknown = BODY,
@@ -420,15 +441,15 @@ describe("rate limit", () => {
   it("30 pass, the 31st is 429 before any key is opened; tag-photo is still allowed; passes 24 h later", async () => {
     let t = 1_000_000;
     const s = await start({ now: () => t });
-    for (let i = 0; i < 30; i++) expect((await post(s.base)).status).toBe(200);
+    for (let i = 0; i < 30; i++) expect((await post(s.base, SHUFFLE)).status).toBe(200);
     const before = s.appKeys.calls.length;
-    const res = await post(s.base);
+    const res = await post(s.base, SHUFFLE);
     expect([res.status, await err(res)]).toEqual([429, "rate_limited"]);
     expect(s.appKeys.calls.length).toBe(before);
     expect(s.state.fetches).toHaveLength(30);
     expect((await tagPost(s.base)).status).not.toBe(429);
     t += 24 * 60 * 60 * 1000 + 1;
-    expect((await post(s.base)).status).toBe(200);
+    expect((await post(s.base, SHUFFLE)).status).toBe(200);
   }, 30_000);
 });
 
@@ -442,18 +463,18 @@ describe("in-flight cap", () => {
           ? new Promise<Response>((r) => (release = () => r(geminiAnswer(GOOD))))
           : geminiAnswer(GOOD),
     });
-    const first = post(s.base);
+    const first = post(s.base, SHUFFLE);
     while (!release) await wait(5);
     for (let i = 0; i < 40; i++) {
-      const res = await post(s.base);
+      const res = await post(s.base, SHUFFLE);
       expect([res.status, res.headers.get("retry-after")]).toEqual([503, "5"]);
       expect(await err(res)).toBe("ai_busy");
     }
     (release as unknown as () => void)();
     expect((await first).status).toBe(200);
     // One call counted so far: 29 more pass, then 429.
-    for (let i = 0; i < 29; i++) expect((await post(s.base)).status).toBe(200);
-    expect((await post(s.base)).status).toBe(429);
+    for (let i = 0; i < 29; i++) expect((await post(s.base, SHUFFLE)).status).toBe(200);
+    expect((await post(s.base, SHUFFLE)).status).toBe(429);
   }, 30_000);
 
   it("a held tag-photo call does not block suggest", async () => {
@@ -466,7 +487,7 @@ describe("in-flight cap", () => {
     });
     const tag = tagPost(s.base);
     while (release.length < 1) await wait(5);
-    expect((await post(s.base)).status).toBe(200);
+    expect((await post(s.base, SHUFFLE)).status).toBe(200);
     release[0]();
     await tag;
   });
@@ -594,5 +615,178 @@ describe("secrets and logs", () => {
     expect(entries.map((l) => l.code)).toEqual(["ok", "bad_request"]);
     const all = JSON.stringify(s.logs);
     for (const secret of [SHARED_KEY, NAME_SENTINEL, REASON]) expect(all).not.toContain(secret);
+  });
+});
+
+describe("same-day cache", () => {
+  const SECOND = { outfits: [{ items: ["i3", "i4"], reason: "Bản đổi" }] };
+
+  it("second identical request with a new Idempotency-Key is a hit: same body, 1 fetch, one reserve, balance 999", async () => {
+    const s = await start();
+    const a = await post(s.base);
+    const first = await a.json();
+    const b = await post(s.base);
+    expect([b.status, await b.json()]).toEqual([200, first]);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
+    expect(s.credits.state.balance).toBe(999);
+    expect(s.spend.reserves).toHaveLength(1);
+    expect(s.logs.some((l) => l.event === "ai_suggest" && l.cache === "hit")).toBe(true);
+  });
+
+  it("a hit works with no shared key configured, with balance 0 and with the spend cap reached", async () => {
+    const s = await start();
+    const first = await (await post(s.base)).json();
+    s.appKeys.open = async () => ({ ok: false as const, status: 409, code: "not_configured" });
+    s.credits.state.balance = 0;
+    s.spend.state.cap = true;
+    const b = await post(s.base);
+    expect([b.status, await b.json()]).toEqual([200, first]);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
+  });
+
+  it("a different day (UTC+7 midnight), occasion, weather flag, season or wardrobe metadata is a miss and pays", async () => {
+    let t = Date.parse("2026-11-18T16:59:59Z");
+    const s = await start({ now: () => t });
+    await post(s.base);
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(1);
+    t = Date.parse("2026-11-18T17:00:00Z");
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(2);
+    await post(s.base, { ...BODY, occasion: "di_lam" });
+    expect(s.state.fetches).toHaveLength(3);
+    await post(s.base, { ...BODY, weather: { cold: false, hot: true, rain: false } });
+    expect(s.state.fetches).toHaveLength(4);
+    await post(s.base, { ...BODY, season: "summer" });
+    expect(s.state.fetches).toHaveLength(5);
+    s.wardrobe[0].name = "Tên mới";
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(6);
+    expect(s.credits.state.balance).toBe(994);
+  });
+
+  it("logging a wear (wear_count / last_worn change) between two requests is still a hit", async () => {
+    const s = await start({ wardrobe: WARDROBE.map((r) => ({ ...r })) });
+    await post(s.base);
+    s.wardrobe[0].wear_count = 5;
+    s.wardrobe[0].last_worn = "2026-11-18";
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.credits.state.balance).toBe(999);
+  });
+
+  it("shuffle (non-empty avoidIds) bypasses a cached row, pays 1 credit, and the next normal request returns the shuffle result", async () => {
+    let n = 0;
+    const s = await start({ fetch: () => geminiAnswer(n++ === 0 ? GOOD : SECOND) });
+    await post(s.base);
+    const shuffled = await post(s.base, { ...BODY, avoidIds: [uid(1)] });
+    const body = { outfits: [{ itemIds: [uid(3), uid(4)], reason: "Bản đổi" }] };
+    expect(await shuffled.json()).toEqual(body);
+    expect(s.state.fetches).toHaveLength(2);
+    expect(s.credits.state.balance).toBe(998);
+    const next = await post(s.base);
+    expect(await next.json()).toEqual(body);
+    expect(s.state.fetches).toHaveLength(2);
+  });
+
+  it("the first request with non-empty avoidIds also writes the row; a following normal request hits it", async () => {
+    const s = await start();
+    await post(s.base, { ...BODY, avoidIds: [uid(2)] });
+    expect(s.suggestCache.puts).toHaveLength(1);
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(1);
+  });
+
+  it("same key parts for user B are a miss", async () => {
+    const wardrobe = [
+      ...WARDROBE,
+      ...WARDROBE.map((r, i) => ({ ...r, id: uid(11 + i), user: OWNER_B })),
+    ];
+    const s = await start({ headerAuth: true, wardrobe });
+    const bodyB = { ...BODY, candidateIds: [uid(11), uid(12), uid(13), uid(14)] };
+    await post(s.base, BODY, { "x-test-user": "a" });
+    await post(s.base, bodyB, { "x-test-user": "b" });
+    expect(s.state.fetches).toHaveLength(2);
+    expect(new Set(s.suggestCache.puts.map((p) => p.userId))).toEqual(new Set([OWNER_A, OWNER_B]));
+  });
+
+  it("a cached body naming an id no longer in the loaded rows is treated as a miss", async () => {
+    const s = await start();
+    await post(s.base);
+    const [k] = [...s.suggestCache.rows.keys()];
+    s.suggestCache.rows.set(k, { outfits: [{ itemIds: [uid(99), uid(1)], reason: "x" }] });
+    const b = await post(s.base);
+    expect(await b.json()).toEqual({ outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }] });
+    expect(s.state.fetches).toHaveLength(2);
+  });
+
+  it("fewer than 2 candidates -> [] with no cache get", async () => {
+    const s = await start();
+    const res = await post(s.base, { ...BODY, candidateIds: [uid(1)] });
+    expect(await res.json()).toEqual({ outfits: [] });
+    expect(s.suggestCache.gets).toHaveLength(0);
+  });
+
+  it("client disconnect after dispatch: provider not aborted, op committed, cache row written; same-key retry gets it with 1 fetch", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let signalAborted: boolean | undefined;
+    const s = await start({
+      fetch: async (_u, init) => {
+        await gate;
+        signalAborted = init.signal?.aborted;
+        return geminiAnswer(GOOD);
+      },
+    });
+    const ctl = new AbortController();
+    const p = fetch(s.base + URL_, {
+      method: "POST",
+      headers: { ...JSON_H, "Idempotency-Key": "op-dc" },
+      body: JSON.stringify(BODY),
+      signal: ctl.signal,
+    }).catch(() => null);
+    while (s.state.fetches.length === 0) await wait(5);
+    ctl.abort();
+    await p;
+    await wait(20);
+    release();
+    for (let i = 0; i < 200 && !s.credits.log.includes("commit"); i++) await wait(10);
+    expect(signalAborted).toBe(false);
+    expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
+    for (let i = 0; i < 100 && s.suggestCache.puts.length === 0; i++) await wait(10);
+    expect(s.suggestCache.puts).toHaveLength(1);
+    const retry = await post(s.base, BODY, {}, "op-dc");
+    expect([retry.status, await retry.json()]).toEqual([
+      200,
+      { outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }] },
+    ]);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.credits.state.balance).toBe(999);
+  });
+
+  it("cache write fails: 200, same-key retry served by the credit replay; logs carry no reason text or key", async () => {
+    const s = await start({ suggestCache: { failPut: true } });
+    const a = await post(s.base, BODY, {}, "op-fp");
+    expect(a.status).toBe(200);
+    const b = await post(s.base, BODY, {}, "op-fp");
+    expect([b.status, await b.json()]).toEqual([
+      200,
+      { outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }] },
+    ]);
+    expect(s.state.fetches).toHaveLength(1);
+    const logs = JSON.stringify(s.logs);
+    expect(logs).toContain("suggest_cache_write_failed");
+    expect(logs).not.toContain(REASON);
+    expect(logs).not.toContain("op-fp");
+  });
+
+  it("cache read fails: falls through to the paid call and answers 200", async () => {
+    const s = await start({ suggestCache: { failGet: true } });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(JSON.stringify(s.logs)).toContain("suggest_cache_read_failed");
   });
 });
