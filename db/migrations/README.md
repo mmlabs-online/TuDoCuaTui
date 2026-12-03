@@ -22,8 +22,11 @@ Plain SQL applied by `node server/migrate.js` (the `migrate` one-shot service, D
   table unforced. A new table gets `enable` + `force row level security` and an `owner_only` policy in the same
   migration (a catalog test enforces it). An app-wide table without user data (`credit_settings`, F-706.1;
   `ai_spend_ops`, F-706.2; `ai_app_keys`, F-706.3) gets `enable` + `force` and narrow named policies instead of `owner_only`.
-  Neither the credit tables, `ai_spend_ops` nor `ai_app_keys` are part of backup and restore. `create or replace view items_with_stats` must say
+  Since F-706.5 `credit_grants` and `credit_ops` use per-command user policies (`credit_*_user_*`) instead of `owner_only`,
+  plus admin policies on `tudo.maintenance = 'credit-admin'` (`withCreditAdmin`).
+  Neither the credit tables, `ai_spend_ops`, `ai_app_keys` nor `suggest_cache` (F-707.3, a per-user `owner_only` cache) are part of backup and restore. `create or replace view items_with_stats` must say
   `with (security_invoker = true)`; the runner checks that too.
+- `20261124120000_credit_ops_replay` (F-706.4) reruns the welcome backfill for accounts that exist at deploy time and approves their pending welcome row; `credit_grants` is forced, so the file lifts `force` on it too (with the five tables) for the write.
 - `TUDO_OWNER_SUB` (a UUID, the owner's Identity `sub`) is passed by `server/migrate.js` as the transaction-local
   setting `tudo.owner_sub`. If rows exist and it is unset the migration fails and rolls back; on an empty database
   it is a no-op. A malformed value exits 2. The value is never printed.

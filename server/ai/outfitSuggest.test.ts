@@ -4,8 +4,11 @@ import { vnToday } from "../validate.js";
 import {
   buildSuggestPrompt,
   buildSuggestSchema,
+  OCCASION_PROMPT,
   parseSuggestBody,
   SUGGEST_CATEGORIES,
+  SUGGEST_LIMITS,
+  SUGGEST_OCCASIONS,
   validateSuggestions,
 } from "./outfitSuggest.js";
 
@@ -20,16 +23,67 @@ const body = (extra: Record<string, unknown> = {}) => ({
 const bad = { ok: false, code: "bad_request" };
 
 describe("parseSuggestBody", () => {
-  it("accepts the body with and without avoidIds; lowercases and dedupes", () => {
+  it("without occasion: ok with occasion null; with and without avoidIds; lowercases and dedupes", () => {
     const up = uid(10).replace(/[a-f]/g, "A");
     const r = parseSuggestBody(body({ candidateIds: [up, uid(10), uid(2)] }));
     expect(r).toEqual({
       ok: true,
-      value: { candidateIds: [uid(10), uid(2)], season: "winter", weather: W, avoidIds: [] },
+      value: {
+        candidateIds: [uid(10), uid(2)],
+        season: "winter",
+        weather: W,
+        avoidIds: [],
+        occasion: null,
+      },
     });
     const r2 = parseSuggestBody(body({ avoidIds: [uid(1), uid(1)] }));
     expect(r2.ok && r2.value.avoidIds).toEqual([uid(1)]);
     expect(parseSuggestBody(body({ avoidIds: [] })).ok).toBe(true);
+  });
+
+  it("accepts each of the five occasion ids, with and without avoidIds", () => {
+    for (const occasion of SUGGEST_OCCASIONS) {
+      const r = parseSuggestBody(body({ occasion }));
+      expect(r.ok && r.value.occasion).toBe(occasion);
+      const r2 = parseSuggestBody(body({ occasion, avoidIds: [uid(1)] }));
+      expect(r2.ok && r2.value.occasion).toBe(occasion);
+    }
+  });
+
+  it("rejects occasion that is not an enum id", () => {
+    const cases: unknown[] = [
+      "Đi làm",
+      "Đi chơi",
+      "Đi làm".normalize("NFD"),
+      "di_lam ",
+      "DI_LAM",
+      "work",
+      "",
+      null,
+      5,
+      [],
+      {},
+      "toString",
+      "__proto__",
+    ];
+    for (const occasion of cases) expect(parseSuggestBody(body({ occasion }))).toEqual(bad);
+  });
+
+  it("accepts 20 candidate ids, rejects 21 (also when they dedupe to 20)", () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => uid(i + 1));
+    expect(parseSuggestBody(body({ candidateIds: many(20) })).ok).toBe(true);
+    expect(parseSuggestBody(body({ candidateIds: many(21) }))).toEqual(bad);
+    expect(parseSuggestBody(body({ candidateIds: [...many(20), uid(1)] }))).toEqual(bad);
+  });
+
+  it("an unknown key next to occasion is still rejected", () => {
+    expect(parseSuggestBody(body({ occasion: "di_lam", extra: 1 }))).toEqual(bad);
+  });
+
+  it("SUGGEST_OCCASIONS / OCCASION_PROMPT have exactly the five ids; cap is 20", () => {
+    expect(SUGGEST_OCCASIONS).toEqual(["di_lam", "di_choi", "hen_ho", "du_tiec", "du_lich"]);
+    expect(Object.keys(OCCASION_PROMPT)).toEqual(SUGGEST_OCCASIONS);
+    expect(SUGGEST_LIMITS.candidates).toBe(20);
   });
 
   it("rejects everything else", () => {
@@ -43,7 +97,7 @@ describe("parseSuggestBody", () => {
       { candidateIds: [uid(1)], weather: W },
       { candidateIds: [uid(1)], season: "winter" },
       body({ candidateIds: [] }),
-      body({ candidateIds: many(41) }),
+      body({ candidateIds: many(21) }),
       body({ candidateIds: ["nope"] }),
       body({ candidateIds: [5] }),
       body({ candidateIds: "x" }),
@@ -113,6 +167,28 @@ describe("buildSuggestPrompt", () => {
     });
     for (const w of ["notes", "brand", "tags", "size", "price", "location"]) {
       expect(prompt).not.toContain(w + '"');
+    }
+  });
+
+  it("without occasion the prompt has no Occasion line and the header lines are unchanged", () => {
+    const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx());
+    expect(prompt).not.toContain("Occasion");
+    expect(prompt.split("\n").slice(0, 3)).toEqual([
+      "Pick up to 3 different outfits to wear today from the wardrobe items below, by calling the tool once.",
+      "Today: season winter; weather cold=false, hot=true, rain=false.",
+      "Rules:",
+    ]);
+    expect(buildSuggestPrompt([cand(1), cand(2)], ctx({ occasion: null })).prompt).toBe(prompt);
+  });
+
+  it("with an occasion adds one line naming it, before the Rules", () => {
+    for (const id of SUGGEST_OCCASIONS) {
+      const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx({ occasion: id }));
+      const lines = prompt.split("\n");
+      expect(lines[2]).toContain(OCCASION_PROMPT[id as keyof typeof OCCASION_PROMPT]);
+      expect(lines[2]).toContain(id);
+      expect(lines[3]).toBe("Rules:");
+      expect(lines.filter((l) => l.startsWith("Occasion"))).toHaveLength(1);
     }
   });
 
