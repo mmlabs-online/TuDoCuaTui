@@ -12,7 +12,7 @@
 | Attempts | 1 |
 | Created | 2026-11-19 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/120 |
 
 ## Goal
 Every way a session ends in one tab reaches the other tabs, and a user whose sign-out was not confirmed can try again.
@@ -57,3 +57,7 @@ D50 ("Sign in with mmlabs" consumer spec: cross-tab session); follow-ups F1, F2 
 - Done: implemented the approved plan (attempt 1, merged with main incl. BUG-008); reviewer PASS, security review no 🔴. Branch `ticket/T-029` pushed.
 - In progress / next: no GitHub CLI or MCP on this machine; Ming opens the PR from `ticket/T-029` with the body in `work/tickets/T-029/pr.md`, then the PR URL goes into this ticket.
 - Gotchas: security 🟡 1 (retry completion after a same-tab re-sign-in) is a follow-up; T-031 must keep the retry props and T19–T20; 7 Windows-only `pnpm test` failures are pre-existing (rely on CI).
+
+### 2026-12-03 — claude (PR opened on request)
+- Done: merged latest main into the branch; checks re-run green (Postgres included); PR https://github.com/mmlabs-online/TuDoCuaTui/pull/120 opened by the agent.
+- Next: Ming reviews and merges.
