@@ -30,3 +30,5 @@ None.
 ### Scope self-check
 - Could the diff be smaller? no
 - Diff size: +39 / -2 lines (before this log)
+
+Note (2026-12-03, PR prep): decision renumbered D55 → D57 because D55/D56 were taken on main meanwhile.

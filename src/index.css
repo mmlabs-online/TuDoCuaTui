@@ -418,7 +418,6 @@ main {
   border-radius: 999px;
   font-size: 9px;
   font-weight: 600;
-  backdrop-filter: blur(6px);
 }
 .badge {
   top: 9px;
@@ -3054,6 +3053,50 @@ main {
   outline: 2px solid var(--green-ink);
   outline-offset: 2px;
 }
+.outfit-occasion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.outfit-occasion legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.outfit-occasion-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.outfit-occasion-chip input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.outfit-occasion-chip:has(input:checked) {
+  color: var(--green-ink);
+  border-color: var(--green-ink);
+  font-weight: 600;
+}
+.outfit-occasion-chip:has(input:focus-visible) {
+  outline: 2px solid var(--green-ink);
+  outline-offset: 2px;
+}
 .outfit-list {
   display: flex;
   flex-direction: column;
@@ -3090,4 +3133,133 @@ main {
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.4;
+}
+
+/* F-706.6 — owner admin screen */
+.admin-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+.admin-section {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admin-section-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.admin-btn {
+  min-height: 44px;
+}
+.admin-spend {
+  display: grid;
+  gap: 8px;
+}
+.admin-spend-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+.admin-spend-amount span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-meter {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.admin-meter-fill {
+  height: 100%;
+  background: var(--green);
+}
+.admin-meter-full {
+  background: var(--danger);
+}
+.admin-off {
+  color: var(--danger);
+}
+.admin-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.admin-key-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.admin-key-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-key-edit {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 100%;
+}
+.admin-key-status {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+}
+.admin-key-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+.admin-field {
+  display: grid;
+  gap: 6px;
+}
+.admin-field label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.admin-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.admin-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-chip {
+  border-radius: 999px;
+  background: var(--soft);
+}
+.admin-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
