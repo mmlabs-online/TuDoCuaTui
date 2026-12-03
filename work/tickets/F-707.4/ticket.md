@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -11,7 +11,7 @@
 | Gate | none |
 | Depends on | F-707.3 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-11-22 |
 | Claimed by | claude@2026-12-03T01:11:46Z |
 | PR | — |
@@ -31,11 +31,11 @@ Let the user pick an occasion in the outfits modal and call the AI only when the
 - Credit display (F-706.7); chibi view (F-709.3); free-text occasions (non-goal).
 
 ## Acceptance criteria
-- [ ] The user can pick one of the five occasions; the rule-based suggestions follow it.
-- [ ] Changing weather or place never triggers a paid call by itself (modal test with a fake client counting calls).
-- [ ] The AI is called only after an explicit tap, and the selected occasion is sent.
-- [ ] Works at 390px and in dark mode (R9; one-off Playwright check, D42); Vietnamese copy stays in one place per feature (R6).
-- [ ] All checks pass (format, typecheck, test, build).
+- [x] The user can pick one of the five occasions; the rule-based suggestions follow it.
+- [x] Changing weather or place never triggers a paid call by itself (modal test with a fake client counting calls).
+- [x] The AI is called only after an explicit tap, and the selected occasion is sent.
+- [x] Works at 390px and in dark mode (R9; one-off Playwright check, D42); Vietnamese copy stays in one place per feature (R6).
+- [x] All checks pass (format, typecheck, test, build).
 
 ## Technical notes
 - **D52 ordering:** this ticket ships before or in the same release as F-706.4, so no user is charged without tapping (OQ-16).
