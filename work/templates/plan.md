@@ -17,6 +17,14 @@ Status: READY | BLOCKED
 | File | Change | Required because | High path? |
 |---|---|---|---|
 
+## Data model / migration
+<Tables, columns (type, null, default), constraints, indexes, migration + downgrade. "None" if no schema change.>
+
+## API contract
+| Method | Path | Request | Response | Codes | Permission |
+|---|---|---|---|---|---|
+<"None" if no endpoint change.>
+
 ## Tests to write
 | Test (file › name) | Covers |
 |---|---|

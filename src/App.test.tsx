@@ -119,12 +119,42 @@ describe("App (UI)", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Mở cài đặt" }));
       expect(await screen.findByText("Cài đặt AI")).toBeTruthy();
       expect(screen.getByText("CHI TIẾT MÓN ĐỒ")).toBeTruthy();
-      const loads = () => fetchStub.mock.calls.length;
+      const loads = () =>
+        fetchStub.mock.calls.filter(([url]: unknown[]) => String(url).includes("/api/ai-settings"))
+          .length;
       await waitFor(() => expect(loads()).toBe(2)); // editor + settings modal
       fireEvent.click(screen.getAllByRole("button", { name: "Đóng" }).at(-1)!);
       await waitFor(() => expect(screen.queryByText("Cài đặt AI")).toBeNull());
       await waitFor(() => expect(loads()).toBe(3));
       expect(screen.getByText("CHI TIẾT MÓN ĐỒ")).toBeTruthy();
+    });
+  });
+
+  describe("owner admin entry point", () => {
+    const stubMe = (me: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          const body = String(url).endsWith("/api/auth/me") ? me : { settings: null, keys: [] };
+          return new Response(JSON.stringify(body), {
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("a non-owner sees no admin button", async () => {
+      stubMe({ id: "u", email: null, role: "user" });
+      await renderApp();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByRole("button", { name: "Quản trị AI" })).toBeNull();
+    });
+
+    it("the owner sees the button and it opens the admin modal", async () => {
+      stubMe({ id: "o", email: null, role: "owner" });
+      await renderApp();
+      fireEvent.click(await screen.findByRole("button", { name: "Quản trị AI" }));
+      expect(await screen.findByText("CHỦ SỞ HỮU")).toBeTruthy();
     });
   });
 

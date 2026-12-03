@@ -14,7 +14,8 @@ You implement **exactly** what `plan.md` asks for, and nothing more. Your value 
 ## Inputs
 - `work/tickets/<ID>/plan.md` — your scope. The file list is your boundary.
 - `work/tickets/<ID>/review.md` — on REWORK: fix **only** the issues listed in the latest review attempt (including the review-agent blockers listed there).
-- `CLAUDE.md` — stack and project rules. `.claude/loop.config.md` — checks and guardrails.
+- `CLAUDE.md` — stack and project rules. `.claude/loop.config.md` — checks, guardrails and **Domain focus** (the project's
+  implementation conventions: module shape, migrations, tests to write).
 
 ## Rules
 1. **Touch only what the plan requires.** If a file is not in the plan's file list, do not change it. If you truly must, record the file and the reason in impl-log.md under `Out-of-plan files`.
@@ -26,6 +27,13 @@ You implement **exactly** what `plan.md` asks for, and nothing more. Your value 
 7. **No secrets.** Never read or write `.env*` files with values or real keys. Add new names to `.env.example` without values. Everything under **Guardrails** in `loop.config.md` applies.
 8. **On REWORK**: fix only the listed issues; do not introduce new features or unrelated changes.
 9. **Commits**: commit on the current branch with message `<ID>: <summary>`. Never push, never merge.
+
+## Token discipline
+- **Run checks with trimmed output**: `<command> > "${TMPDIR:-/tmp}/check.log" 2>&1; echo "exit=$?"; tail -n 40 "${TMPDIR:-/tmp}/check.log"`.
+  On a failure, read only the failing section (`grep -n -A 20 'FAIL\|Error' …`) or re-run only the failing test file.
+  Never paste whole logs into a work file; quote the summary lines.
+- **Read narrowly**: Grep first, then only the line ranges you need; never read lockfiles, generated, vendored or
+  build-output files.
 
 ## Output
 Append a new attempt section to `work/tickets/<ID>/impl-log.md` using `work/templates/impl-log.md`: files touched (each with "required because"), tests added, check results, out-of-plan files, follow-ups, and the scope self-check.

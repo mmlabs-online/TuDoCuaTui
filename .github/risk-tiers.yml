@@ -1,4 +1,4 @@
-# Draft v1 (F-003). Not enforced yet; no CI step computes tiers.
+# Draft v1 (F-003). Labels PRs via .github/workflows/risk-tier.yml (spaceM project-kit 1.1.0+).
 # Precedence: high > low > default. Globs use gitignore syntax.
 # Ming reviews this file (D10).
 version: 1

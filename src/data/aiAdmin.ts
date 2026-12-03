@@ -1,0 +1,240 @@
+import { isAdminKeyProvider, type AdminKeyProvider } from "@/features/admin/adminProviders";
+import { isServerErrorCode, type AiServerErrorCode } from "@/shared/ai/errors";
+import { ApiError } from "./apiErrors";
+import { createAuthedFetch, type AuthOptions } from "./authFetch";
+
+type FetchFn = typeof fetch;
+
+/** Codes only the admin routes add; the shared AI list is mirrored by the server and stays untouched. */
+export const ADMIN_ERROR_CODES = [
+  "forbidden",
+  "not_found",
+  "invalid_input",
+  "unknown_user",
+  "grant_key_mismatch",
+] as const;
+export type AdminErrorCode = AiServerErrorCode | (typeof ADMIN_ERROR_CODES)[number] | "network";
+
+const isAdminOnlyCode = (v: unknown): v is (typeof ADMIN_ERROR_CODES)[number] =>
+  typeof v === "string" && (ADMIN_ERROR_CODES as readonly string[]).includes(v);
+
+export class AiAdminError extends Error {
+  constructor(
+    public status: number,
+    public code: AdminErrorCode,
+    public requestId?: string,
+  ) {
+    super(code);
+    this.name = "AiAdminError";
+  }
+}
+
+export interface AdminMe {
+  id: string;
+  email: string | null;
+  role: "owner" | "user";
+}
+export interface AdminKeyInfo {
+  provider: AdminKeyProvider;
+  keyHint: string;
+  updatedAt: string;
+}
+export interface AdminSpend {
+  period: string;
+  capMicroUsd: number;
+  spentMicroUsd: number;
+  remainingMicroUsd: number;
+}
+
+export interface AdminGrantSettings {
+  welcomeAmount: number;
+  monthlyAmount: number;
+  updatedAt: string;
+}
+export interface AdminPendingAccount {
+  userId: string;
+  amount: number;
+  createdAt: string;
+}
+export interface AdminApproveResult {
+  status: "approved" | "already_approved";
+  amount: number;
+}
+export interface AdminGrantResult {
+  amount: number;
+  replay: boolean;
+}
+
+export interface AiAdminClient {
+  me(): Promise<AdminMe>;
+  listKeys(): Promise<AdminKeyInfo[]>;
+  /** Returns the masked hint of the stored key. */
+  putKey(provider: AdminKeyProvider, apiKey: string): Promise<string>;
+  testKey(provider: AdminKeyProvider): Promise<void>;
+  spend(): Promise<AdminSpend>;
+  getGrantSettings(): Promise<AdminGrantSettings>;
+  putGrantSettings(s: {
+    welcomeAmount: number;
+    monthlyAmount: number;
+  }): Promise<AdminGrantSettings>;
+  listPending(): Promise<AdminPendingAccount[]>;
+  approvePending(userId: string): Promise<AdminApproveResult>;
+  addCredits(userId: string, amount: number, requestKey: string): Promise<AdminGrantResult>;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+const bad = () => new AiAdminError(200, "internal");
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+
+const toSettings = (j: unknown): AdminGrantSettings => {
+  if (
+    !isObj(j) ||
+    !isInt(j.welcomeAmount) ||
+    !isInt(j.monthlyAmount) ||
+    typeof j.updatedAt !== "string"
+  )
+    throw bad();
+  return { welcomeAmount: j.welcomeAmount, monthlyAmount: j.monthlyAmount, updatedAt: j.updatedAt };
+};
+
+/** Owner admin routes through the Node API. The key is only ever in the PUT body. */
+export function createHttpAiAdmin(
+  fetchFn: FetchFn = (...a) => fetch(...a),
+  base = "/api",
+  auth: AuthOptions = {},
+): AiAdminClient {
+  const authedFetch = createAuthedFetch({ fetchFn, ...auth });
+  const call = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+    let res: Response;
+    try {
+      res = await authedFetch(`${base}${path}`, {
+        method,
+        headers: {
+          Accept: "application/json",
+          ...(body !== undefined && { "Content-Type": "application/json" }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: "no-store",
+        credentials: "same-origin",
+        redirect: "manual",
+      });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) throw new AiAdminError(401, "unauthorized");
+      throw new AiAdminError(0, "network");
+    }
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      throw new AiAdminError(res.status, "internal");
+    }
+    if (!res.ok) {
+      const e = isObj(json) && isObj(json.error) ? json.error : undefined;
+      const requestId = typeof e?.requestId === "string" ? e.requestId : undefined;
+      const code = e?.code;
+      throw new AiAdminError(
+        res.status,
+        isServerErrorCode(code) || isAdminOnlyCode(code) ? code : "internal",
+        requestId,
+      );
+    }
+    return json;
+  };
+  const keyPath = (provider: AdminKeyProvider) => {
+    if (!isAdminKeyProvider(provider)) throw new AiAdminError(400, "invalid_provider");
+    return `/admin/ai-keys/${provider}`;
+  };
+  const userPath = (area: "pending" | "users", id: string) => {
+    if (typeof id !== "string" || !UUID_RE.test(id) || id === NIL_UUID)
+      throw new AiAdminError(400, "invalid_input");
+    return `/admin/credits/${area}/${id}`;
+  };
+
+  return {
+    me: async () => {
+      const j = await call("GET", "/auth/me");
+      if (
+        !isObj(j) ||
+        typeof j.id !== "string" ||
+        (j.email !== null && typeof j.email !== "string") ||
+        (j.role !== "owner" && j.role !== "user")
+      )
+        throw bad();
+      return { id: j.id, email: j.email, role: j.role };
+    },
+    listKeys: async () => {
+      const j = await call("GET", "/admin/ai-keys");
+      if (!isObj(j) || !Array.isArray(j.keys)) throw bad();
+      return j.keys.map((k: unknown) => {
+        if (
+          !isObj(k) ||
+          !isAdminKeyProvider(k.provider) ||
+          typeof k.keyHint !== "string" ||
+          typeof k.updatedAt !== "string"
+        )
+          throw bad();
+        return { provider: k.provider, keyHint: k.keyHint, updatedAt: k.updatedAt };
+      });
+    },
+    putKey: async (provider, apiKey) => {
+      const j = await call("PUT", keyPath(provider), { apiKey });
+      if (!isObj(j) || j.ok !== true || typeof j.keyHint !== "string") throw bad();
+      return j.keyHint;
+    },
+    testKey: async (provider) => {
+      const j = await call("POST", `${keyPath(provider)}/test`, {});
+      if (!isObj(j) || j.ok !== true) throw bad();
+    },
+    spend: async () => {
+      const j = await call("GET", "/admin/spend");
+      if (
+        !isObj(j) ||
+        typeof j.period !== "string" ||
+        !isInt(j.capMicroUsd) ||
+        !isInt(j.spentMicroUsd) ||
+        !isInt(j.remainingMicroUsd)
+      )
+        throw bad();
+      return {
+        period: j.period,
+        capMicroUsd: j.capMicroUsd,
+        spentMicroUsd: j.spentMicroUsd,
+        remainingMicroUsd: j.remainingMicroUsd,
+      };
+    },
+    getGrantSettings: async () => toSettings(await call("GET", "/admin/credits/settings")),
+    putGrantSettings: async ({ welcomeAmount, monthlyAmount }) =>
+      toSettings(await call("PUT", "/admin/credits/settings", { welcomeAmount, monthlyAmount })),
+    listPending: async () => {
+      const j = await call("GET", "/admin/credits/pending");
+      if (!isObj(j) || !Array.isArray(j.accounts)) throw bad();
+      return j.accounts.map((a: unknown) => {
+        if (
+          !isObj(a) ||
+          typeof a.userId !== "string" ||
+          !isInt(a.amount) ||
+          typeof a.createdAt !== "string"
+        )
+          throw bad();
+        return { userId: a.userId, amount: a.amount, createdAt: a.createdAt };
+      });
+    },
+    approvePending: async (userId) => {
+      const j = await call("POST", `${userPath("pending", userId)}/approve`);
+      if (
+        !isObj(j) ||
+        (j.status !== "approved" && j.status !== "already_approved") ||
+        !isInt(j.amount)
+      )
+        throw bad();
+      return { status: j.status, amount: j.amount };
+    },
+    addCredits: async (userId, amount, requestKey) => {
+      const j = await call("POST", `${userPath("users", userId)}/grants`, { amount, requestKey });
+      if (!isObj(j) || !isObj(j.grant) || !isInt(j.grant.amount)) throw bad();
+      return { amount: j.grant.amount, replay: j.replay === true };
+    },
+  };
+}
