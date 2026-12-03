@@ -2,8 +2,12 @@
 // POST /api/ai/suggest-outfits: candidate item ids -> up to 3 AI-picked outfits (DB ids only), using the shared key
 // (F-706.4). The candidates are reloaded from the DB (own, active, outfit categories), so a foreign or unknown id
 // never reaches the provider. Text only: no photos. A paid call (suggest) unless fewer than 2 candidates remain,
-// which answers [] for free. Max 20 candidates, optional occasion (F-707.2). The Idempotency-Key header is required. Logs carry fixed fields only: never the key,
-// names or reasons.
+// which answers [] for free. Max 20 candidates, optional occasion (F-707.2). The Idempotency-Key header is required.
+// Same-day cache (F-707.3): a repeat with the same wardrobe fingerprint, occasion and weather bucket is answered from
+// suggest_cache before the limiter and the paid call (0 credits, no provider call). A shuffle (non-empty avoidIds)
+// skips the lookup, pays, and replaces the row. The result is stored after the commit even if the client left, and
+// the provider call is not aborted on disconnect. Logs carry fixed fields only: never the key, names, reasons or
+// the result.
 import { dbLogFields, mapDbError } from "../errors.js";
 import { readJson, sendError, sendJson } from "../http.js";
 import { loadSuggestCandidates } from "../items.js";
@@ -19,6 +23,12 @@ import {
   validateSuggestions,
 } from "./outfitSuggest.js";
 import { hashJson, parseOpKey, runPaidCall } from "./paidCall.js";
+import {
+  cacheOccasion,
+  isUsableCached,
+  suggestFingerprint,
+  weatherBucket,
+} from "./suggestCache.js";
 
 /**
  * @param {import("node:http").IncomingMessage} req
@@ -27,8 +37,9 @@ import { hashJson, parseOpKey, runPaidCall } from "./paidCall.js";
  */
 export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log, now }) {
   const started = Date.now();
-  /** @param {string} code */
-  const done = (code) => log({ event: "ai_suggest", id, code, ms: Date.now() - started });
+  /** @param {string} code @param {Record<string, unknown>} [extra] */
+  const done = (code, extra) =>
+    log({ event: "ai_suggest", id, code, ms: Date.now() - started, ...extra });
   /** @param {number} status @param {string} code @param {Record<string, string>} [headers] */
   const reject = (status, code, headers) => {
     done(code);
@@ -59,18 +70,40 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
     if (!parsed.ok) return fail(400, parsed.code);
     if (!pool) return fail(503, "db_unavailable");
     const { candidateIds, season, weather, avoidIds, occasion } = parsed.value;
+    const today = vnToday(now());
     const rows = await loadSuggestCandidates(pool, userId, candidateIds, SUGGEST_CATEGORIES);
     if (rows.length < 2) {
       done("ok");
       if (!res.destroyed) sendJson(res, 200, { outfits: [] });
       return;
     }
+    const cache = ai.suggestCache;
+    const cacheKey = {
+      day: today,
+      fingerprint: suggestFingerprint(rows),
+      occasion: cacheOccasion(occasion),
+      weatherBucket: weatherBucket(season, weather),
+    };
+    if (cache && avoidIds.length === 0) {
+      /** @type {unknown} */
+      let cached = null;
+      try {
+        cached = await cache.get(userId, cacheKey);
+      } catch {
+        log({ event: "suggest_cache_read_failed", id });
+      }
+      if (cached && isUsableCached(cached, rows)) {
+        done("ok", { cache: "hit" });
+        if (!res.destroyed) sendJson(res, 200, cached);
+        return;
+      }
+    }
     if (!ai.limiter.check(userId, "suggest")) return fail(429, "rate_limited");
     const { prompt, aliases } = buildSuggestPrompt(rows, {
       season,
       weather,
       avoidIds,
-      today: vnToday(now()),
+      today,
       occasion,
     });
     const categories = new Map(rows.map((x) => [x.id, x.category]));
@@ -97,14 +130,15 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
         }),
         input: null,
       }),
-      call: async ({ key: apiKey, model, signal }) => {
+      onCommitted: cache ? (result) => cache.put(userId, cacheKey, result) : undefined,
+      // No abort signal: a client that leaves after dispatch must not lose the paid result (F-707.3).
+      call: async ({ key: apiKey, model }) => {
         const r = await suggestWithGemini({
           fetch: ai.fetch,
           key: apiKey,
           model,
           prompt,
           schema: buildSuggestSchema(aliases),
-          signal,
         });
         if (!r.ok) return { ok: false, code: r.code };
         const valid = validateSuggestions(r.input, aliases, categories);

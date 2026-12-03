@@ -252,7 +252,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     try {
       await runMigrations({ connectionString: other.url, dir: realDir, ownerSub: OWNER });
       for (const url of [db.url, other.url]) {
-        expect((await query(url, "select version from schema_migrations")).length).toBe(13);
+        expect((await query(url, "select version from schema_migrations")).length).toBe(14);
         expect(
           (
             await query(
@@ -618,6 +618,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     const APP_KEYS = "20261122160000_ai_app_keys.sql";
     const REPLAY = "20261124120000_credit_ops_replay.sql";
     const CREDIT_ADMIN = "20261123120000_credit_admin.sql";
+    const SUGGEST_CACHE = "20261201120000_suggest_cache.sql";
     const CREDIT_TABLES = ["credit_grants", "credit_ops", "credit_settings"];
     const uid = (n: number) => `0190a6f2-7c3e-7b8a-9d4e-${String(n).padStart(12, "0")}`;
     const [U1, U2, U3, U4, NEW_USER] = [uid(1), uid(2), uid(3), uid(4), uid(5)];
@@ -633,6 +634,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await unlink(path.join(dir, APP_KEYS)).catch(() => {});
       await unlink(path.join(dir, REPLAY)).catch(() => {});
       await unlink(path.join(dir, CREDIT_ADMIN)).catch(() => {});
+      await unlink(path.join(dir, SUGGEST_CACHE)).catch(() => {});
       if (extra) await writeFile(path.join(dir, extra[0]), extra[1]);
       return dir;
     }
@@ -680,16 +682,22 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       }
     });
 
-    it("empty DB, no owner sub: no grants; settings seeded; all eight tables forced", async () => {
+    it("empty DB, no owner sub: no grants; settings seeded; all tables forced", async () => {
       await run(realDir);
       expect(await grants(db.url)).toEqual([]);
       expect(
         await query(db.url, "select welcome_amount, monthly_amount from credit_settings"),
       ).toEqual([{ welcome_amount: 300, monthly_amount: 60 }]);
       expect(
-        await forced(db.url, [...TABLES, ...CREDIT_TABLES, "ai_spend_ops", "ai_app_keys"]),
+        await forced(db.url, [
+          ...TABLES,
+          ...CREDIT_TABLES,
+          "ai_spend_ops",
+          "ai_app_keys",
+          "suggest_cache",
+        ]),
       ).toEqual(
-        [...TABLES, ...CREDIT_TABLES, "ai_spend_ops", "ai_app_keys"]
+        [...TABLES, ...CREDIT_TABLES, "ai_spend_ops", "ai_app_keys", "suggest_cache"]
           .sort()
           .map((t) => `${t}:true:true`),
       );
@@ -718,6 +726,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await cp(path.join(realDir, APP_KEYS), path.join(dir, APP_KEYS));
       await cp(path.join(realDir, REPLAY), path.join(dir, REPLAY));
       await cp(path.join(realDir, CREDIT_ADMIN), path.join(dir, CREDIT_ADMIN));
+      await cp(path.join(realDir, SUGGEST_CACHE), path.join(dir, SUGGEST_CACHE));
       const err = await run(dir).catch((e) => e);
       expect(err).toBeInstanceOf(MigrationError);
       expect(err.message).toMatch(/row level security not forced on credit_ops/);
@@ -755,6 +764,22 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       expect(err.message).toMatch(/row level security not forced on ai_app_keys/);
       expect(await versions()).not.toContain("29991231235959");
       expect(await forced(db.url, ["ai_app_keys"])).toEqual(["ai_app_keys:true:true"]);
+    });
+
+    it("a later file that leaves suggest_cache unforced fails the guard and rolls back", async () => {
+      await run(realDir);
+      const dir = await mkdtemp(path.join(tmpdir(), "tudo-mig-"));
+      tmpDirs.push(dir);
+      await cp(realDir, dir, { recursive: true });
+      await writeFile(
+        path.join(dir, "29991231235959_extra.sql"),
+        "alter table suggest_cache no force row level security;",
+      );
+      const err = await run(dir).catch((e) => e);
+      expect(err).toBeInstanceOf(MigrationError);
+      expect(err.message).toMatch(/row level security not forced on suggest_cache/);
+      expect(await versions()).not.toContain("29991231235959");
+      expect(await forced(db.url, ["suggest_cache"])).toEqual(["suggest_cache:true:true"]);
     });
   });
 });
