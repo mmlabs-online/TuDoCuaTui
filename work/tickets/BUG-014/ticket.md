@@ -16,7 +16,7 @@
 | Attempts | 1 |
 | Created | 2026-11-20 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/123 |
 
 ## Report
 UAT of production v0.3.1 (2026-11-20, `work/uat/2026-11-20-uat-v0.3.1.md`, UAT-5). On a test item with
@@ -64,3 +64,7 @@ nothing changed. The count correctly never went below 0.
 - Done: consult (frontend-developer), plan, implement (attempt 1): `disabled={item.wearCount <= 0}` on "−1" + 3 tests; regression test failed on main before the fix; reviewer PASS. Branch `ticket/BUG-014` pushed.
 - In progress / next: no GitHub CLI or MCP on this machine; Ming opens the PR from `ticket/BUG-014` with the body in `work/tickets/BUG-014/pr.md`, then the PR URL goes into this ticket.
 - Gotchas: BUG-015 / BUG-016 edit the same Editor files; rebase them onto this.
+
+### 2026-12-03 — claude (PR opened on request)
+- Done: merged latest main into the branch; checks re-run green (Postgres included); PR https://github.com/mmlabs-online/TuDoCuaTui/pull/123 opened by the agent.
+- Next: Ming reviews and merges.
