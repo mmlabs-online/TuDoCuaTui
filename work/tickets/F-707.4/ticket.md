@@ -13,8 +13,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-03T01:11:46Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/119 |
 
 ## Goal
 Let the user pick an occasion in the outfits modal and call the AI only when they tap, so no credit is ever spent by a weather or place change.
@@ -51,3 +51,8 @@ Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered 
 Merge approved (2026-12-01, batch 2026-12-01-1)
 
 ## Handoff
+
+### 2026-12-03 — claude (batch 2026-12-01-1, ticket 5/5)
+- Done: rebuilt on main after F-707.3 (#118) merged; implementer attempt 1; reviewer PASS (2549/2549 tests, one-off Playwright 390x844 light/dark run by the reviewer); no review-trigger paths; tier medium; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/119.
+- Usage: 4 agent calls in total (2 consult + planner during PLAN, implementer, reviewer); build phase ≈ 111k subagent tokens.
+- Next: wait for CI; merge rule (medium, merge approved) → squash-merge by the batch.
