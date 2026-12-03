@@ -16,7 +16,7 @@
 | Attempts | 1 |
 | Created | 2026-11-20 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/124 |
 
 ## Report
 UAT of production v0.3.1 (2026-11-20, `work/uat/2026-11-20-uat-v0.3.1.md`, UAT-7). No modal (editor, AI settings,
@@ -70,3 +70,7 @@ and no focus management. The filter selects in the items toolbar have no label.
 - Done: consult (frontend-developer, ux-architect), plan, implement (attempt 1): Modal dialog semantics, focus in/trap/restore, FilterSelect aria-label; regression tests fail on main; reviewer PASS. Branch `ticket/BUG-016` pushed.
 - In progress / next: no GitHub CLI or MCP on this machine; Ming opens the PR from `ticket/BUG-016` with the body in `work/tickets/BUG-016/pr.md` and runs the browser steps listed there (Playwright could not get past sign-in), then the PR URL goes into this ticket.
 - Gotchas: existing items no longer autofocus the name field (intentional); OutfitsModal.test.tsx timer helper changed for jsdom's focus timer.
+
+### 2026-12-03 — claude (PR opened on request)
+- Done: merged latest main into the branch; checks re-run green (Postgres included); PR https://github.com/mmlabs-online/TuDoCuaTui/pull/124 opened by the agent.
+- Next: Ming reviews and merges.
