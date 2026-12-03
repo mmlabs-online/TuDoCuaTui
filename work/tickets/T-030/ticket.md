@@ -12,7 +12,7 @@
 | Attempts | 1 |
 | Created | 2026-11-19 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/121 |
 
 ## Goal
 `authFetch` treats a 403 from the Node API the way Ming decides, and the behaviour is pinned by tests.
@@ -44,3 +44,7 @@ D50; T-028.1 follow-up (PR https://github.com/mmlabs-online/TuDoCuaTui/pull/89):
 - Done: plan + implement (attempt 1): D55, authFetch doc comments, 3 tests; reviewer PASS, security review PASS. Branch `ticket/T-030` pushed.
 - In progress / next: no GitHub CLI or MCP on this machine; Ming opens the PR from `ticket/T-030` with the body in `work/tickets/T-030/pr.md`, then the PR URL goes into this ticket.
 - Gotchas: if another PR adds a decision row first, renumber D55 on rebase.
+
+### 2026-12-03 — claude (PR opened on request)
+- Done: merged latest main into the branch; checks re-run green (Postgres included); PR https://github.com/mmlabs-online/TuDoCuaTui/pull/121 opened by the agent.
+- Next: Ming reviews and merges.
