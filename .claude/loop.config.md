@@ -1,6 +1,6 @@
 # Loop config — TuDoCuaTui
 
-Project-specific settings for the spaceM project-kit commands (`/run`, `/ticket`, `/bug`, `/solo`, `/status`, `/idea`)
+Project-specific settings for the spaceM project-kit commands (`/run`, `/run-batch`, `/ticket`, `/bug`, `/solo`, `/status`, `/idea`)
 and the `planner` / `implementer` / `reviewer` agents. Written by `/apply-kit`, then owned by this project:
 a kit upgrade never overwrites this file. Keep it short; rules themselves live in `CLAUDE.md`.
 
@@ -10,6 +10,11 @@ a kit upgrade never overwrites this file. Keep it short; rules themselves live i
   everything else; `BUG-xxx` for bugs (`/bug`, D42).
 - Owner: Ming. Reports to Ming in Vietnamese. Ming merges every PR; agents never approve, merge or enable auto-merge.
 - **Claude Code only** (D15): Antigravity does not work on this project.
+
+## Selection
+<!-- board: first runnable row in work/backlog.md order (row order is run order).
+     priority: P0 > P1 > P2 > P3, then board order. -->
+- Pick order: `board`
 
 ## Scope sources
 <!-- Files the planner quotes. Order = precedence. -->
@@ -55,6 +60,24 @@ Playwright check recorded in impl-log (Playwright is not a repo dependency yet, 
 | Agent | Output file | Areas | Changed paths |
 |---|---|---|---|
 | `security-ai-generated-code-auditor` | `security-review.md` | security | `server/`, `db/migrations/`, `Dockerfile`, `scripts/check-image.sh`, `deploy/`, `src/data/repo.ts`, `src/data/repo.http.ts`, `**/*.sql`, `.env.example`, `vite.config.ts`, `public/_redirects`, `.github/workflows/` |
+
+## Cost controls
+<!-- Defaults shown; set `off` for projects that want the full loop on every ticket. -->
+- Fast lane: `on` — Size XS/S tickets with Gate `none` skip consult; planner runs on sonnet.
+- Small-diff review: `on` — diff < 100 changed lines and no High path → reviewer on sonnet.
+- Max consultants: `2` per ticket (`0` = no limit).
+
+## Model overrides
+<!-- agent: model (opus | sonnet | haiku). Beats the agent file and Cost controls. Empty = kit defaults. -->
+- —
+
+## Batch
+<!-- Used by /run-batch. -->
+- Batch size: `5`
+- Auto-merge Low: `off` — mirror of `auto_merge` in spaceM `bootstrap/projects.yaml`; only Ming changes it.
+  `on` lets `/run-batch --auto-merge` squash-merge Low-tier PRs. Medium needs Ming's per-ticket "merge approved" in the
+  batch approval round; High is never merged by an agent.
+- Merge method: `squash`
 
 ## /solo limits
 - The data layer contract (`WardrobeRepo`), secrets, and any High path.

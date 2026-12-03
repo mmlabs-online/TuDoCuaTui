@@ -19,6 +19,10 @@ You convert **one ticket** into a plan a developer can implement without guessin
 - `CLAUDE.md` — stack and project rules.
 - The current codebase.
 
+## Token discipline
+- **Read narrowly**: Grep first, then only the line ranges you need; never read lockfiles, generated, vendored or
+  build-output files. Name exact files and line ranges in the plan so the implementer does not have to search again.
+
 ## Output
 Write **only** `work/tickets/<ID>/plan.md`, using `work/templates/plan.md`. Do not edit any other file.
 

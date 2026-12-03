@@ -29,7 +29,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       3. Setup PR on `mmlabs-online/deployment` (not a `release/*` branch): copy the two files from
          `deploy/deployment-repo/` and add the CODEOWNERS line (see its README). Merge it.
       4. Cloudflare: the published application `tudocuatui.mmlabs.online` points to `http://tudocuatui:3000`.
-      5. `git push origin main:release/v0.1.0`, then review and merge the PR it opens on the deployment repo.
+      5. `git push origin main:release/0.1.0`, then review and merge the PR it opens on the deployment repo.
       6. Open `https://tudocuatui.mmlabs.online` on a phone: local mode (demo items, no login); a deep URL also loads.
       7. After M-1: add repo secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (anon/publishable key only),
          release `v0.1.1`, merge its deployment PR, log in on the phone with your stoktok email + password (D19).
@@ -125,7 +125,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 
 - [x] (2026-11-11, v0.2.0 live via mmlabs-online/deployment#40; deploy run 42981344358 green: backup → migrate → deploy) **M-14 — First Node release** (D26, after T-015 is merged and M-11, M-12, M-13 are done; with A1 option A the
       Supabase repo secrets stay as they are):
-      1. From an up-to-date `main`: `git push origin main:release/vX.Y.Z` (next minor, for example `v0.2.0`). Wait for
+      1. From an up-to-date `main`: `git push origin main:release/X.Y.Z` (next minor, for example `v0.2.0`). Wait for
          `release` to go green. It opens `release/tudocuatui-vX.Y.Z` on the deployment repo. Do not merge it yet.
       2. In a clone of `mmlabs-online/deployment`: `git fetch origin && git switch release/tudocuatui-vX.Y.Z`. Copy
          `deploy/deployment-repo/apps/tudocuatui/compose.yml` from TuDo `main` over `apps/tudocuatui/compose.yml`,
@@ -176,7 +176,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       6. Delete `drive-secrets.env` (the path from step 4) and the downloaded `client_secret_….json`
          (Windows: also empty the Recycle Bin).
       7. Deploy. Check `https://tudocuatui.mmlabs.online/version.txt`. If that release is older than the first release
-         that contains T-005.1, cut one: `git push origin main:release/vX.Y.Z`, then merge its deployment PR. Otherwise:
+         that contains T-005.1, cut one: `git push origin main:release/X.Y.Z`, then merge its deployment PR. Otherwise:
          Actions → `deploy-tudocuatui` → Run workflow from `main`. Expect `deployed`. On the Mac:
          `docker compose -p tudocuatui logs --tail 20 tudocuatui` shows `drive configured`. Never print the env file.
       8. Smoke, on the Mac in a clone of `mmlabs-online/deployment` on an up-to-date `main`:
@@ -360,3 +360,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 - [ ] **M-45 — Recheck AI prices before the F-706.4 release:** compare the price table in `server/ai/spendPrices.js` (F-706.2) with the live Gemini and Anthropic pricing pages and bump `PRICE_VERSION` if anything changed (D53).
 - [x] (2026-11-22) **M-46 — Approve plan for F-706.3** (shared AI key storage): work/tickets/F-706.3/plan.md (touches server/**, db/migrations/**). Approve assumptions A1–A4 (providers claude/gemini/openai, model list checks, /api/admin/ai-keys path, app-v1 crypto format).
 - [x] (2026-11-23) **M-47 — Approve plan for T-029** (cross-tab sign-out): work/tickets/T-029/plan.md (touches src/features/auth/**). Approve assumptions A1–A6 ("Dùng tài khoản khác" broadcasts, retry signs out re-signed-in tabs, localStorage.clear() ignored, plain notice in other tabs, warning text unchanged, go ahead before BUG-008).
+- [ ] **M-48 — Approve plan for T-031** (auth and server tidy-ups): work/tickets/T-031/plan.md (touches server/**, src/features/auth/**). Decide: (1) narrow `ownerSub` also in `server/app.js` `createApp` plus type annotations in 4 test files (default; no runtime change) vs. only `me.js` plus a cast at `api.js:149`; (2) "remove the banner" = remove the resend button and resend notices only, keep the `email_unverified` error text (default). Implement only after T-029 is merged.
+- [x] (2026-11-23) **M-49 — Approve plan for F-706.5** (owner-only admin API for grants, credits, approvals and spend): work/tickets/F-706.5/plan.md (touches server/**, db/migrations/**). Approve assumptions A1–A12 (approve uses stored welcome amount, manual credits only to known user ids, requestKey required, guard trigger, ids-only pending list, spend = status(), 403 on every /api/admin path, users can no longer change their own credits).
+- [x] (2026-11-24) **M-51 — Approve plan for F-706.4** (shared-key cutover, credits, cap): work/tickets/F-706.4/plan.md (touches server/**, db/migrations/**). Approve assumptions A1–A14 (Idempotency-Key required, model constant gemini-2.5-flash, expired reservation → refund + 502, "existing" = has data at the release migration, main has no AI for non-owners until release). Confirm before release: A3 (D54 notice also before the first shared-key photo fill, built in F-706.7) and A6 (pending accounts may spend their 60 monthly credits). Approve the split: new ticket F-706.9 `GET /api/ai/credits` (F-706.7 then depends on it).
+- [x] (2026-12-01) **M-52 — Approve plan for F-706.6** (owner admin screen, slice 1): work/tickets/F-706.6/plan.md (no High path touched; gate set at ticket creation). Approve: (1) split — this slice = owner wiring, header button, shared-key set/replace/test (hint only) and monthly spend; grants, welcome approvals and manual credits move to new ticket F-706.6.2; (2) key rows for claude, gemini and openai (server accepts all three); (3) no delete-key button; (4) a 403 from an admin call shows the owner-only message and never signs out. For F-706.6.2: manual credits by UUID field + "Tài khoản của tôi" + per pending row (default), approve by id without email (default).
