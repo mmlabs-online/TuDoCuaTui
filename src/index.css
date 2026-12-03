@@ -3192,3 +3192,30 @@ main {
   color: var(--danger);
   font-size: 13px;
 }
+.admin-field {
+  display: grid;
+  gap: 6px;
+}
+.admin-field label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.admin-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.admin-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-chip {
+  border-radius: 999px;
+  background: var(--soft);
+}
+.admin-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BODY_TIMEOUTS } from "../photos.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
@@ -144,6 +144,7 @@ function setup(
     call?: () => Promise<{ ok: true; result: unknown } | { ok: false; code: string }>;
     input?: () => Promise<any>;
     commitStatus?: string;
+    onCommitted?: (result: unknown) => Promise<void>;
   } = {},
 ) {
   const credits = o.credits ?? fakeCredits({ balance: 5 });
@@ -168,6 +169,7 @@ function setup(
       reject: (status, code) => answers.push(["reject", status, code]),
       fail: (status, code) => answers.push(["fail", status, code]),
       done: (code) => logs.push({ done: code }),
+      onCommitted: o.onCommitted,
       getInput: o.input ?? (async () => ({ ok: true, hash: "h".repeat(64), input: "in" })),
       call:
         o.call ??
@@ -270,5 +272,55 @@ describe("runPaidCall with fakes", () => {
     const t = setup({ spend });
     await expect(t.run()).rejects.toThrow("db down");
     expect(t.credits.ops.get("u1:k1")).toMatchObject({ state: "refunded" });
+  });
+});
+
+describe("onCommitted hook (F-707.3)", () => {
+  it("runs once with the result after commit and before the 200", async () => {
+    const seen: unknown[] = [];
+    let statusAtHook: number | undefined;
+    const t = setup({
+      onCommitted: async (r) => {
+        seen.push(r);
+        statusAtHook = t.out.status;
+        expect(t.credits.log).toEqual(["reserve:photo_fill", "commit"]);
+      },
+    });
+    await t.run();
+    expect(seen).toEqual([{ key: true, model: "gemini-2.5-flash" }]);
+    expect(statusAtHook).toBe(0);
+    expect(t.out.status).toBe(200);
+  });
+
+  it("is not called on a provider failure, on commit status expired / noop, or on a replay", async () => {
+    const hook = vi.fn(async () => {});
+    await setup({
+      onCommitted: hook,
+      call: async () => ({ ok: false, code: "provider_unavailable" }),
+    }).run();
+    await setup({ onCommitted: hook, commitStatus: "expired" }).run();
+    await setup({ onCommitted: hook, commitStatus: "noop" }).run();
+    const t = setup({ onCommitted: hook });
+    await t.run();
+    expect(hook).toHaveBeenCalledTimes(1);
+    await t.run();
+    expect(hook).toHaveBeenCalledTimes(1);
+  });
+
+  it("throwing: still 200, op committed, fixed-field log with no result text", async () => {
+    const t = setup({
+      onCommitted: async () => {
+        throw Object.assign(new Error("secret-result-text"), { code: "08006" });
+      },
+    });
+    await t.run();
+    expect(t.out.status).toBe(200);
+    expect(t.credits.ops.get("u1:k1")).toMatchObject({ state: "committed" });
+    expect(t.logs).toContainEqual({
+      event: "suggest_cache_write_failed",
+      id: "req",
+      code: "08006",
+    });
+    expect(JSON.stringify(t.logs)).not.toContain("secret-result-text");
   });
 });

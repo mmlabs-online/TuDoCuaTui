@@ -5,10 +5,18 @@ export const SHARED_KEY = "AIza-SHARED-SENTINEL-0123456789abcdef";
 
 const PRICES: Record<string, number> = { photo_fill: 1, suggest: 1, sticker: 10 };
 
-export function fakeAppKeys(opts: { key?: string | null; unreadable?: boolean } = {}) {
+export function fakeAppKeys(
+  opts: { key?: string | null; unreadable?: boolean; has?: boolean } = {},
+) {
   const calls: string[] = [];
+  const hasCalls: string[] = [];
   return {
     calls,
+    hasCalls,
+    async has(provider: string) {
+      hasCalls.push(provider);
+      return opts.has ?? true;
+    },
     async open(provider: string) {
       calls.push(provider);
       if (opts.unreadable) return { ok: false as const, status: 409, code: "key_unreadable" };
@@ -29,7 +37,17 @@ export interface FakeOp {
   errorCode: string | null;
 }
 
-export function fakeCredits(opts: { balance?: number; welcomePending?: boolean } = {}) {
+export function fakeCredits(
+  opts: {
+    balance?: number;
+    welcomePending?: boolean;
+    monthly?: number;
+    lasting?: number;
+    welcome?: "approved" | "pending";
+    extra?: Record<string, unknown>;
+    fail?: Error;
+  } = {},
+) {
   const ops = new Map<string, FakeOp>();
   const log: string[] = [];
   const state = { balance: opts.balance ?? 10 };
@@ -38,6 +56,21 @@ export function fakeCredits(opts: { balance?: number; welcomePending?: boolean }
     state,
     ops,
     log,
+    async balance(userId: string) {
+      log.push(`balance:${userId}`);
+      if (opts.fail) throw opts.fail;
+      const monthly = opts.monthly ?? 60;
+      const lasting = opts.lasting ?? 300;
+      return {
+        period: "2026-11",
+        monthly,
+        lasting,
+        total: monthly + lasting,
+        welcome: opts.welcome ?? ("approved" as "approved" | "pending"),
+        welcomePending: opts.welcome === "pending",
+        ...opts.extra,
+      };
+    },
     async reserve(userId: string, opKey: string, kind: string) {
       log.push(`reserve:${kind}`);
       const existing = ops.get(key(userId, opKey));
@@ -92,14 +125,24 @@ export function fakeCredits(opts: { balance?: number; welcomePending?: boolean }
   };
 }
 
-export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean } = {}) {
-  const state = { cap: opts.cap ?? false, unpriced: opts.unpriced ?? false };
+export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean; capReached?: boolean } = {}) {
+  const state = {
+    cap: opts.cap ?? false,
+    unpriced: opts.unpriced ?? false,
+    capReached: opts.capReached ?? false,
+  };
+  const capChecks: { provider: string; model: string }[] = [];
   const reserves: { provider: string; model: string; kind: string }[] = [];
   const settles: { spendId: string; outcome: string }[] = [];
   return {
     state,
     reserves,
     settles,
+    capChecks,
+    async capReached(p: { provider: string; model: string }) {
+      capChecks.push(p);
+      return state.capReached;
+    },
     async reserve(p: { provider: string; model: string; kind: string }) {
       reserves.push(p);
       if (state.unpriced) return { status: "unpriced" as const };
@@ -130,6 +173,39 @@ export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean } = {}) {
         remainingMicroUsd: 0,
         priceVersion: "test",
       };
+    },
+  };
+}
+
+interface CacheKey {
+  day: string;
+  fingerprint: string;
+  occasion: string;
+  weatherBucket: string;
+}
+
+/** In-memory suggest_cache (F-707.3): rows keyed by user and key parts, with get / put logs. */
+export function fakeSuggestCache(opts: { failPut?: boolean; failGet?: boolean } = {}) {
+  const rows = new Map<string, unknown>();
+  const gets: { userId: string; key: CacheKey }[] = [];
+  const puts: { userId: string; key: CacheKey }[] = [];
+  const id = (userId: string, k: CacheKey) =>
+    JSON.stringify([userId, k.day, k.fingerprint, k.occasion, k.weatherBucket]);
+  return {
+    rows,
+    gets,
+    puts,
+    flags: opts,
+    id,
+    async get(userId: string, key: CacheKey) {
+      gets.push({ userId, key });
+      if (opts.failGet) throw new Error("cache read down");
+      return rows.has(id(userId, key)) ? structuredClone(rows.get(id(userId, key))) : null;
+    },
+    async put(userId: string, key: CacheKey, result: unknown) {
+      puts.push({ userId, key });
+      if (opts.failPut) throw new Error("cache write down");
+      rows.set(id(userId, key), structuredClone(result));
     },
   };
 }

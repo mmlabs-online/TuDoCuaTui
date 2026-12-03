@@ -2,6 +2,7 @@
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
+import { handleAiCredits } from "./ai/creditsRoute.js";
 import { handleAiSettings } from "./ai/routes.js";
 import { handleSuggestOutfits } from "./ai/suggestOutfits.js";
 import { handleTagPhoto } from "./ai/tagPhoto.js";
@@ -28,6 +29,9 @@ function match(parts) {
   }
   if (parts.length === 4 && a === "ai-settings" && b === "key") {
     return { route: "/api/ai-settings/key", allow: "DELETE" };
+  }
+  if (parts.length === 4 && a === "ai" && b === "credits") {
+    return { route: "/api/ai/credits", allow: "GET" };
   }
   if (parts.length === 4 && a === "ai" && b === "tag-photo") {
     return { route: "/api/ai/tag-photo", allow: "POST" };
@@ -178,6 +182,8 @@ export async function handleApi(
       log,
     });
   }
+  if (m.route === "/api/ai/credits")
+    return await handleAiCredits(req, res, { ai, userId, id, log });
   if (m.route === "/api/ai/tag-photo")
     return await handleTagPhoto(req, res, { ai, userId, id, log });
   if (m.route === "/api/ai/suggest-outfits") {
