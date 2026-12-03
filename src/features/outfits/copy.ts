@@ -42,6 +42,7 @@ export const OUTFITS_COPY = {
     icon: "✨",
     toggle: "Gợi ý bằng AI",
     chip: "AI",
+    openSettings: "Mở cài đặt",
     loading: "Đang nhờ AI gợi ý…",
     run: "Nhờ AI gợi ý",
     stale: "Thời tiết hoặc dịp đã đổi. Bấm “Nhờ AI gợi ý” để AI gợi ý lại.",
