@@ -1,5 +1,6 @@
 import { Btn } from "@/components/Btn";
 import { Icon } from "@/components/Icon";
+import { ADMIN_COPY } from "@/features/admin/copy";
 import { LAYOUT_COPY } from "@/features/layout/copy";
 import { SETTINGS_COPY } from "@/features/settings/copy";
 
@@ -11,6 +12,7 @@ export function Header({
   onExport,
   onAdd,
   onSettings,
+  onAdmin,
   onSignOut,
 }: {
   count: number;
@@ -20,6 +22,7 @@ export function Header({
   onExport: () => void;
   onAdd: () => void;
   onSettings?: () => void;
+  onAdmin?: () => void;
   onSignOut?: () => void;
 }) {
   return (
@@ -40,6 +43,11 @@ export function Header({
         {onSettings && (
           <button className="icon-btn" onClick={onSettings} aria-label={SETTINGS_COPY.open}>
             <Icon name="ai" />
+          </button>
+        )}
+        {onAdmin && (
+          <button className="icon-btn" onClick={onAdmin} aria-label={ADMIN_COPY.open}>
+            <Icon name="settings" />
           </button>
         )}
         {onSignOut && (

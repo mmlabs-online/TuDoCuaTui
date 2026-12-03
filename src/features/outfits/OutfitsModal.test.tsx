@@ -8,6 +8,7 @@ import { OUTFITS_COPY } from "./copy";
 import { OutfitsModal, WEATHER_WAIT_MS } from "./OutfitsModal";
 import { WEATHER_PLACE_KEY } from "./weatherPlace";
 import type { Weather, WeatherClient } from "@/data/weather";
+import { OCCASION_IDS, OCCASION_LABELS } from "@/constants/occasions";
 import type { Item } from "@/types/item";
 
 const NOW = Date.UTC(2026, 6, 15, 5);
@@ -698,4 +699,228 @@ test("cold weather with no cold items shows fallback note", async () => {
 test("cold weather with cold items does not show fallback note", async () => {
   await novWeather({ minC: 15, maxC: 20 }, dresses(3, { seasons: ["Đông"] }));
   expect(document.querySelector(".outfit-fallback-note")).toBeNull();
+});
+
+// ---- F-707.4: occasion picker, AI only on an explicit tap ----
+const pickOcc = (label: string) => fireEvent.click(screen.getByRole("radio", { name: label }));
+const occItems = () => [...dresses(6), mk("Giày/dép")];
+const stalePlace = async () => {
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "da-lat" } });
+  await settle();
+  await settle();
+};
+
+test("occasion picker: Tất cả plus the five OCCASION_LABELS as radios, Tất cả checked on open", async () => {
+  const ai = aiProps();
+  const { client: c } = client(async () => W());
+  renderAi(dresses(3), ai, c);
+  await settle();
+  const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+  expect(radios.map((r) => r.parentElement?.textContent)).toEqual([
+    OUTFITS_COPY.occasion.any,
+    ...OCCASION_IDS.map((id) => OCCASION_LABELS[id]),
+  ]);
+  expect(radios.map((r) => r.checked)).toEqual([true, false, false, false, false, false]);
+});
+
+test("picking Hẹn hò shows only items that fit it; Tất cả restores the full set", () => {
+  const work = dresses(3, { tags: ["Đi làm"] });
+  const date = dresses(3, { tags: ["Hẹn hò"] });
+  renderModal([...work, ...date]);
+  expect(document.querySelectorAll(".outfit-card")).toHaveLength(3);
+  pickOcc(OCCASION_LABELS.hen_ho);
+  const names = shown();
+  expect(names).not.toBe("");
+  for (const i of work) expect(names).not.toContain(i.name);
+  expect(document.querySelectorAll(".outfit-card")).toHaveLength(3);
+  pickOcc(OUTFITS_COPY.occasion.any);
+  expect(document.querySelectorAll(".outfit-card")).toHaveLength(3);
+  expect(shown().split("|").length).toBe(3);
+});
+
+test("picking an occasion makes no call (AI off and AI on)", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  pickOcc(OCCASION_LABELS.di_lam);
+  await settle();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+  await turnOn();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  pickOcc(OCCASION_LABELS.du_tiec);
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("toggle-on tap: exactly 1 call carrying the selected occasion", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue({ outfits: [] });
+  renderAi(items, ai);
+  await settle();
+  pickOcc(OCCASION_LABELS.du_tiec);
+  await turnOn();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  const [input] = ai.outfits.suggest.mock.calls[0];
+  expect(input.occasion).toBe("du_tiec");
+  expect(input.candidateIds).toEqual(
+    candidatePool(items, { now: NOW, occasion: "du_tiec" }).map((i) => i.id),
+  );
+});
+
+test("no occasion picked: the input has no occasion key", async () => {
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue({ outfits: [] });
+  renderAi(occItems(), ai);
+  await settle();
+  await turnOn();
+  expect("occasion" in ai.outfits.suggest.mock.calls[0][0]).toBe(false);
+});
+
+test("no call: AI on with a result, then place change to different weather flags: rule cards, stale note", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  const { client: c } = client(async () => W({ minC: 15, maxC: 20, rainChance: 80 }));
+  renderAi(items, ai, c);
+  await settle();
+  await turnOn();
+  expect(hasChip()).toBe(3);
+  await stalePlace();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  expect(hasChip()).toBe(0);
+  expect(aiCards().length).toBeGreaterThan(0);
+  expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.stale);
+  expect(screen.getByRole("button", { name: OUTFITS_COPY.ai.run })).toBeTruthy();
+});
+
+test("no call: place change from off to a place while AI is on", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue({ outfits: [] });
+  const { client: c } = client(async () => W({ minC: 15, maxC: 20, rainChance: 80 }));
+  renderAi(items, ai, c);
+  await settle();
+  await turnOn();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  await stalePlace();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("no call: occasion change while an AI result is shown: stale note, rule cards", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  pickOcc(OCCASION_LABELS.hen_ho);
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  expect(hasChip()).toBe(0);
+  expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.stale);
+});
+
+test("no call after an AI error when weather changes", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockRejectedValue(new AiSettingsError(500, "internal"));
+  const { client: c } = client(async () => W({ minC: 15, maxC: 20, rainChance: 80 }));
+  renderAi(items, ai, c);
+  await settle();
+  await turnOn();
+  await stalePlace();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("stale: tapping Nhờ AI gợi ý makes 1 call without avoidIds and with the current weather flags and occasion", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items, "Mới"));
+  const { client: c } = client(async () => W({ minC: 15, maxC: 20, rainChance: 80 }));
+  renderAi(items, ai, c);
+  await settle();
+  await turnOn();
+  pickOcc(OCCASION_LABELS.hen_ho);
+  await stalePlace();
+  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.ai.run }));
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(2);
+  const [input] = ai.outfits.suggest.mock.calls[1];
+  expect(input.avoidIds).toEqual([]);
+  expect(input.occasion).toBe("hen_ho");
+  expect(input.weather).toEqual({ cold: true, hot: false, rain: true });
+  expect(hasChip()).toBe(3);
+  expect(screen.queryByRole("button", { name: OUTFITS_COPY.ai.run })).toBeNull();
+});
+
+test("stale, then back to the original weather: the AI cards show again with no call", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  pickOcc(OCCASION_LABELS.hen_ho);
+  await settle();
+  expect(hasChip()).toBe(0);
+  pickOcc(OUTFITS_COPY.occasion.any);
+  await settle();
+  expect(hasChip()).toBe(3);
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("shuffle with AI on: 1 call per tap with avoidIds", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }));
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(2);
+  expect(ai.outfits.suggest.mock.calls[1][0].avoidIds?.length).toBeGreaterThan(0);
+});
+
+test("shuffle with AI off: rule set changes, 0 calls", async () => {
+  const items = occItems();
+  const ai = aiProps();
+  renderAi(items, ai);
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }));
+  await settle();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+});
+
+test("toggle-on while weather is loading: no call until the weather arrives, then 1 call; a later weather change makes no call", async () => {
+  localStorage.setItem(WEATHER_PLACE_KEY, "da-lat");
+  const items = occItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue({ outfits: [] });
+  const d = deferred<Weather>();
+  const { client: c } = client(() => d.promise);
+  renderAi(items, ai, c);
+  await settle();
+  await turnOn();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+  await act(async () => d.resolve(W({ minC: 15, maxC: 20, rainChance: 80 })));
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } });
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("toggle-on with too few candidates: no call, and adding items later fires nothing", async () => {
+  const ai = aiProps();
+  const { rerender } = renderAi([mk("Đầm")], ai);
+  await settle();
+  await turnOn();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+  rerender(<OutfitsModal items={occItems()} onClose={vi.fn()} onOpenItem={vi.fn()} ai={ai} />);
+  await settle();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
 });
