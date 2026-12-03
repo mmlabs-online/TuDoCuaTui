@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -11,10 +11,10 @@
 | Gate | none |
 | Depends on | F-707.3 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-11-22 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/119 |
 
 ## Goal
 Let the user pick an occasion in the outfits modal and call the AI only when they tap, so no credit is ever spent by a weather or place change.
@@ -31,11 +31,11 @@ Let the user pick an occasion in the outfits modal and call the AI only when the
 - Credit display (F-706.7); chibi view (F-709.3); free-text occasions (non-goal).
 
 ## Acceptance criteria
-- [ ] The user can pick one of the five occasions; the rule-based suggestions follow it.
-- [ ] Changing weather or place never triggers a paid call by itself (modal test with a fake client counting calls).
-- [ ] The AI is called only after an explicit tap, and the selected occasion is sent.
-- [ ] Works at 390px and in dark mode (R9; one-off Playwright check, D42); Vietnamese copy stays in one place per feature (R6).
-- [ ] All checks pass (format, typecheck, test, build).
+- [x] The user can pick one of the five occasions; the rule-based suggestions follow it.
+- [x] Changing weather or place never triggers a paid call by itself (modal test with a fake client counting calls).
+- [x] The AI is called only after an explicit tap, and the selected occasion is sent.
+- [x] Works at 390px and in dark mode (R9; one-off Playwright check, D42); Vietnamese copy stays in one place per feature (R6).
+- [x] All checks pass (format, typecheck, test, build).
 
 ## Technical notes
 - **D52 ordering:** this ticket ships before or in the same release as F-706.4, so no user is charged without tapping (OQ-16).
@@ -47,5 +47,12 @@ Let the user pick an occasion in the outfits modal and call the AI only when the
 - Manual: one-off Playwright check at 390px/dark.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-01, batch 2026-12-01-1) — all batch questions answered "theo mặc định" (defaults).
+Merge approved (2026-12-01, batch 2026-12-01-1)
 
 ## Handoff
+
+### 2026-12-03 — claude (batch 2026-12-01-1, ticket 5/5)
+- Done: rebuilt on main after F-707.3 (#118) merged; implementer attempt 1; reviewer PASS (2549/2549 tests, one-off Playwright 390x844 light/dark run by the reviewer); no review-trigger paths; tier medium; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/119.
+- Usage: 4 agent calls in total (2 consult + planner during PLAN, implementer, reviewer); build phase ≈ 111k subagent tokens.
+- Next: wait for CI; merge rule (medium, merge approved) → squash-merge by the batch.

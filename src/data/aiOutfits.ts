@@ -1,6 +1,7 @@
 import { ApiError } from "./apiErrors";
 import { AiSettingsError } from "./aiSettings";
 import { createAuthedFetch, type AuthOptions } from "./authFetch";
+import type { OccasionId } from "@/constants/occasions";
 import { isServerErrorCode } from "@/shared/ai/errors";
 
 type FetchFn = typeof fetch;
@@ -12,6 +13,8 @@ export interface AiSuggestInput {
   weather: { cold: boolean; hot: boolean; rain: boolean };
   /** Items shown last time; the server ignores ids that are not candidates. */
   avoidIds?: string[];
+  /** Left out when none; the server rejects null. */
+  occasion?: OccasionId;
 }
 
 /** What `POST /api/ai/suggest-outfits` answers: ids ordered main → outer → shoes → accessory. */
@@ -46,7 +49,7 @@ export function createHttpAiOutfits(
   const authedFetch = createAuthedFetch({ fetchFn, ...auth });
   return {
     suggest: async (
-      { candidateIds, season, weather, avoidIds },
+      { candidateIds, season, weather, avoidIds, occasion },
       signal,
       opKey = crypto.randomUUID(),
     ) => {
@@ -65,6 +68,7 @@ export function createHttpAiOutfits(
             season,
             weather: { cold, hot, rain },
             ...(avoidIds?.length ? { avoidIds } : {}),
+            ...(occasion ? { occasion } : {}),
           }),
           cache: "no-store",
           credentials: "same-origin",

@@ -92,6 +92,15 @@ describe("createHttpAiOutfits", () => {
     expect(bodyOf(fetchFn).avoidIds).toEqual(["u1"]);
   });
 
+  it("sends occasion only when set", async () => {
+    const a = make(() => json({ outfits: [] }));
+    await a.client.suggest({ ...INPUT, occasion: undefined });
+    expect(bodyOf(a.fetchFn)).not.toHaveProperty("occasion");
+    const b = make(() => json({ outfits: [] }));
+    await b.client.suggest({ ...INPUT, occasion: "hen_ho" });
+    expect(bodyOf(b.fetchFn)).toEqual({ ...bodyOf(a.fetchFn), occasion: "hen_ho" });
+  });
+
   it("adds the bearer token", async () => {
     const { fetchFn, client } = make(() => json({ outfits: [] }), { getToken: async () => "t1" });
     await client.suggest(INPUT);

@@ -1,8 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Btn } from "@/components/Btn";
 import { Icon } from "@/components/Icon";
 import { ItemPhoto } from "@/components/ItemPhoto";
 import { Modal } from "@/components/Modal";
+import {
+  OCCASION_IDS,
+  OCCASION_LABELS,
+  isOccasionId,
+  type OccasionId,
+} from "@/constants/occasions";
 import { categoryIcons } from "@/constants/wardrobe";
 import { WEATHER_PLACES } from "@/constants/weather";
 import { AiSettingsError, type AiSettingsClient } from "@/data/aiSettings";
@@ -96,9 +102,10 @@ export function OutfitsModal({
     };
   }, [weather, place]);
   const w = status === "ready" ? (data ?? undefined) : undefined;
+  const [occasion, setOccasion] = useState<OccasionId | undefined>(undefined);
   const { season, outfits, fallback } = useMemo(
-    () => suggestOutfits(items, { now, seed, avoid, weather: w }),
-    [items, now, seed, avoid, w],
+    () => suggestOutfits(items, { now, seed, avoid, weather: w, occasion }),
+    [items, now, seed, avoid, w, occasion],
   );
 
   const { load } = useAiLoad(ai?.settings, ai?.settingsRev);
@@ -106,54 +113,91 @@ export function OutfitsModal({
   const suggester = ai?.outfits;
   const [aiOn, setAiOn] = useState(false);
   const aiActive = aiOn && ready;
-  const pool = useMemo(() => candidatePool(items, { now, weather: w }), [items, now, w]);
+  const pool = useMemo(
+    () => candidatePool(items, { now, weather: w, occasion }),
+    [items, now, w, occasion],
+  );
   const poolKey = pool.map((i) => i.id).join(",");
   const { cold, hot, rain } = weatherKind(w);
   const seasonId: string | undefined = SEASON_TO_DB[season];
-  const eligible =
-    aiActive && status !== "loading" && !!seasonId && pool.length >= 2 && outfits.length > 0;
-  const key = [poolKey, seasonId, cold, hot, rain, seed].join("|");
+  const eligible = !!seasonId && pool.length >= 2 && outfits.length > 0;
+  const aiKey = [poolKey, seasonId, cold, hot, rain, occasion ?? ""].join("|");
   const [aiOutcome, setAiOutcome] = useState<{
     key: string;
     result?: AiSuggestResult;
     error?: string;
   } | null>(null);
-  const [aiAvoid, setAiAvoid] = useState<string[]>([]);
-  const aiLoading = eligible && aiOutcome?.key !== key;
+  // A tap waiting to be sent; the AI is called only from here (never from weather/place/seed changes).
+  const [aiRequest, setAiRequest] = useState<{ avoid: string[] } | null>(null);
+  const [aiPendingKey, setAiPendingKey] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const aiLoading = aiActive && (aiRequest !== null || aiPendingKey !== null);
   const aiOutfits = useMemo(
     () => (aiOutcome?.result ? toAiOutfits(aiOutcome.result, items) : []),
     [aiOutcome, items],
   );
-  const showAi = aiActive && aiOutfits.length > 0 && (aiOutcome?.key === key || aiLoading);
+  const showAi = aiActive && aiOutfits.length > 0 && aiOutcome?.key === aiKey;
   const aiNote =
-    aiActive && !aiLoading && aiOutcome?.key === key && aiOutcome.error
+    aiActive && !aiLoading && aiOutcome?.key === aiKey && aiOutcome.error
       ? COPY.ai.note(aiOutcome.error)
       : null;
+  const aiStale = aiActive && !aiLoading && !!aiOutcome && aiOutcome.key !== aiKey;
 
   useEffect(() => {
-    if (!aiLoading || !suggester || !seasonId) return;
+    if (!aiRequest) return;
+    if (!aiActive) {
+      setAiRequest(null);
+      return;
+    }
+    if (status === "loading") return;
+    setAiRequest(null);
+    if (!eligible || !suggester || !seasonId) return;
+    abortRef.current?.abort();
     const ac = new AbortController();
+    abortRef.current = ac;
+    const requestedKey = aiKey;
+    setAiPendingKey(requestedKey);
     suggester
       .suggest(
         {
           candidateIds: poolKey.split(","),
           season: seasonId,
           weather: { cold, hot, rain },
-          avoidIds: aiAvoid.slice(0, 40),
+          avoidIds: aiRequest.avoid.slice(0, 40),
+          ...(occasion ? { occasion } : {}),
         },
         ac.signal,
       )
       .then(
         (result) => {
-          if (!ac.signal.aborted) setAiOutcome({ key, result });
+          if (ac.signal.aborted) return;
+          setAiOutcome({ key: requestedKey, result });
+          setAiPendingKey(null);
         },
         (e) => {
           if (ac.signal.aborted) return;
-          setAiOutcome({ key, error: e instanceof AiSettingsError ? e.code : "internal" });
+          setAiOutcome({
+            key: requestedKey,
+            error: e instanceof AiSettingsError ? e.code : "internal",
+          });
+          setAiPendingKey(null);
         },
       );
-    return () => ac.abort();
-  }, [aiLoading, suggester, key, poolKey, seasonId, cold, hot, rain, aiAvoid]);
+  }, [
+    aiRequest,
+    aiActive,
+    status,
+    eligible,
+    suggester,
+    seasonId,
+    aiKey,
+    poolKey,
+    cold,
+    hot,
+    rain,
+    occasion,
+  ]);
+  useEffect(() => () => abortRef.current?.abort(), []);
   const placeName = WEATHER_PLACES.find((p) => p.id === place)?.name ?? "";
   const pickPlace = (id: string) => {
     const next = id || null;
@@ -163,9 +207,11 @@ export function OutfitsModal({
   const shuffle = () => {
     const ruleIds = outfits.flatMap((o) => o.main.map((i) => i.id));
     setAvoid(ruleIds);
-    setAiAvoid(
-      aiActive ? (showAi ? aiOutfits.flatMap((o) => o.pieces.map((i) => i.id)) : ruleIds) : [],
-    );
+    if (aiActive) {
+      setAiRequest({
+        avoid: showAi ? aiOutfits.flatMap((o) => o.pieces.map((i) => i.id)) : ruleIds,
+      });
+    }
     setSeed((s) => s + 1);
   };
 
@@ -206,6 +252,23 @@ export function OutfitsModal({
             {status === "failed" && <span>{COPY.weather.unavailable}</span>}
           </div>
         )}
+        <fieldset className="outfit-occasion">
+          <legend>{COPY.occasion.label}</legend>
+          {[undefined, ...OCCASION_IDS].map((id) => (
+            <label className="outfit-occasion-chip" key={id ?? "any"}>
+              <input
+                type="radio"
+                name="outfit-occasion"
+                value={id ?? ""}
+                checked={occasion === id}
+                onChange={(e) =>
+                  setOccasion(isOccasionId(e.target.value) ? e.target.value : undefined)
+                }
+              />
+              <span>{id ? OCCASION_LABELS[id] : COPY.occasion.any}</span>
+            </label>
+          ))}
+        </fieldset>
         {ready && (
           <label className="outfit-ai-toggle">
             <input
@@ -215,7 +278,9 @@ export function OutfitsModal({
               onChange={(e) => {
                 setAiOn(e.target.checked);
                 setAiOutcome(null);
-                setAiAvoid((a) => (a.length ? [] : a));
+                abortRef.current?.abort();
+                setAiPendingKey(null);
+                setAiRequest(e.target.checked ? { avoid: [] } : null);
               }}
             />
             <span>
@@ -238,8 +303,13 @@ export function OutfitsModal({
             )}
             {aiActive && (
               <p className="outfit-ai-note" role="status">
-                {aiLoading ? COPY.ai.loading : (aiNote ?? "")}
+                {aiLoading ? COPY.ai.loading : aiStale ? COPY.ai.stale : (aiNote ?? "")}
               </p>
+            )}
+            {aiStale && (
+              <Btn kind="secondary" onClick={() => setAiRequest({ avoid: [] })}>
+                {COPY.ai.run}
+              </Btn>
             )}
             <div
               className={"outfit-list" + (aiLoading ? " outfit-list--loading" : "")}
