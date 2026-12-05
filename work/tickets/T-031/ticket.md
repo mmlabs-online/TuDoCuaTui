@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | BLOCKED |
 | Priority | P3 |
 | Size | S |
 | Areas | security |
 | Gate | plan-approval |
 | Depends on | BUG-008 |
-| Needs Ming | — |
+| Needs Ming | M-48 (plan approval) |
 | Attempts | 0 |
 | Created | 2026-11-19 |
 | Claimed by | — |
@@ -43,3 +43,5 @@ D50; follow-ups in T-028.1, T-028.3 and T-028.4 review.md / security-review.md (
 ## Notes / answers from Ming
 
 ## Handoff
+
+- 2026-12-05 (solo): State BACKLOG → BLOCKED to match the board. BUG-008 is MERGED; the only blocker is Ming's plan approval (M-48).
