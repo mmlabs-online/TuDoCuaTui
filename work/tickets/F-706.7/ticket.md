@@ -9,7 +9,7 @@
 | Epic | E7 — AI |
 | Areas | ui, ux, data |
 | Gate | none |
-| Depends on | F-706.1, F-706.2, F-706.3 |
+| Depends on | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 |
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-22 |
@@ -52,3 +52,5 @@ Show every user their AI credit balance and the cost of each AI action, with cle
 ## Notes / answers from Ming
 
 ## Handoff
+
+- 2026-12-05 (solo): board BLOCKED → BACKLOG; all dependencies (F-706.1–.4, F-706.9) are MERGED, so the ticket is runnable. `Depends on` now lists F-706.4 and F-706.9 as the board already did.
