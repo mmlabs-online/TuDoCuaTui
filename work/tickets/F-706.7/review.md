@@ -54,3 +54,44 @@ None.
 ### Follow-ups (out of scope)
 - `createHttpAiSettings`'s `call` still takes an unused body argument. Drop it in F-706.8 (from the impl-log).
 - CLAUDE.md rules R2–R4 still describe Supabase (migrations, anon key, storage bucket), but the stack is the Node API, Postgres and Drive. The rule text should be updated (a docs `/solo` or a T-ticket).
+
+## Attempt 2 — 2026-12-07
+Verdict: PASS
+
+### Checks (run by reviewer)
+- `pnpm format:check`: exit 0, "All matched files use the correct format."
+- `pnpm typecheck`: exit 0 (`tsc --noEmit && tsc -p tsconfig.server.json`).
+- `pnpm test`: exit 0, `Test Files 166 passed | 17 skipped (183)`, `Tests 2309 passed | 310 skipped (2619)`. This matches impl-log Attempt 2.
+- `pnpm build`: exit 0, `✓ built in 348ms`.
+- `rg -n 'ai-api-key|keyPlaceholder|needsSettings' src` returns nothing.
+
+### Acceptance criteria
+- [x] 1. Unchanged since Attempt 1. The evidence there still holds, and the tests are green.
+- [x] 2. Unchanged since Attempt 1. The evidence there still holds.
+- [x] 3. Issue 1 is fixed.
+  - `OutfitsModal.tsx:217`: `shuffle()` clears `aiOutcome` when `aiActive && !ready`. `aiActive` then turns false and the rule set shows, with no AI call.
+  - `OutfitsModal.tsx:149`: `aiStale` now requires `ready`, so the stale text and the re-run button (`:322`) appear only together.
+  - When the key changes and the state is not ready, `showAi` is false because the key differs, so the rule cards show.
+  - Evidence:
+    - `OutfitsModal.test.tsx:344` "after the last credit is spent, shuffle shows the rule set and makes no AI call" checks for no chip and `suggest` called once.
+    - `OutfitsModal.test.tsx:353` "…changing the occasion shows rule cards and no stale text".
+  - The other blocked-state evidence is as in Attempt 1.
+- [x] 4. Unchanged since Attempt 1.
+- [x] 5. The rework changes no layout or copy, so the Attempt 1 evidence (the Playwright one-off and `CREDITS_COPY`) still holds.
+- [x] 6. All checks are green (see above).
+
+### Scope
+The rework diff (`67bea34..HEAD`) touches only `OutfitsModal.tsx` (3 lines), `OutfitsModal.test.tsx` (2 tests plus a helper), `impl-log.md` and `ticket.md`. All of them match the Issue 1 fix instruction. The whole-ticket file list is the same as in Attempt 1, where the out-of-plan files were justified. No High path is touched.
+
+### Rules (CLAUDE.md)
+No violations found. R1, R3, R6, R7, R8 and R9 are as in Attempt 1.
+
+### Blockers from review agents
+None. No trigger path changed.
+
+### Nits (do not block)
+- The Attempt 1 nits still apply: the trailing `{" "}` in `Editor.tsx`, the duplicate out-of-credit text after a 402 in the Editor, the panel using only the `photo_fill` cost, and no comment on the `exhaustive-deps` disable in `ImportModal.tsx`.
+- `OutfitsModal.tsx`: when the state is not ready and the occasion changes back to the paid one, the earlier AI result shows again. That is reasonable because it was already paid for. Noted only.
+
+### Follow-ups (out of scope)
+- Same as Attempt 1: drop the unused body argument of `createHttpAiSettings`' `call` (F-706.8), and update the Supabase wording in CLAUDE.md R2–R4.
