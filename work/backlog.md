@@ -112,7 +112,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-707.3 | Same-day suggestion cache in Postgres | MERGED | P1 | M | db, security, data | F-707.2 | plan-approval | 1 | 2026-12-02 |
 | F-707.4 | Occasion picker; AI runs only on an explicit tap | MERGED | P1 | M | ui, ux, data | F-707.3 | none | 1 | 2026-12-03 |
 | F-706.9 | GET /api/ai/credits (user balance, costs and AI state) | MERGED | P1 | S | security, architecture, data | F-706.4 | plan-approval | 1 | 2026-12-01 |
-| F-706.7 | User credit UI and retire the BYOK form | BACKLOG | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 | none | 0 | 2026-12-05 |
+| F-706.7 | User credit UI and retire the BYOK form | PLANNING | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 | none | 0 | 2026-12-07 |
 | F-708.1 | Sticker table and Drive storage | BACKLOG | P1 | M | db, security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
 | F-708.2 | Image provider adapter with input and output downscaling | BACKLOG | P1 | M | security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
 | F-708.3 | Sticker generate route with cache, credits and idempotency | BACKLOG | P1 | M | security, architecture, data | F-708.1, F-708.2 | plan-approval | 0 | 2026-11-22 |
@@ -126,7 +126,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-710 | Real-photo outfit collage (fallback) | BACKLOG | P2 | M | ui, ux, data | F-705 | none | 0 | 2026-11-22 |
 | T-029 | Finish cross-tab sign-out (broadcast on lost sessions, fallback, retry sign-out) | MERGED | P2 | M | security, architecture | BUG-007 | plan-approval | 1 | 2026-11-23 |
 | T-030 | Decide whether a 403 from the API signs the user out | MERGED | P2 | XS | security | — | none | 1 | 2026-11-23 |
-| T-031 | Auth and server tidy-ups from T-028 | BLOCKED | P3 | S | security | BUG-008; Ming M-48 | plan-approval | 0 | 2026-12-05 |
+| T-031 | Auth and server tidy-ups from T-028 | PLANNING | P3 | S | security | BUG-008; Ming M-48 | plan-approval | 0 | 2026-12-07 |
 | T-032 | AI outfits tidy-ups from F-704 | MERGED | P3 | S | ui | — | none | 1 | 2026-11-23 |
 | BUG-011 | Never-worn items show "hơn 1 năm" and a new item counts as "≥ 90 ngày chưa mặc" | MERGED | P1 | S | ui, data | — | none | 1 | 2026-11-21 |
 | BUG-012 | Outfit suggestion says "Mùa Đông" in hot weather | MERGED | P1 | XS | ui, data | — | none | 2 | 2026-11-22 |
