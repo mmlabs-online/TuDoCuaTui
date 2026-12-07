@@ -120,13 +120,13 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-709.1 | Avatar presets: hair, skin and body picker | BACKLOG | P1 | M | ui, ux | F-705 | none | 0 | 2026-11-22 |
 | F-709.2 | Sticker compositor with fixed layer order | BACKLOG | P1 | S | ui | F-705 | none | 0 | 2026-11-22 |
 | F-709.3 | "Xem trên chibi" from a suggested outfit | BACKLOG | P1 | M | ui, ux, data | F-708.4, F-709.1, F-709.2 | none | 0 | 2026-11-22 |
-| F-706.8 | Delete legacy BYOK ciphertext | BACKLOG | P1 | S | db, security | F-706.4, F-706.7 | plan-approval | 0 | 2026-11-22 |
+| F-706.8 | Delete legacy BYOK ciphertext | PLANNING | P1 | S | db, security | F-706.4, F-706.7 | plan-approval | 0 | 2026-12-07 |
 | F-708.5 | Server batch job to prepare the whole wardrobe | BACKLOG | P2 | M | security, architecture, data | F-708.3 | plan-approval | 0 | 2026-11-22 |
 | F-708.6 | Batch UI: cost preview, confirmation and progress | BACKLOG | P2 | S | ui, ux, data | F-708.5 | none | 0 | 2026-11-22 |
 | F-710 | Real-photo outfit collage (fallback) | BACKLOG | P2 | M | ui, ux, data | F-705 | none | 0 | 2026-11-22 |
 | T-029 | Finish cross-tab sign-out (broadcast on lost sessions, fallback, retry sign-out) | MERGED | P2 | M | security, architecture | BUG-007 | plan-approval | 1 | 2026-11-23 |
 | T-030 | Decide whether a 403 from the API signs the user out | MERGED | P2 | XS | security | — | none | 1 | 2026-11-23 |
-| T-031 | Auth and server tidy-ups from T-028 | PLANNING | P3 | S | security | BUG-008; Ming M-48 | plan-approval | 0 | 2026-12-07 |
+| T-031 | Auth and server tidy-ups from T-028 | BACKLOG | P3 | S | security | BUG-008; Ming M-48 | plan-approval | 0 | 2026-12-07 |
 | T-032 | AI outfits tidy-ups from F-704 | MERGED | P3 | S | ui | — | none | 1 | 2026-11-23 |
 | BUG-011 | Never-worn items show "hơn 1 năm" and a new item counts as "≥ 90 ngày chưa mặc" | MERGED | P1 | S | ui, data | — | none | 1 | 2026-11-21 |
 | BUG-012 | Outfit suggestion says "Mùa Đông" in hot weather | MERGED | P1 | XS | ui, data | — | none | 2 | 2026-11-22 |
