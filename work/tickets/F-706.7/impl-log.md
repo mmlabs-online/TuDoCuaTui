@@ -53,3 +53,26 @@ Chromium, 390x844, `pnpm dev` with `/healthz` and `/api/**` stubbed by `page.rou
 ### Scope self-check
 - Could the diff be smaller? No: each file is in the plan's list or listed above.
 - Diff size: non-test about +490 / -509 lines (33 files, +1218 / -1166 including tests).
+
+## Attempt 2 (REWORK, fixes review Attempt 1 Issue 1)
+
+### Files touched
+| File | Required because |
+|---|---|
+| `src/features/outfits/OutfitsModal.tsx` | Issue 1: `shuffle()` calls `setAiOutcome(null)` when `aiActive && !ready`, so the rule set shows. `aiStale` now requires `ready`, which makes the stale text and re-run button consistent. |
+| `src/features/outfits/OutfitsModal.test.tsx` | Two tests named in the fix. After a suggest succeeds and credits drop to 0, (a) shuffle shows rule cards with no AI chip and `suggest` was called once; (b) changing the occasion shows no stale text and shows rule cards. Both failed without the fix. |
+
+### Checks
+- format:check: "All matched files use the correct format." (after `pnpm format`)
+- typecheck: exit 0
+- test: `Test Files 166 passed | 17 skipped (183)`, `Tests 2309 passed | 310 skipped (2619)`
+- build: `✓ built in 383ms`
+
+### Out-of-plan files
+None.
+
+### Follow-ups
+The earlier follow-up about the AI result staying visible is resolved by this fix.
+
+### Scope self-check
+Diff limited to the review's fix instruction and its two tests.

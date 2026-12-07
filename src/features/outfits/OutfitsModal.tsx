@@ -146,7 +146,7 @@ export function OutfitsModal({
     aiActive && !aiLoading && aiOutcome?.key === aiKey && aiOutcome.error
       ? COPY.ai.note(aiOutcome.error)
       : null;
-  const aiStale = aiActive && !aiLoading && !!aiOutcome && aiOutcome.key !== aiKey;
+  const aiStale = aiActive && ready && !aiLoading && !!aiOutcome && aiOutcome.key !== aiKey;
 
   useEffect(() => {
     if (!aiRequest) return;
@@ -214,6 +214,7 @@ export function OutfitsModal({
   const shuffle = () => {
     const ruleIds = outfits.flatMap((o) => o.main.map((i) => i.id));
     setAvoid(ruleIds);
+    if (aiActive && !ready) setAiOutcome(null);
     if (aiActive && ready) {
       setAiRequest({
         avoid: showAi ? aiOutfits.flatMap((o) => o.pieces.map((i) => i.id)) : ruleIds,
@@ -318,7 +319,7 @@ export function OutfitsModal({
                 {aiLoading ? COPY.ai.loading : aiStale ? COPY.ai.stale : (aiNote ?? "")}
               </p>
             )}
-            {aiStale && ready && (
+            {aiStale && (
               <Btn kind="secondary" onClick={() => setAiRequest({ avoid: [] })}>
                 {COPY.ai.run}
                 {costLabel}

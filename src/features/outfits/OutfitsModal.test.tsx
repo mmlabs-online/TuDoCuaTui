@@ -325,6 +325,40 @@ test("a credits_exhausted answer uses the credit text and flips the toggle state
   expect(screen.getByRole("alert").textContent).toBe(CREDITS_COPY.states.outOfCredit);
 });
 
+async function renderSpent() {
+  const items = aiItems();
+  let total = 1;
+  const ai = aiProps(async () => viewOf({}, total));
+  ai.outfits.suggest.mockImplementation(async () => {
+    total = 0;
+    return three(items);
+  });
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  await settle();
+  expect(hasChip()).toBeGreaterThan(0);
+  return ai;
+}
+
+test("after the last credit is spent, shuffle shows the rule set and makes no AI call", async () => {
+  const ai = await renderSpent();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.shuffle}`) }));
+  await settle();
+  expect(aiCards().length).toBeGreaterThan(0);
+  expect(hasChip()).toBe(0);
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("after the last credit is spent, changing the occasion shows rule cards and no stale text", async () => {
+  await renderSpent();
+  pickOcc(OCCASION_LABELS.hen_ho);
+  await settle();
+  expect(screen.queryByText(OUTFITS_COPY.ai.stale)).toBeNull();
+  expect(aiCards().length).toBeGreaterThan(0);
+  expect(hasChip()).toBe(0);
+});
+
 test("toggle hidden when the rule set is empty", async () => {
   renderAi([mk("Áo")], aiProps());
   await settle();
