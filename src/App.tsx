@@ -19,13 +19,14 @@ import { useItemFilters } from "@/features/items/useItemFilters";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { useIsOwner } from "@/features/admin/useIsOwner";
 import { Header } from "@/features/layout/Header";
-import { AiSettingsModal } from "@/features/settings/AiSettingsModal";
+import { AiCreditsPanel } from "@/features/settings/AiCreditsPanel";
 import { LAYOUT_COPY } from "@/features/layout/copy";
 import { Hero } from "@/features/layout/Hero";
 import { Btn } from "@/components/Btn";
 import { Confirm } from "@/components/Confirm";
 import { Toast, useToast } from "@/components/Toast";
 import { createHttpAiAdmin } from "@/data/aiAdmin";
+import { createHttpAiCredits } from "@/data/aiCredits";
 import { createHttpAiOutfits } from "@/data/aiOutfits";
 import { createHttpAiSettings } from "@/data/aiSettings";
 import { createHttpAiTagger } from "@/data/aiTagging";
@@ -48,6 +49,10 @@ function App({
   const aiClient = useMemo(
     () => createHttpAiSettings(undefined, undefined, { getToken, onAuthLost }),
     [], // getToken/onAuthLost are injected once, as for useWardrobe
+  );
+  const aiCredits = useMemo(
+    () => createHttpAiCredits(undefined, undefined, { getToken, onAuthLost }),
+    [], // same injection as aiClient
   );
   const aiTagger = useMemo(
     () => createHttpAiTagger(undefined, undefined, { getToken, onAuthLost }),
@@ -94,7 +99,6 @@ function App({
   const [exportBusy, setExportBusy] = useState(false);
   const exportingRef = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [aiSettingsRev, setAiSettingsRev] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const { toast, notify } = useToast();
@@ -222,12 +226,7 @@ function App({
             isNew={isNew}
             saving={saving}
             update={update}
-            ai={{
-              settings: aiClient,
-              tagger: aiTagger,
-              settingsRev: aiSettingsRev,
-              onOpenSettings: () => setSettingsOpen(true),
-            }}
+            ai={{ credits: aiCredits, tagger: aiTagger }}
             onClose={() => setEditor(null)}
             onSave={save}
             onDelete={() => setConfirm(true)}
@@ -286,12 +285,7 @@ function App({
             locations={wardrobe.locations}
             importMany={wardrobe.importMany}
             importPhotos={wardrobe.importPhotos}
-            ai={{
-              settings: aiClient,
-              tagger: aiTagger,
-              settingsRev: aiSettingsRev,
-              onOpenSettings: () => setSettingsOpen(true),
-            }}
+            ai={{ credits: aiCredits, tagger: aiTagger }}
             onImported={(n) => notify(IMPORT_EXPORT_COPY.imported(n))}
             restoreBackup={wardrobe.restoreBackup}
             onRestored={() => notify(IMPORT_EXPORT_COPY.restored)}
@@ -301,12 +295,7 @@ function App({
           <OutfitsModal
             items={items}
             weather={weatherClient}
-            ai={{
-              settings: aiClient,
-              settingsRev: aiSettingsRev,
-              outfits: aiOutfits,
-              onOpenSettings: () => setSettingsOpen(true),
-            }}
+            ai={{ credits: aiCredits, outfits: aiOutfits }}
             onClose={() => setOutfitsOpen(false)}
             onOpenItem={(item) => {
               setOutfitsOpen(false);
@@ -341,12 +330,10 @@ function App({
           />
         )}
         {settingsOpen && (
-          <AiSettingsModal
-            client={aiClient}
-            onClose={() => {
-              setSettingsOpen(false);
-              setAiSettingsRev((r) => r + 1);
-            }}
+          <AiCreditsPanel
+            credits={aiCredits}
+            settings={aiClient}
+            onClose={() => setSettingsOpen(false)}
           />
         )}
         {adminOpen && isOwner && (

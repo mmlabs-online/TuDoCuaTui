@@ -84,20 +84,21 @@ describe("App (UI)", () => {
   beforeEach(useMemoryRepo);
 
   describe("AI fill", () => {
-    const CLAUDE = {
-      provider: "claude",
-      model: "claude-haiku-5-5",
-      keyHint: "••••wxyz",
-      hasKey: true,
-      modelSupported: true,
-      updatedAt: "2026-11-17T00:00:00Z",
+    const CREDITS = {
+      balance: { period: "2026-12", monthly: 3, lasting: 2, total: 5 },
+      welcome: "approved",
+      capReached: false,
+      costs: { photo_fill: 1, suggest: 1 },
+      provider: "gemini",
     };
-    const stubSettings = (settings: unknown) => {
+    // Only /api/ai/credits is stubbed for availability; /api/ai-settings is the old-key row only.
+    const stubCredits = (credits: unknown) => {
       const fetchStub = vi.fn(
-        async () =>
-          new Response(JSON.stringify({ settings }), {
-            headers: { "Content-Type": "application/json" },
-          }),
+        async (url: unknown) =>
+          new Response(
+            JSON.stringify(String(url).includes("/ai/credits") ? { credits } : { settings: null }),
+            { headers: { "Content-Type": "application/json" } },
+          ),
       );
       vi.stubGlobal("fetch", fetchStub);
       return fetchStub;
@@ -105,27 +106,22 @@ describe("App (UI)", () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("the editor shows the AI button", async () => {
-      stubSettings(CLAUDE);
+      stubCredits(CREDITS);
       await renderApp();
       fireEvent.click(cards()[0]);
-      expect(await screen.findByRole("button", { name: /Tự điền từ ảnh/ })).toBeTruthy();
-      expect(await screen.findByText(/Ảnh sẽ được gửi tới Claude/)).toBeTruthy();
+      expect(await screen.findByRole("button", { name: /Tự điền từ ảnh · 1 credit/ })).toBeTruthy();
+      expect(await screen.findByText(/Ảnh sẽ được gửi tới Gemini/)).toBeTruthy();
     });
 
-    it('"Mở cài đặt" opens the AI settings modal over the editor; closing it reloads the settings', async () => {
-      const fetchStub = stubSettings(null);
+    it("no settings link in the editor; the header button opens the AI & credit panel", async () => {
+      stubCredits({ ...CREDITS, capReached: true });
       await renderApp();
       fireEvent.click(cards()[0]);
-      fireEvent.click(await screen.findByRole("button", { name: "Mở cài đặt" }));
-      expect(await screen.findByText("Cài đặt AI")).toBeTruthy();
-      expect(screen.getByText("CHI TIẾT MÓN ĐỒ")).toBeTruthy();
-      const loads = () =>
-        fetchStub.mock.calls.filter(([url]: unknown[]) => String(url).includes("/api/ai-settings"))
-          .length;
-      await waitFor(() => expect(loads()).toBe(2)); // editor + settings modal
-      fireEvent.click(screen.getAllByRole("button", { name: "Đóng" }).at(-1)!);
-      await waitFor(() => expect(screen.queryByText("Cài đặt AI")).toBeNull());
-      await waitFor(() => expect(loads()).toBe(3));
+      await screen.findByRole("alert");
+      expect(screen.queryByRole("button", { name: "Mở cài đặt" })).toBeNull();
+      fireEvent.click(screen.getByLabelText("Cài đặt"));
+      expect(await screen.findByText("AI & credit")).toBeTruthy();
+      expect(screen.queryByText("Dán API key")).toBeNull();
       expect(screen.getByText("CHI TIẾT MÓN ĐỒ")).toBeTruthy();
     });
   });
@@ -815,7 +811,7 @@ describe("App (no sign-in)", () => {
     expect(screen.queryByLabelText("Đăng xuất")).toBeNull();
   });
 
-  it("settings button is always shown and opens the AI settings modal", async () => {
+  it("settings button is always shown and opens the AI & credit panel", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -824,9 +820,19 @@ describe("App (no sign-in)", () => {
             JSON.stringify(
               url.includes("/ai-settings")
                 ? { settings: null }
-                : url.endsWith("/locations")
-                  ? { locations: [] }
-                  : { items: [] },
+                : url.includes("/ai/credits")
+                  ? {
+                      credits: {
+                        balance: { period: "2026-12", monthly: 3, lasting: 2, total: 5 },
+                        welcome: "approved",
+                        capReached: false,
+                        costs: { photo_fill: 1, suggest: 1 },
+                        provider: "gemini",
+                      },
+                    }
+                  : url.endsWith("/locations")
+                    ? { locations: [] }
+                    : { items: [] },
             ),
             { headers: { "Content-Type": "application/json" } },
           ),
@@ -834,7 +840,8 @@ describe("App (no sign-in)", () => {
     );
     render(<App />);
     fireEvent.click(await screen.findByLabelText("Cài đặt"));
-    expect(await screen.findByText("Cài đặt AI")).toBeTruthy();
-    await screen.findByText("Dán API key");
+    expect(await screen.findByText("AI & credit")).toBeTruthy();
+    await screen.findByText("Tổng credit");
+    expect(screen.queryByText("Dán API key")).toBeNull();
   });
 });

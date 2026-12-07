@@ -16,20 +16,12 @@ export class AiSettingsError extends Error {
   }
 }
 
-export interface AiSaveInput {
-  provider: string;
-  model: string;
-  apiKey?: string;
-}
-
 export interface AiSettingsClient {
   get(): Promise<AiSettingsView | null>;
-  save(input: AiSaveInput): Promise<AiSettingsView>;
   deleteKey(): Promise<AiSettingsView | null>;
-  test(): Promise<void>;
 }
 
-/** AI settings through the Node API (`/api/ai-settings`). The key is only ever in the PUT body. */
+/** AI settings through the Node API (`/api/ai-settings`). Read-only plus deleting a stored old key (D52). */
 export function createHttpAiSettings(
   fetchFn: FetchFn = (...a) => fetch(...a),
   base = "/api",
@@ -80,18 +72,6 @@ export function createHttpAiSettings(
 
   return {
     get: async () => settingsOf(await call("GET", "")),
-    save: async ({ provider, model, apiKey }) => {
-      const s = settingsOf(
-        await call("PUT", "", { provider, model, ...(apiKey ? { apiKey } : {}) }),
-      );
-      if (!s) throw new AiSettingsError(200, "internal");
-      return s;
-    },
     deleteKey: async () => settingsOf(await call("DELETE", "/key")),
-    test: async () => {
-      const json = await call("POST", "/test", {});
-      if ((json as { ok?: unknown } | null)?.ok !== true)
-        throw new AiSettingsError(200, "internal");
-    },
   };
 }

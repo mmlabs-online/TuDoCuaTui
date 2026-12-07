@@ -54,15 +54,16 @@ describe("OUTFITS_COPY.ai", () => {
     const ai = OUTFITS_COPY.ai;
     expect(ai.toggle).toBe("Gợi ý bằng AI");
     expect(ai.chip).toBe("AI");
-    expect(ai.openSettings).toBe("Mở cài đặt");
     expect(ai.loading).toBe("Đang nhờ AI gợi ý…");
     expect(ai.note("rate_limited")).toBe("Hôm nay đã dùng hết lượt AI, đang dùng gợi ý thường.");
     expect(ai.note("provider_rate_limited")).toBe(
       "Nhà cung cấp AI đang giới hạn lượt gọi, thử lại sau ít phút.",
     );
     expect(ai.note("ai_busy")).toBe("AI đang bận, thử lại sau vài giây.");
-    expect(ai.note("not_configured")).toBe("Kiểm tra lại AI trong Cài đặt.");
-    expect(ai.note("invalid_key")).toBe("Kiểm tra lại AI trong Cài đặt.");
+    expect(ai.note("credits_exhausted")).toBe("Bạn đã hết credit AI, đang dùng gợi ý thường.");
+    expect(ai.note("welcome_pending")).toContain("đang chờ duyệt");
+    expect(ai.note("ai_cap_reached")).toContain("tạm tắt");
+    expect(ai.note("invalid_key")).toBe("AI không khả dụng, đang dùng gợi ý thường.");
     expect(ai.note("request_timeout")).toBe("Chưa gọi được AI, thử lại sau.");
     expect(ai.note("network")).toBe("Chưa gọi được AI, thử lại sau.");
     expect(ai.note("provider_bad_response")).toBe("AI chưa đưa ra được bộ đồ hợp lệ.");

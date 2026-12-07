@@ -1,6 +1,6 @@
 import type { TagSuggestion } from "@/data/aiTagging";
 import { CATEGORY_FROM_DB, COLOR_FROM_DB, SEASON_FROM_DB } from "@/data/mappers";
-import type { AiSettingsView } from "@/shared/ai/catalog";
+import type { CreditView } from "@/data/aiCredits";
 import type { AiProvider } from "@/shared/ai/catalog";
 import type { Item } from "@/types/item";
 import { aiErrorMessage } from "@/features/settings/copy";
@@ -92,21 +92,43 @@ export function undoFill(item: Item, { patch, previous }: FillRecord): FillPatch
 export type AiLoad =
   | { state: "loading" }
   | { state: "error"; code: string }
-  | { state: "loaded"; view: AiSettingsView | null };
+  | { state: "loaded"; view: CreditView };
+
+export type AiAction = "photo_fill" | "suggest";
 
 export type AiAvailability =
-  | { kind: "loading" | "misconfigured" | "load_error" | "no_key" | "model_unsupported" }
-  | { kind: "no_photo"; provider: AiProvider }
-  | { kind: "ready"; provider: AiProvider };
+  | {
+      kind:
+        | "loading"
+        | "load_error"
+        | "misconfigured"
+        | "cap_off"
+        | "welcome_pending"
+        | "out_of_credit";
+    }
+  | { kind: "no_photo" | "ready"; total: number; cost: number; provider: AiProvider };
 
-export function aiAvailability(load: AiLoad, hasPhoto: boolean): AiAvailability {
+/** Pre-tap hint only: the server stays authoritative and every refusal is still mapped. */
+export function aiAvailability(load: AiLoad, hasPhoto: boolean, action: AiAction): AiAvailability {
   if (load.state === "loading") return { kind: "loading" };
   if (load.state === "error") {
     return { kind: load.code === "server_misconfigured" ? "misconfigured" : "load_error" };
   }
-  if (!load.view || !load.view.hasKey) return { kind: "no_key" };
-  if (!load.view.modelSupported) return { kind: "model_unsupported" };
-  return { kind: hasPhoto ? "ready" : "no_photo", provider: load.view.provider };
+  const { view } = load;
+  if (view.provider === null) return { kind: "misconfigured" };
+  if (view.capReached) return { kind: "cap_off" };
+  const cost = view.costs[action];
+  const total = view.balance.total;
+  if (total < cost) {
+    return { kind: view.welcome === "pending" ? "welcome_pending" : "out_of_credit" };
+  }
+  return { kind: hasPhoto ? "ready" : "no_photo", total, cost, provider: view.provider };
+}
+
+/** Credits a batch of `n` needs, and how many of them the balance covers. */
+export function batchCost(n: number, cost: number, total: number) {
+  const need = n * cost;
+  return { need, affordable: cost === 0 ? n : Math.min(n, Math.floor(total / cost)) };
 }
 
 /** The URL to read the photo bytes from, or null while it is not available. */
@@ -117,17 +139,8 @@ export function photoSourceFor(photo: string, storedSrc: string | null): string 
 }
 
 export function aiErrorText(code: string, requestId?: string): string {
-  if (code === "not_configured") return EDITOR_COPY.ai.notConfigured;
+  // A missing shared key is a server problem, not something the user can fix.
+  if (code === "not_configured") return aiErrorMessage("server_misconfigured");
   if (code === "rate_limited") return EDITOR_COPY.ai.rateLimited;
   return aiErrorMessage(code, requestId);
 }
-
-const SETTINGS_FIXES = new Set([
-  "not_configured",
-  "key_unreadable",
-  "invalid_key",
-  "key_forbidden",
-  "invalid_model",
-  "model_unavailable",
-]);
-export const needsSettings = (code: string) => SETTINGS_FIXES.has(code);

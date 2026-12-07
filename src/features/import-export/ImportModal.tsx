@@ -47,13 +47,25 @@ export function ImportModal({
   const [phase, setPhase] = useState<CsvPhase>("edit");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [results, setResults] = useState<ImportResult[]>([]);
-  const aiLoad = useAiLoad(tab === 0 ? ai?.settings : undefined, ai?.settingsRev);
-  const availability = aiAvailability(aiLoad.load, true);
+  const aiLoad = useAiLoad(tab === 0 ? ai?.credits : undefined);
+  const availability = aiAvailability(aiLoad.load, true, "photo_fill");
   const photos = usePhotoImport({
     importPhotos,
     onImported,
     tagger: ai && availability.kind === "ready" ? ai.tagger : null,
   });
+  // The run may have spent credits: refresh the balance once when it ends (not per photo).
+  const { refresh } = aiLoad;
+  const aiRan = useRef(false);
+  useEffect(() => {
+    if (photos.phase === "running" && photos.aiOn) aiRan.current = true;
+    if (photos.phase === "edit") aiRan.current = false;
+    if ((photos.phase === "done" || photos.phase === "stopped") && aiRan.current) {
+      aiRan.current = false;
+      refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photos.phase]);
   const json = useJsonRestore(restoreBackup, onRestored, onClose);
   const controllerRef = useRef<AbortController | null>(null);
   const preview = useMemo(() => buildCsvPreview(text, { locations }), [text, locations]);
@@ -134,7 +146,7 @@ export function ImportModal({
           <ImportPhotosTab
             photos={photos}
             locations={locations}
-            ai={ai && { availability, onOpenSettings: ai.onOpenSettings, retry: aiLoad.retry }}
+            ai={ai && { availability, retry: aiLoad.retry }}
           />
         )}
         {tab === 1 && (

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { AiSettingsError, type AiSettingsClient } from "@/data/aiSettings";
+import type { AiCreditsClient } from "@/data/aiCredits";
+import { AiSettingsError } from "@/data/aiSettings";
 import type { AiTagger } from "@/data/aiTagging";
 import { resizeImage, urlToBlob } from "@/data/photos";
 import type { Item } from "@/types/item";
@@ -15,11 +16,8 @@ import {
 import { useAiLoad } from "./useAiLoad";
 
 export interface EditorAi {
-  settings: Pick<AiSettingsClient, "get">;
+  credits: Pick<AiCreditsClient, "get">;
   tagger: AiTagger;
-  /** Bumped when the Settings modal closes: the saved provider / key may have changed. */
-  settingsRev: number;
-  onOpenSettings: () => void;
 }
 
 type Notice = { kind: "filled"; n: number } | { kind: "nothing" };
@@ -40,10 +38,8 @@ export function useAiFill({
   categoryFillable: boolean;
   update: <K extends keyof Item>(k: K, v: Item[K]) => void;
 }) {
-  const settings = ai?.settings;
-  const rev = ai?.settingsRev;
   const tagger = ai?.tagger;
-  const { load, retry } = useAiLoad(settings, rev);
+  const { load, retry, refresh } = useAiLoad(ai?.credits);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<{ code: string; requestId?: string } | null>(null);
@@ -58,7 +54,7 @@ export function useAiFill({
 
   useEffect(() => () => ctlRef.current?.abort(), []);
 
-  const availability = aiAvailability(load, photoSrc !== null);
+  const availability = aiAvailability(load, photoSrc !== null, "photo_fill");
 
   const run = async () => {
     if (!tagger || busyRef.current || availability.kind !== "ready" || photoSrc === null) return;
@@ -69,6 +65,7 @@ export function useAiFill({
     const photoAtStart = latest.current.item.photo;
     const ctl = new AbortController();
     ctlRef.current = ctl;
+    let reached = false;
     try {
       let jpeg: Blob;
       try {
@@ -76,6 +73,7 @@ export function useAiFill({
       } catch {
         throw new AiSettingsError(0, "invalid_photo");
       }
+      reached = true;
       const suggestion = await tagger.tag(jpeg, ctl.signal);
       const now = latest.current;
       if (ctl.signal.aborted || now.item.photo !== photoAtStart) return;
@@ -98,6 +96,8 @@ export function useAiFill({
           : { code: "internal" },
       );
     } finally {
+      // The call reached the server (or failed there), so the balance may have changed.
+      if (reached && !ctl.signal.aborted) refresh();
       if (ctlRef.current === ctl) {
         ctlRef.current = null;
         busyRef.current = false;

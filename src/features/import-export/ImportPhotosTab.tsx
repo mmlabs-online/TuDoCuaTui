@@ -11,9 +11,9 @@ import {
   photoJobErrorText,
   type PhotoStop,
 } from "@/data/photoImport";
-import { aiErrorText, needsSettings, type AiAvailability } from "@/features/items/aiFill";
-import { EDITOR_COPY } from "@/features/items/copy";
-import { SETTINGS_COPY } from "@/features/settings/copy";
+import { aiErrorText, batchCost, type AiAvailability } from "@/features/items/aiFill";
+import { AiStateNote } from "@/features/settings/AiStateNote";
+import { CREDITS_COPY } from "@/features/settings/copy";
 import { IMPORT_EXPORT_COPY } from "@/features/import-export/copy";
 import type { PhotoImportState } from "@/features/import-export/usePhotoImport";
 import { formatWait } from "@/lib/formatWait";
@@ -32,7 +32,6 @@ const STOP_MESSAGE: Record<PhotoStop["code"], (done: number, waitSec: number) =>
 
 export interface PhotosAi {
   availability: AiAvailability;
-  onOpenSettings: () => void;
   retry: () => void;
 }
 
@@ -51,11 +50,8 @@ export function ImportPhotosTab({
   const { jobs, phase, current, stopped, aiStopped } = photos;
   const AI = PHOTOS.ai;
   const a = ai?.availability;
-  const settingsLink = (
-    <button type="button" className="ai-fill-link" onClick={ai?.onOpenSettings}>
-      {EDITOR_COPY.ai.openSettings}
-    </button>
-  );
+  const batch =
+    a?.kind === "ready" && jobs.length > 0 ? batchCost(jobs.length, a.cost, a.total) : null;
   const aiFilled = jobs.filter((j) => j.ai === "filled").length;
   const aiSkipped = jobs.filter(
     (j) => j.ai === "skipped" && j.aiError && !AI_BATCH_OFF.has(j.aiError),
@@ -137,26 +133,12 @@ export function ImportPhotosTab({
               <span>
                 <b>{AI.title}</b>
                 <small>{AI.hint}</small>
-                {a.kind === "ready" && (
-                  <small>{AI.disclosure(SETTINGS_COPY.providerOptions[a.provider])}</small>
-                )}
-                {a.kind === "no_key" && (
+                <AiStateNote availability={a} onRetry={ai.retry} disclosure={AI.disclosure} />
+                {a.kind === "ready" && batch && (
                   <small>
-                    {EDITOR_COPY.ai.notConfigured} {settingsLink}
-                  </small>
-                )}
-                {a.kind === "model_unsupported" && (
-                  <small>
-                    {SETTINGS_COPY.unsupportedModel} {settingsLink}
-                  </small>
-                )}
-                {a.kind === "misconfigured" && <small>{aiErrorText("server_misconfigured")}</small>}
-                {a.kind === "load_error" && (
-                  <small>
-                    {EDITOR_COPY.ai.loadFailed}{" "}
-                    <button type="button" className="ai-fill-link" onClick={ai.retry}>
-                      {EDITOR_COPY.ai.retry}
-                    </button>
+                    {CREDITS_COPY.batch(jobs.length, a.cost)}
+                    {batch.affordable < jobs.length &&
+                      ` · ${CREDITS_COPY.batchShort(batch.affordable)}`}
                   </small>
                 )}
               </span>
@@ -189,8 +171,7 @@ export function ImportPhotosTab({
             <p className="csv-error">
               {aiStopped === "rate_limited"
                 ? AI.stoppedRateLimited
-                : AI.stoppedOther(aiErrorText(aiStopped))}{" "}
-              {needsSettings(aiStopped) && ai && settingsLink}
+                : AI.stoppedOther(aiErrorText(aiStopped))}
             </p>
           )}
           {stopped && (

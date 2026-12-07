@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { TagSuggestion } from "@/data/aiTagging";
-import type { AiSettingsView } from "@/shared/ai/catalog";
+import type { CreditView } from "@/data/aiCredits";
+import { AI_ERRORS } from "@/features/settings/copy";
 import {
   aiAvailability,
   aiErrorText,
+  batchCost,
   fillEmpty,
-  needsSettings,
   photoSourceFor,
   suggestionToFields,
   undoFill,
@@ -175,42 +176,77 @@ describe("undoFill", () => {
 });
 
 describe("aiAvailability", () => {
-  const view = (o: Partial<AiSettingsView> = {}): AiSettingsView => ({
-    provider: "claude",
-    model: "claude-haiku-5-5",
-    keyHint: "••••wxyz",
-    hasKey: true,
-    modelSupported: true,
-    updatedAt: "2026-11-17T00:00:00Z",
+  const view = (o: Partial<CreditView> = {}, total = 5): CreditView => ({
+    balance: { period: "2026-12", monthly: total, lasting: 0, total },
+    welcome: "approved",
+    capReached: false,
+    costs: { photo_fill: 1, suggest: 2 },
+    provider: "gemini",
     ...o,
   });
-  const loaded = (v: AiSettingsView | null) => ({ state: "loaded" as const, view: v });
+  const loaded = (v: CreditView) => ({ state: "loaded" as const, view: v });
+  const kind = (v: CreditView, photo = true, a: "photo_fill" | "suggest" = "photo_fill") =>
+    aiAvailability(loaded(v), photo, a).kind;
 
   it("maps the load state", () => {
-    expect(aiAvailability({ state: "loading" }, true).kind).toBe("loading");
-    expect(aiAvailability({ state: "error", code: "server_misconfigured" }, true).kind).toBe(
-      "misconfigured",
-    );
-    expect(aiAvailability({ state: "error", code: "network" }, true).kind).toBe("load_error");
-  });
-
-  it("no settings or no key -> no_key, even without a photo", () => {
-    expect(aiAvailability(loaded(null), false).kind).toBe("no_key");
-    expect(aiAvailability(loaded(view({ hasKey: false })), false).kind).toBe("no_key");
-  });
-
-  it("unsupported model", () => {
-    expect(aiAvailability(loaded(view({ modelSupported: false })), true).kind).toBe(
-      "model_unsupported",
+    expect(aiAvailability({ state: "loading" }, true, "photo_fill").kind).toBe("loading");
+    expect(
+      aiAvailability({ state: "error", code: "server_misconfigured" }, true, "photo_fill").kind,
+    ).toBe("misconfigured");
+    expect(aiAvailability({ state: "error", code: "network" }, true, "photo_fill").kind).toBe(
+      "load_error",
     );
   });
 
-  it("no photo vs ready, with the provider", () => {
-    expect(aiAvailability(loaded(view()), false)).toEqual({ kind: "no_photo", provider: "claude" });
-    expect(aiAvailability(loaded(view({ provider: "gemini" })), true)).toEqual({
+  it("ready from credits alone (no settings view involved)", () => {
+    expect(aiAvailability(loaded(view()), true, "photo_fill")).toEqual({
       kind: "ready",
+      total: 5,
+      cost: 1,
       provider: "gemini",
     });
+  });
+
+  it("suggest uses costs.suggest", () => {
+    expect(aiAvailability(loaded(view()), true, "suggest")).toMatchObject({ cost: 2 });
+    expect(kind(view({}, 1), true, "suggest")).toBe("out_of_credit");
+  });
+
+  it("order: provider null beats cap; cap beats pending and short", () => {
+    expect(kind(view({ provider: null, capReached: true }))).toBe("misconfigured");
+    expect(kind(view({ capReached: true, welcome: "pending" }, 0))).toBe("cap_off");
+  });
+
+  it("pending blocks only when short; approved short is out_of_credit", () => {
+    expect(kind(view({ welcome: "pending" }, 0))).toBe("welcome_pending");
+    expect(kind(view({ welcome: "approved" }, 0))).toBe("out_of_credit");
+    expect(kind(view({ welcome: "pending" }, 1))).toBe("ready");
+  });
+
+  it("total === cost is ready", () => {
+    expect(kind(view({}, 1))).toBe("ready");
+  });
+
+  it("no_photo only when not blocked", () => {
+    expect(kind(view(), false)).toBe("no_photo");
+    expect(kind(view({}, 0), false)).toBe("out_of_credit");
+    expect(kind(view({ capReached: true }), false)).toBe("cap_off");
+  });
+});
+
+describe("batchCost", () => {
+  it("n = 0", () => {
+    expect(batchCost(0, 1, 5)).toEqual({ need: 0, affordable: 0 });
+  });
+  it("balance covers the batch", () => {
+    expect(batchCost(3, 1, 5)).toEqual({ need: 3, affordable: 3 });
+  });
+  it("short balance: floor(total / cost)", () => {
+    expect(batchCost(5, 2, 5)).toEqual({ need: 10, affordable: 2 });
+    expect(batchCost(3, 1, 2)).toEqual({ need: 3, affordable: 2 });
+  });
+  it("cost 0 affords everything", () => {
+    expect(batchCost(4, 0, 0)).toEqual({ need: 0, affordable: 4 });
   });
 });
 
@@ -229,28 +265,18 @@ describe("photoSourceFor", () => {
   });
 });
 
-describe("aiErrorText / needsSettings", () => {
-  it("uses the editor copy for not_configured and rate_limited", () => {
-    expect(aiErrorText("not_configured")).toBe(EDITOR_COPY.ai.notConfigured);
+describe("aiErrorText", () => {
+  it("not_configured reads as a server problem; rate_limited uses the editor copy", () => {
+    expect(aiErrorText("not_configured")).toBe(AI_ERRORS.server_misconfigured);
     expect(aiErrorText("rate_limited")).toBe(EDITOR_COPY.ai.rateLimited);
+  });
+  it("maps credits_exhausted, welcome_pending, ai_cap_reached", () => {
+    expect(aiErrorText("credits_exhausted")).toBe(AI_ERRORS.credits_exhausted);
+    expect(aiErrorText("welcome_pending")).toBe(AI_ERRORS.welcome_pending);
+    expect(aiErrorText("ai_cap_reached")).toBe(AI_ERRORS.ai_cap_reached);
   });
   it("falls back to the settings copy", () => {
     expect(aiErrorText("ai_busy")).toBe("AI đang bận, thử lại sau vài giây");
     expect(aiErrorText("internal", "r9")).toBe("Lỗi máy chủ (mã r9)");
-  });
-  it("needsSettings only for settings-fixable codes", () => {
-    for (const c of [
-      "not_configured",
-      "key_unreadable",
-      "invalid_key",
-      "key_forbidden",
-      "invalid_model",
-      "model_unavailable",
-    ]) {
-      expect(needsSettings(c)).toBe(true);
-    }
-    for (const c of ["ai_busy", "network", "rate_limited", "internal"]) {
-      expect(needsSettings(c)).toBe(false);
-    }
   });
 });
