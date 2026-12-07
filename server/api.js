@@ -39,8 +39,9 @@ function match(parts) {
   if (parts.length === 4 && a === "ai" && b === "suggest-outfits") {
     return { route: "/api/ai/suggest-outfits", allow: "POST" };
   }
-  if (parts.length === 4 && a === "auth" && b === "me")
+  if (parts.length === 4 && a === "auth" && b === "me") {
     return { route: "/api/auth/me", allow: "GET" };
+  }
   if (parts.length === 4 && a === "admin" && b === "ai-keys") {
     return { route: "/api/admin/ai-keys", allow: "GET" };
   }
@@ -87,7 +88,7 @@ function match(parts) {
  *   pool: import("./items.js").Pool | null,
  *   userId: import("./user.js").UserId,
  *   email: string | null,
- *   ownerSub: string | null,
+ *   ownerSub: import("./user.js").UserId | null,
  *   creditAdmin: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter: import("./ai/spend.js").SpendMeter | null,
  *   ai: import("./ai/routes.js").AiContext | null,

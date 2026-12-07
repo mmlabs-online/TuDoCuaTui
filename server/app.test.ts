@@ -6,12 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet } from "jose";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { SPA_CSP } from "./http.js";
 import { createIdentityAuth, createIdentityVerifier } from "./identity.js";
 import { fixedAuth, OWNER_A } from "./test/auth.js";
 import { fakePool } from "./test/fake-pool.js";
+import { toUserId, type UserId } from "./user.js";
 
 let dir: string;
 const logs: Record<string, unknown>[] = [];
@@ -257,12 +258,13 @@ describe("app", () => {
 });
 
 describe("identity auth", () => {
+  afterEach(() => vi.restoreAllMocks());
   const ISS = "https://api.mmlabs.online";
   const SUB = "44444444-4444-4444-8444-444444444444";
 
   async function startIdentity(
     pool: Parameters<typeof createApp>[0]["pool"] = null,
-    ownerSub: string | null = null,
+    ownerSub: UserId | null = null,
   ) {
     const { publicKey, privateKey } = await generateKeyPair("ES256");
     const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "ES256" };
@@ -448,7 +450,7 @@ describe("identity auth", () => {
 
   it('GET /api/auth/me -> 200 {id, email, role:"user"} from the token, no-store, no pool call', async () => {
     const { pool, calls } = recordingPool();
-    const { base, token } = await startIdentity(pool, OTHER_OWNER);
+    const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId);
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
     });
@@ -459,7 +461,7 @@ describe("identity auth", () => {
   });
 
   it('GET /api/auth/me as TUDO_OWNER_SUB -> role "owner"', async () => {
-    const { base, token } = await startIdentity(null, SUB);
+    const { base, token } = await startIdentity(null, toUserId(SUB) as UserId);
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
     });
@@ -556,7 +558,6 @@ describe("identity auth", () => {
     for (const secret of [t, SUB, "me@example.com", "jti-xyz-123"])
       expect(all).not.toContain(secret);
     for (const s of spies) expect(s).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
   });
 
   it("/api/auth/me path variants -> 404", async () => {

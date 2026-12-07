@@ -140,7 +140,6 @@ export function AuthPreview() {
             onSignIn={(v) => say(`signIn ${v.email} (${[...v.password].length})`)}
             onGoSignUp={() => say("goSignUp")}
             onGoForgot={() => say("goForgot")}
-            onResend={() => say("resend")}
             accounts={listed}
             onContinueAs={(a) => say(`continueAs ${a.email}`)}
             continuingId={state === "continuing" ? ACCOUNTS[0].accountId : null}

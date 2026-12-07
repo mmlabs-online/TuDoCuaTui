@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT, type JWK } from "jose";
 import { describe, expect, it, vi } from "vitest";
-import { createJwksResolver, JwksUnavailable } from "./jwks.js";
+import { createJwksResolver, FRESH_MS, JwksUnavailable } from "./jwks.js";
 
 const URL_ = "https://api.mmlabs.online/.well-known/jwks.json";
 const MIN = 60_000;
@@ -65,7 +65,7 @@ describe("createJwksResolver", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it("concurrent stale requests share one fetch and both resolve a key (single-flight)", async () => {
+  it("concurrent cold requests share one fetch and both resolve a key (single-flight)", async () => {
     const k = await keyPair("k1");
     const { fetchFn, getKey } = setup();
     let release!: (r: Response) => void;
@@ -73,8 +73,27 @@ describe("createJwksResolver", () => {
     const a = getKey(headerOf("k1"), tok as never);
     const b = getKey(headerOf("k1"), tok as never);
     release(ok([k.jwk]));
-    await Promise.all([a, b]);
+    const [ka, kb] = await Promise.all([a, b]);
+    expect(ka).toBeTruthy();
+    expect(kb).toBeTruthy();
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("concurrent requests on a stale set share one refetch and both resolve a key", async () => {
+    const k = await keyPair("k1");
+    const { state, fetchFn, getKey } = setup();
+    fetchFn.mockResolvedValueOnce(ok([k.jwk]));
+    await getKey(headerOf("k1"), tok as never);
+    state.t += FRESH_MS + 1_000;
+    let release!: (r: Response) => void;
+    fetchFn.mockReturnValueOnce(new Promise<Response>((r) => (release = r)));
+    const a = getKey(headerOf("k1"), tok as never);
+    const b = getKey(headerOf("k1"), tok as never);
+    release(ok([k.jwk]));
+    const [ka, kb] = await Promise.all([a, b]);
+    expect(ka).toBeTruthy();
+    expect(kb).toBeTruthy();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it("stale set is served up to 24 h while refetch fails", async () => {

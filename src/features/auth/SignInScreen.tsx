@@ -15,8 +15,6 @@ export function SignInScreen(props: SignInScreenProps) {
     onSignIn,
     onGoSignUp,
     onGoForgot,
-    onResend,
-    resend,
     turnstileSlot,
     accounts,
     onContinueAs,
@@ -73,25 +71,7 @@ export function SignInScreen(props: SignInScreenProps) {
                 : copy.signIn.signedOut}
         </AuthNotice>
       )}
-      {error && (
-        <AuthNotice
-          kind="error"
-          action={
-            error.code === "email_unverified" && onResend && resend?.status !== "sent"
-              ? {
-                  label:
-                    resend?.status === "sending" ? copy.actions.resending : copy.actions.resend,
-                  onClick: onResend,
-                  disabled: resend?.status === "sending",
-                }
-              : undefined
-          }
-        >
-          {authErrorMessage(error)}
-        </AuthNotice>
-      )}
-      {resend?.status === "sent" && <AuthNotice kind="info">{copy.actions.resendSent}</AuthNotice>}
-      {resend?.error && <AuthNotice kind="error">{authErrorMessage(resend.error)}</AuthNotice>}
+      {error && <AuthNotice kind="error">{authErrorMessage(error)}</AuthNotice>}
       {accounts && accounts.length > 0 && onContinueAs && (
         <>
           <section aria-label={copy.signIn.accountsLabel} className="flex flex-col gap-2">

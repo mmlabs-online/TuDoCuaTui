@@ -31,6 +31,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EXPIRES_MAX = 86400;
 const LOGOUT_TIMEOUT_MS = 5000;
 const ACCOUNTS_TIMEOUT_MS = 5000;
+const ACCOUNT_EMAIL_MAX = 320;
 /** A hung /token would hold the cross-tab renewal lock for every tab. */
 const TOKEN_TIMEOUT_MS = 15000;
 const unknownError = (): AuthError => ({ code: "unknown" });
@@ -186,7 +187,8 @@ export function createIdentityClient({
         return typeof it.account_id === "string" &&
           UUID_RE.test(it.account_id) &&
           typeof it.email === "string" &&
-          it.email
+          it.email &&
+          it.email.length <= ACCOUNT_EMAIL_MAX
           ? [{ accountId: it.account_id, email: it.email }]
           : [];
       });

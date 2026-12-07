@@ -15,6 +15,7 @@ import {
   SHARED_KEY,
 } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
+import type { UserId } from "../user.js";
 import { SUGGEST_CATEGORIES } from "./outfitSuggest.js";
 
 const URL_ = "/api/ai/suggest-outfits";
@@ -78,7 +79,7 @@ async function start(
     now?: () => number;
     queryError?: Error;
     headerAuth?: boolean;
-    ownerSub?: string | null;
+    ownerSub?: UserId | null;
     wardrobe?: Row[];
     bodyTimeouts?: { totalMs: number; idleMs: number };
     balance?: number;
