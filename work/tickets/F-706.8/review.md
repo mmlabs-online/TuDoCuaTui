@@ -29,7 +29,7 @@ None.
 No violations found. R2 (as adapted to `db/migrations/`): new file, RLS stays forced, no applied file edited. R3/R4: secrets are removed, and nothing logs key data. R7: scope is within the plan plus one justified test fixture. R8: there are tests for the parser, store, route and migration. No `src/**` change, so R1/R6/R9 do not apply.
 
 ### Blockers from review agents
-None noted by the reviewer. `security-review.md` is written in parallel, and the orchestrator copies any blockers from it.
+None noted by the reviewer. `security-review.md` (attempt 1, added by the orchestrator): no 🔴 and no should-fix findings, 4 low-severity notes only — the PASS stands.
 
 ### Nits (do not block)
 - `byokPurge.db.test.ts` › "re-running the purge body is a no-op" runs the body through the superuser admin pool, not as the NOSUPERUSER owner. This is harmless because the body has no data-dependent branch.
