@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AiSettingsError } from "@/data/aiSettings";
-import type { AiSettingsView } from "@/shared/ai/catalog";
+import type { CreditView } from "@/data/aiCredits";
+import { CREDITS_COPY, aiErrorMessage } from "@/features/settings/copy";
 import type { AiSuggestInput, AiSuggestResult } from "@/data/aiOutfits";
 import { candidatePool } from "./suggest";
 import { OUTFITS_COPY } from "./copy";
@@ -188,14 +189,15 @@ test("slow weather client: outfits appear after WEATHER_WAIT_MS", async () => {
 });
 
 // ---- F-704.5: AI toggle ----
-const viewReady: AiSettingsView = {
-  provider: "claude",
-  model: "m",
-  keyHint: "…abcd",
-  hasKey: true,
-  modelSupported: true,
-  updatedAt: "2026-07-01T00:00:00Z",
-};
+const viewOf = (o: Partial<CreditView> = {}, total = 5): CreditView => ({
+  balance: { period: "2026-12", monthly: total, lasting: 0, total },
+  welcome: "approved",
+  capReached: false,
+  costs: { photo_fill: 1, suggest: 1 },
+  provider: "gemini",
+  ...o,
+});
+const viewReady = viewOf();
 function deferred<T>() {
   let resolve!: (v: T) => void;
   let reject!: (e: unknown) => void;
@@ -205,23 +207,19 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-const aiProps = (get: () => Promise<AiSettingsView | null> = async () => viewReady) => ({
-  settings: { get: vi.fn(get) },
-  settingsRev: 0,
+const aiProps = (get: () => Promise<CreditView> = async () => viewReady) => ({
+  credits: { get: vi.fn(get) },
   outfits: {
     suggest: vi.fn<(i: AiSuggestInput, s?: AbortSignal) => Promise<AiSuggestResult>>(),
   },
 });
 type AiP = ReturnType<typeof aiProps>;
-const renderAi = (
-  items: Item[],
-  ai: (AiP & { onOpenSettings?: () => void }) | undefined,
-  weather?: WeatherClient,
-) =>
+const renderAi = (items: Item[], ai: AiP | undefined, weather?: WeatherClient) =>
   render(
     <OutfitsModal items={items} onClose={vi.fn()} onOpenItem={vi.fn()} weather={weather} ai={ai} />,
   );
-const sw = () => screen.getByRole("switch", { name: OUTFITS_COPY.ai.toggle }) as HTMLInputElement;
+const sw = () =>
+  screen.getByRole("switch", { name: new RegExp(OUTFITS_COPY.ai.toggle) }) as HTMLInputElement;
 const aiItems = () => [...dresses(6), mk("Giày/dép")];
 const ids = (items: Item[], weather?: Weather) =>
   candidatePool(items, { now: NOW, weather }).map((i) => i.id);
@@ -245,19 +243,120 @@ const hasChip = () => screen.queryAllByText(OUTFITS_COPY.ai.chip).length;
 
 test.each([
   ["no ai prop", undefined],
-  ["get pending", aiProps(() => new Promise<AiSettingsView | null>(() => {}))],
-  ["no key", aiProps(async () => ({ ...viewReady, hasKey: false }))],
-  ["model unsupported", aiProps(async () => ({ ...viewReady, modelSupported: false }))],
-  [
-    "load error",
-    aiProps(async () => {
-      throw new AiSettingsError(503, "server_misconfigured");
-    }),
-  ],
-])("toggle hidden unless AI is ready: %s", async (_n, ai) => {
+  ["get pending", aiProps(() => new Promise<CreditView>(() => {}))],
+])("toggle hidden while loading or without ai: %s", async (_n, ai) => {
   renderAi(aiItems(), ai);
   await settle();
   expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("load error: toggle disabled with the misconfigured reason", async () => {
+  renderAi(
+    aiItems(),
+    aiProps(async () => {
+      throw new AiSettingsError(503, "server_misconfigured");
+    }),
+  );
+  await settle();
+  expect(sw().disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe(aiErrorMessage("server_misconfigured"));
+});
+
+test("AI toggle enabled from credits alone, with the cost in its label", async () => {
+  renderAi(aiItems(), aiProps());
+  await settle();
+  expect(sw().disabled).toBe(false);
+  expect(sw().closest("label")!.textContent).toContain(CREDITS_COPY.cost(1));
+});
+
+test.each([
+  ["cap reached", viewOf({ capReached: true }), CREDITS_COPY.states.capOff],
+  ["welcome pending", viewOf({ welcome: "pending" }, 0), CREDITS_COPY.states.welcomePending],
+  ["out of credit", viewOf({}, 0), CREDITS_COPY.states.outOfCredit],
+])("%s: disabled toggle, the reason shown, suggester never called", async (_n, v, text) => {
+  const ai = aiProps(async () => v);
+  renderAi(aiItems(), ai);
+  await settle();
+  expect(sw().disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe(text);
+  fireEvent.click(sw());
+  await settle();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+});
+
+test("shuffle and re-run labels carry the cost only while AI is on", async () => {
+  const items = aiItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  expect(screen.getByRole("button", { name: OUTFITS_COPY.shuffle })).toBeTruthy();
+  await turnOn();
+  expect(
+    screen.getByRole("button", { name: `${OUTFITS_COPY.shuffle} ${CREDITS_COPY.cost(1)}` }),
+  ).toBeTruthy();
+});
+
+test("credits are refreshed after a settled suggest", async () => {
+  const items = aiItems();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  expect(ai.credits.get).toHaveBeenCalledTimes(1);
+  await turnOn();
+  await settle();
+  expect(ai.credits.get).toHaveBeenCalledTimes(2);
+});
+
+test("a credits_exhausted answer uses the credit text and flips the toggle state", async () => {
+  let total = 1;
+  const ai = aiProps(async () => viewOf({}, total));
+  ai.outfits.suggest.mockImplementation(async () => {
+    total = 0;
+    throw new AiSettingsError(402, "credits_exhausted");
+  });
+  renderAi(aiItems(), ai);
+  await settle();
+  await turnOn();
+  expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.note("credits_exhausted"));
+  expect(OUTFITS_COPY.ai.note("credits_exhausted")).toContain("hết credit");
+  await settle();
+  expect(screen.getByRole("alert").textContent).toBe(CREDITS_COPY.states.outOfCredit);
+});
+
+async function renderSpent() {
+  const items = aiItems();
+  let total = 1;
+  const ai = aiProps(async () => viewOf({}, total));
+  ai.outfits.suggest.mockImplementation(async () => {
+    total = 0;
+    return three(items);
+  });
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  await settle();
+  expect(hasChip()).toBeGreaterThan(0);
+  return ai;
+}
+
+test("after the last credit is spent, shuffle shows the rule set and makes no AI call", async () => {
+  const ai = await renderSpent();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.shuffle}`) }));
+  await settle();
+  expect(aiCards().length).toBeGreaterThan(0);
+  expect(hasChip()).toBe(0);
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("after the last credit is spent, changing the occasion shows rule cards and no stale text", async () => {
+  await renderSpent();
+  pickOcc(OCCASION_LABELS.hen_ho);
+  await settle();
+  expect(screen.queryByText(OUTFITS_COPY.ai.stale)).toBeNull();
+  expect(aiCards().length).toBeGreaterThan(0);
+  expect(hasChip()).toBe(0);
 });
 
 test("toggle hidden when the rule set is empty", async () => {
@@ -317,7 +416,9 @@ test("loading: cards stay dimmed, shuffle disabled", async () => {
   expect(aiCards()).toHaveLength(3);
   expect(list.getAttribute("aria-busy")).toBe("true");
   expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.loading);
-  const btn = screen.getByRole("button", { name: OUTFITS_COPY.shuffle }) as HTMLButtonElement;
+  const btn = screen.getByRole("button", {
+    name: new RegExp(`^${OUTFITS_COPY.shuffle}`),
+  }) as HTMLButtonElement;
   expect(btn.disabled).toBe(true);
   await act(async () => d.resolve(three(items)));
   expect(list.getAttribute("aria-busy")).toBe("false");
@@ -329,6 +430,9 @@ test.each([
   ["provider_rate_limited", 429],
   ["ai_busy", 503],
   ["not_configured", 409],
+  ["credits_exhausted", 402],
+  ["welcome_pending", 402],
+  ["ai_cap_reached", 503],
   ["request_timeout", 408],
   ["provider_bad_response", 502],
   ["network", 0],
@@ -344,38 +448,14 @@ test.each([
   expect(hasChip()).toBe(0);
 });
 
-const settingsLinkName = { name: OUTFITS_COPY.ai.openSettings };
-
-test("settings error: link calls onOpenSettings", async () => {
-  const onOpenSettings = vi.fn();
-  const ai = { ...aiProps(), onOpenSettings };
-  ai.outfits.suggest.mockRejectedValue(new AiSettingsError(409, "not_configured"));
-  renderAi(aiItems(), ai);
-  await settle();
-  await turnOn();
-  expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.note("not_configured"));
-  fireEvent.click(screen.getByRole("button", settingsLinkName));
-  expect(onOpenSettings).toHaveBeenCalledTimes(1);
-});
-
-test("non-settings error: no settings link", async () => {
-  const ai = { ...aiProps(), onOpenSettings: vi.fn() };
+test("no settings link anywhere in the note", async () => {
+  const ai = aiProps();
   ai.outfits.suggest.mockRejectedValue(new AiSettingsError(429, "rate_limited"));
   renderAi(aiItems(), ai);
   await settle();
   await turnOn();
   expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.note("rate_limited"));
-  expect(screen.queryByRole("button", settingsLinkName)).toBeNull();
-});
-
-test("no onOpenSettings: note stays text-only", async () => {
-  const ai = aiProps();
-  ai.outfits.suggest.mockRejectedValue(new AiSettingsError(409, "not_configured"));
-  renderAi(aiItems(), ai);
-  await settle();
-  await turnOn();
-  expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.note("not_configured"));
-  expect(screen.queryByRole("button", settingsLinkName)).toBeNull();
+  expect(screen.queryByText(/Mở cài đặt/)).toBeNull();
 });
 
 test("AI error: a plain Error maps to internal", async () => {
@@ -411,7 +491,7 @@ test("shuffle with AI on: sends avoidIds and shows the new set", async () => {
   await settle();
   await turnOn();
   expect(screen.getByText("Bộ A")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.shuffle}`) }));
   await settle();
   expect(ai.outfits.suggest).toHaveBeenCalledTimes(2);
   expect(ai.outfits.suggest.mock.calls[1][0].avoidIds).toEqual(a.outfits[0].itemIds);
@@ -432,7 +512,7 @@ test("shuffle after an AI error: avoidIds are the rule ids", async () => {
   const ruleIds = items
     .filter((i) => onScreen.includes(i.name) && i.category === "Đầm")
     .map((i) => i.id);
-  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.shuffle}`) }));
   await settle();
   expect(ai.outfits.suggest.mock.calls[1][0].avoidIds).toEqual(expect.arrayContaining(ruleIds));
   expect(ai.outfits.suggest.mock.calls[1][0].avoidIds).toHaveLength(ruleIds.length);
@@ -797,7 +877,7 @@ test("no call: AI on with a result, then place change to different weather flags
   expect(hasChip()).toBe(0);
   expect(aiCards().length).toBeGreaterThan(0);
   expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.stale);
-  expect(screen.getByRole("button", { name: OUTFITS_COPY.ai.run })).toBeTruthy();
+  expect(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.ai.run}`) })).toBeTruthy();
 });
 
 test("no call: place change from off to a place while AI is on", async () => {
@@ -849,7 +929,7 @@ test("stale: tapping Nhờ AI gợi ý makes 1 call without avoidIds and with th
   await turnOn();
   pickOcc(OCCASION_LABELS.hen_ho);
   await stalePlace();
-  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.ai.run }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.ai.run}`) }));
   await settle();
   expect(ai.outfits.suggest).toHaveBeenCalledTimes(2);
   const [input] = ai.outfits.suggest.mock.calls[1];
@@ -857,7 +937,7 @@ test("stale: tapping Nhờ AI gợi ý makes 1 call without avoidIds and with th
   expect(input.occasion).toBe("hen_ho");
   expect(input.weather).toEqual({ cold: true, hot: false, rain: true });
   expect(hasChip()).toBe(3);
-  expect(screen.queryByRole("button", { name: OUTFITS_COPY.ai.run })).toBeNull();
+  expect(screen.queryByRole("button", { name: new RegExp(`^${OUTFITS_COPY.ai.run}`) })).toBeNull();
 });
 
 test("stale, then back to the original weather: the AI cards show again with no call", async () => {
@@ -883,7 +963,7 @@ test("shuffle with AI on: 1 call per tap with avoidIds", async () => {
   renderAi(items, ai);
   await settle();
   await turnOn();
-  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.shuffle}`) }));
   await settle();
   expect(ai.outfits.suggest).toHaveBeenCalledTimes(2);
   expect(ai.outfits.suggest.mock.calls[1][0].avoidIds?.length).toBeGreaterThan(0);
@@ -894,7 +974,7 @@ test("shuffle with AI off: rule set changes, 0 calls", async () => {
   const ai = aiProps();
   renderAi(items, ai);
   await settle();
-  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${OUTFITS_COPY.shuffle}`) }));
   await settle();
   expect(ai.outfits.suggest).not.toHaveBeenCalled();
 });

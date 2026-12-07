@@ -2485,6 +2485,25 @@ main {
   gap: 14px;
   padding: 20px 24px;
 }
+.credit-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.credit-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.credit-rows dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.credit-rows dd {
+  margin: 0;
+  font-weight: 700;
+}
 .ai-settings-hint {
   margin: 0;
   font-size: 13px;

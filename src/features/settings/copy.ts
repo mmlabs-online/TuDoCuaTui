@@ -4,30 +4,48 @@ export const SETTINGS_COPY = {
   open: "Cài đặt",
   close: "Đóng",
   eyebrow: "CÀI ĐẶT",
-  title: "Cài đặt AI",
-  provider: "Nhà cung cấp",
-  providerOptions: { claude: "Claude", gemini: "Gemini" },
-  model: "Model",
-  apiKey: "API key",
-  keyPlaceholder: "Dán API key",
-  keySaved: (hint: string) => `Đã lưu: ${hint}. Để trống nếu giữ key cũ.`,
-  noKey: "Chưa có key.",
-  unsupportedModel: "Model không còn hỗ trợ, chọn model khác",
-  saveFirst: "Lưu trước khi kiểm tra",
   loading: "Đang tải…",
   retry: "Thử lại",
-  save: "Lưu",
-  test: "Kiểm tra",
-  deleteKey: "Xoá key",
-  saved: "Đã lưu cài đặt AI",
-  deleted: "Đã xoá key",
-  testOk: "Key hoạt động",
-  testFailed: "Kiểm tra thất bại: ",
-  confirmDelete: {
-    title: "Xoá key đã lưu?",
-    body: "Key sẽ bị xoá khỏi máy chủ. Bạn cần nhập lại key để dùng AI.",
-    confirm: "Xoá key",
-    cancel: "Giữ lại",
+  providerOptions: { claude: "Claude", gemini: "Gemini" },
+} as const;
+
+/** Credit-based AI: balance, prices, blocked states and the old-key row (F-706.7). */
+export const CREDITS_COPY = {
+  cost: (n: number) => `· ${n} credit`,
+  balance: (total: number) => `Còn ${total} credit`,
+  batch: (n: number, cost: number) => `${n} ảnh × ${cost} credit = ${n * cost} credit`,
+  batchShort: (k: number) => `Số dư chỉ đủ cho ${k} ảnh, các ảnh còn lại sẽ không được gắn thẻ AI`,
+  /** "2026-11" → "11/2026" by string split (no Date: no time-zone shift). */
+  period: (p: string) => {
+    const [y, m] = p.split("-");
+    return y && m ? `${m}/${y}` : p;
+  },
+  states: {
+    welcomePending:
+      "Tài khoản của bạn đang chờ duyệt để nhận credit AI. Bạn vẫn dùng các chức năng khác bình thường.",
+    outOfCredit: "Bạn đã hết credit AI. Credit hàng tháng được cộng lại vào đầu tháng sau.",
+    capOff: "AI đang tạm tắt đến hết tháng này, các chức năng khác vẫn dùng bình thường",
+  },
+  panel: {
+    title: "AI & credit",
+    total: "Tổng credit",
+    monthly: (period: string) => `Credit hàng tháng (${period})`,
+    lasting: "Credit dài hạn",
+    prices: "Giá mỗi lần dùng",
+    photoFill: "Tự điền từ ảnh",
+    suggest: "Gợi ý phối đồ bằng AI",
+    provider: "Nhà cung cấp",
+  },
+  oldKey: {
+    label: "Key API cũ vẫn còn lưu trên máy chủ",
+    button: "Xoá key cũ",
+    deleted: "Đã xoá key cũ",
+    confirm: {
+      title: "Xoá key cũ?",
+      body: "Key sẽ bị xoá khỏi máy chủ. AI không còn dùng key này.",
+      confirm: "Xoá key cũ",
+      cancel: "Giữ lại",
+    },
   },
 } as const;
 
@@ -58,7 +76,7 @@ export const AI_ERRORS: Record<AiErrorCode, string> = {
   request_timeout: "Tải ảnh lên quá lâu, thử lại",
   provider_bad_response: "AI trả về kết quả không đọc được, thử lại",
   ai_busy: "AI đang bận, thử lại sau vài giây",
-  ai_cap_reached: "AI đang tạm tắt đến hết tháng này, các chức năng khác vẫn dùng bình thường",
+  ai_cap_reached: CREDITS_COPY.states.capOff,
   credits_exhausted: "Bạn đã hết credit AI",
   welcome_pending: "Credit chào mừng đang chờ duyệt",
   not_available: "Tính năng AI chỉ có khi dùng máy chủ",

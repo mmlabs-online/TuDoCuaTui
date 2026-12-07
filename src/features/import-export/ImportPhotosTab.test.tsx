@@ -336,20 +336,18 @@ describe("ImportPhotosTab", () => {
 });
 
 describe("ImportPhotosTab AI", () => {
-  const settings = {
+  const credits = {
     get: async () => ({
+      balance: { period: "2026-12", monthly: 5, lasting: 0, total: 5 },
+      welcome: "approved" as const,
+      capReached: false,
+      costs: { photo_fill: 1, suggest: 1 },
       provider: "claude" as const,
-      model: "m",
-      keyHint: null,
-      hasKey: true,
-      modelSupported: true,
-      updatedAt: "",
     }),
   };
   const tagger = { tag: vi.fn() };
   function setupAi(importPhotos: Fn) {
     const fn = vi.fn(importPhotos);
-    const onOpenSettings = vi.fn();
     const view = render(
       <ImportModal
         onClose={vi.fn()}
@@ -359,12 +357,12 @@ describe("ImportPhotosTab AI", () => {
         onImported={vi.fn()}
         restoreBackup={vi.fn()}
         onRestored={vi.fn()}
-        ai={{ settings, tagger, settingsRev: 0, onOpenSettings }}
+        ai={{ credits, tagger }}
       />,
     );
     const pick = (...files: File[]) =>
       fireEvent.change(view.container.querySelector("input[type=file]")!, { target: { files } });
-    return { fn, pick, onOpenSettings };
+    return { fn, pick };
   }
   const ready = () => screen.findByText(/Ảnh sẽ được gửi tới Claude/);
 
@@ -454,7 +452,7 @@ describe("ImportPhotosTab AI", () => {
     expect(screen.getByText(`a.jpg: ${aiErrorText("provider_unavailable")}`)).toBeTruthy();
   });
 
-  it("shows the AI-off banner for rate_limited, and a settings link for a settings error", async () => {
+  it("shows the AI-off banner for rate_limited, and the credit text for credits_exhausted", async () => {
     const first = setupAi(async (jobs) =>
       finished(
         jobs.map((j) => ({ ...j, state: "done" as const, ai: "off" as const })),
@@ -471,14 +469,14 @@ describe("ImportPhotosTab AI", () => {
     const second = setupAi(async (jobs) =>
       finished(
         jobs.map((j) => ({ ...j, state: "done" as const, ai: "off" as const })),
-        { aiStopped: "invalid_key" },
+        { aiStopped: "credits_exhausted" },
       ),
     );
     await ready();
     second.pick(photo("a.jpg"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Nhập 1 ảnh" })));
     expect(screen.getByText(/các ảnh còn lại được nhập không có AI/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Mở cài đặt" }));
-    expect(second.onOpenSettings).toHaveBeenCalled();
+    expect(screen.getByText(/Bạn đã hết credit AI/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mở cài đặt" })).toBeNull();
   });
 });

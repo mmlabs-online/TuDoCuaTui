@@ -32,38 +32,21 @@ describe("createHttpAiSettings", () => {
     expect(await make(() => json({ settings: null })).client.get()).toBeNull();
   });
 
-  it("save sends apiKey only when given, with the request options", async () => {
-    const { fetchFn, client } = make(() => json({ settings: VIEW }));
-    await client.save({ provider: "claude", model: "m" });
-    await client.save({ provider: "claude", model: "m", apiKey: "k".repeat(20) });
-    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/api/ai-settings");
-    expect(init.method).toBe("PUT");
-    expect(init.body).toBe(JSON.stringify({ provider: "claude", model: "m" }));
-    expect(init.headers).toMatchObject({ "Content-Type": "application/json" });
-    expect(init).toMatchObject({
-      redirect: "manual",
-      credentials: "same-origin",
-      cache: "no-store",
-    });
-    const second = fetchFn.mock.calls[1] as unknown as [string, RequestInit];
-    expect(JSON.parse(second[1].body as string)).toEqual({
-      provider: "claude",
-      model: "m",
-      apiKey: "k".repeat(20),
-    });
-  });
-
-  it("deleteKey and test use the right method, path and body", async () => {
+  it("get and deleteKey use the right method, path and request options", async () => {
+    const g = make(() => json({ settings: VIEW }));
+    await g.client.get();
+    expect(g.fetchFn.mock.calls[0]).toMatchObject([
+      "/api/ai-settings",
+      { method: "GET", redirect: "manual", credentials: "same-origin", cache: "no-store" },
+    ]);
     const del = make(() => json({ settings: null }));
     await del.client.deleteKey();
     expect(del.fetchFn.mock.calls[0]).toMatchObject(["/api/ai-settings/key", { method: "DELETE" }]);
-    const t = make(() => json({ ok: true }));
-    await t.client.test();
-    expect(t.fetchFn.mock.calls[0]).toMatchObject([
-      "/api/ai-settings/test",
-      { method: "POST", body: "{}" },
-    ]);
+  });
+
+  it("has no save or test any more", () => {
+    const { client } = make(() => json({ settings: VIEW }));
+    expect(Object.keys(client).sort()).toEqual(["deleteKey", "get"]);
   });
 
   it("maps a thrown fetch to network", async () => {
@@ -78,7 +61,7 @@ describe("createHttpAiSettings", () => {
   });
 
   it("maps server error codes and keeps the requestId", async () => {
-    const a = await codeOf(make(() => json({ error: { code: "invalid_key" } }, 422)).client.test());
+    const a = await codeOf(make(() => json({ error: { code: "invalid_key" } }, 422)).client.get());
     expect([a.code, a.status]).toEqual(["invalid_key", 422]);
     const b = await codeOf(
       make(() => json({ error: { code: "internal", requestId: "r1" } }, 500)).client.get(),
@@ -95,18 +78,6 @@ describe("createHttpAiSettings", () => {
     ]) {
       expect((await codeOf(make(res).client.get())).code).toBe("internal");
     }
-    expect((await codeOf(make(() => json({ ok: false })).client.test())).code).toBe("internal");
-  });
-
-  it("never writes to localStorage or sessionStorage", async () => {
-    const spy = vi.spyOn(Storage.prototype, "setItem");
-    await make(() => json({ settings: VIEW })).client.save({
-      provider: "claude",
-      model: "m",
-      apiKey: "k".repeat(20),
-    });
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
   });
 });
 

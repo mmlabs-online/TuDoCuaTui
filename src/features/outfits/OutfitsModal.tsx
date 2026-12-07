@@ -11,13 +11,16 @@ import {
 } from "@/constants/occasions";
 import { categoryIcons } from "@/constants/wardrobe";
 import { WEATHER_PLACES } from "@/constants/weather";
-import { AiSettingsError, type AiSettingsClient } from "@/data/aiSettings";
+import type { AiCreditsClient } from "@/data/aiCredits";
+import { AiSettingsError } from "@/data/aiSettings";
 import type { AiOutfitSuggester, AiSuggestResult } from "@/data/aiOutfits";
 import { SEASON_TO_DB, type DbSeason } from "@/data/mappers";
 import type { Weather, WeatherClient } from "@/data/weather";
-import { aiAvailability, needsSettings } from "@/features/items/aiFill";
+import { aiAvailability } from "@/features/items/aiFill";
 import { useAiLoad } from "@/features/items/useAiLoad";
 import { OUTFITS_COPY as COPY } from "@/features/outfits/copy";
+import { AiStateNote } from "@/features/settings/AiStateNote";
+import { CREDITS_COPY } from "@/features/settings/copy";
 import {
   candidatePool,
   suggestOutfits,
@@ -62,10 +65,8 @@ export function OutfitsModal({
   onOpenItem: (item: Item) => void;
   weather?: WeatherClient;
   ai?: {
-    settings: Pick<AiSettingsClient, "get">;
-    settingsRev: number;
+    credits: Pick<AiCreditsClient, "get">;
     outfits: AiOutfitSuggester;
-    onOpenSettings?: () => void;
   };
 }) {
   const [now] = useState(() => Date.now());
@@ -109,11 +110,12 @@ export function OutfitsModal({
     [items, now, seed, avoid, w, occasion],
   );
 
-  const { load } = useAiLoad(ai?.settings, ai?.settingsRev);
-  const ready = !!ai && aiAvailability(load, true).kind === "ready";
+  const { load, retry: retryLoad, refresh } = useAiLoad(ai?.credits);
+  const availability = aiAvailability(load, true, "suggest");
+  const ready = !!ai && availability.kind === "ready";
+  const costLabel = availability.kind === "ready" ? ` ${CREDITS_COPY.cost(availability.cost)}` : "";
   const suggester = ai?.outfits;
   const [aiOn, setAiOn] = useState(false);
-  const aiActive = aiOn && ready;
   const pool = useMemo(
     () => candidatePool(items, { now, weather: w, occasion }),
     [items, now, w, occasion],
@@ -128,6 +130,8 @@ export function OutfitsModal({
     result?: AiSuggestResult;
     error?: string;
   } | null>(null);
+  // Stays active after the last credit is spent, so the result just paid for does not vanish.
+  const aiActive = aiOn && (ready || aiOutcome !== null);
   // A tap waiting to be sent; the AI is called only from here (never from weather/place/seed changes).
   const [aiRequest, setAiRequest] = useState<{ avoid: string[] } | null>(null);
   const [aiPendingKey, setAiPendingKey] = useState<string | null>(null);
@@ -142,8 +146,7 @@ export function OutfitsModal({
     aiActive && !aiLoading && aiOutcome?.key === aiKey && aiOutcome.error
       ? COPY.ai.note(aiOutcome.error)
       : null;
-  const settingsLink = !!ai?.onOpenSettings && !!aiNote && needsSettings(aiOutcome?.error ?? "");
-  const aiStale = aiActive && !aiLoading && !!aiOutcome && aiOutcome.key !== aiKey;
+  const aiStale = aiActive && ready && !aiLoading && !!aiOutcome && aiOutcome.key !== aiKey;
 
   useEffect(() => {
     if (!aiRequest) return;
@@ -175,6 +178,7 @@ export function OutfitsModal({
           if (ac.signal.aborted) return;
           setAiOutcome({ key: requestedKey, result });
           setAiPendingKey(null);
+          refresh();
         },
         (e) => {
           if (ac.signal.aborted) return;
@@ -183,6 +187,7 @@ export function OutfitsModal({
             error: e instanceof AiSettingsError ? e.code : "internal",
           });
           setAiPendingKey(null);
+          refresh();
         },
       );
   }, [
@@ -209,7 +214,8 @@ export function OutfitsModal({
   const shuffle = () => {
     const ruleIds = outfits.flatMap((o) => o.main.map((i) => i.id));
     setAvoid(ruleIds);
-    if (aiActive) {
+    if (aiActive && !ready) setAiOutcome(null);
+    if (aiActive && ready) {
       setAiRequest({
         avoid: showAi ? aiOutfits.flatMap((o) => o.pieces.map((i) => i.id)) : ruleIds,
       });
@@ -271,12 +277,13 @@ export function OutfitsModal({
             </label>
           ))}
         </fieldset>
-        {ready && outfits.length > 0 && (
+        {!!ai && outfits.length > 0 && availability.kind !== "loading" && (
           <label className="outfit-ai-toggle">
             <input
               type="checkbox"
               role="switch"
               checked={aiOn}
+              disabled={!ready && !aiOn}
               onChange={(e) => {
                 setAiOn(e.target.checked);
                 setAiOutcome(null);
@@ -287,8 +294,12 @@ export function OutfitsModal({
             />
             <span>
               <span aria-hidden="true">{COPY.ai.icon}</span> {COPY.ai.toggle}
+              {costLabel}
             </span>
           </label>
+        )}
+        {!!ai && outfits.length > 0 && !ready && (
+          <AiStateNote availability={availability} onRetry={retryLoad} />
         )}
         {status === "loading" ? (
           <p className="outfit-season">{COPY.weather.loading}</p>
@@ -308,14 +319,10 @@ export function OutfitsModal({
                 {aiLoading ? COPY.ai.loading : aiStale ? COPY.ai.stale : (aiNote ?? "")}
               </p>
             )}
-            {settingsLink && (
-              <button type="button" className="ai-fill-link" onClick={ai.onOpenSettings}>
-                {COPY.ai.openSettings}
-              </button>
-            )}
             {aiStale && (
               <Btn kind="secondary" onClick={() => setAiRequest({ avoid: [] })}>
                 {COPY.ai.run}
+                {costLabel}
               </Btn>
             )}
             <div
@@ -364,6 +371,7 @@ export function OutfitsModal({
             </div>
             <Btn kind="primary" onClick={shuffle} disabled={aiLoading}>
               {COPY.shuffle}
+              {aiActive ? costLabel : ""}
             </Btn>
           </>
         )}

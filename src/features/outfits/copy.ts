@@ -1,4 +1,4 @@
-import { needsSettings } from "@/features/items/aiFill";
+import { aiErrorMessage } from "@/features/settings/copy";
 
 const COLD = "Trời lạnh";
 const HOT = "Trời nóng";
@@ -42,7 +42,6 @@ export const OUTFITS_COPY = {
     icon: "✨",
     toggle: "Gợi ý bằng AI",
     chip: "AI",
-    openSettings: "Mở cài đặt",
     loading: "Đang nhờ AI gợi ý…",
     run: "Nhờ AI gợi ý",
     stale: "Thời tiết hoặc dịp đã đổi. Bấm “Nhờ AI gợi ý” để AI gợi ý lại.",
@@ -51,7 +50,8 @@ export const OUTFITS_COPY = {
       if (code === "provider_rate_limited")
         return "Nhà cung cấp AI đang giới hạn lượt gọi, thử lại sau ít phút.";
       if (code === "ai_busy") return "AI đang bận, thử lại sau vài giây.";
-      if (needsSettings(code)) return "Kiểm tra lại AI trong Cài đặt.";
+      if (code === "credits_exhausted" || code === "welcome_pending" || code === "ai_cap_reached")
+        return `${aiErrorMessage(code)}, đang dùng gợi ý thường.`;
       if (code === "request_timeout" || code === "provider_unavailable" || code === "network")
         return "Chưa gọi được AI, thử lại sau.";
       if (code === "provider_bad_response") return "AI chưa đưa ra được bộ đồ hợp lệ.";

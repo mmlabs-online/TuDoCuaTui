@@ -8,10 +8,11 @@ import { Confirm } from "@/components/Confirm";
 import { Modal } from "@/components/Modal";
 import { PhotoPrepError, preparePhoto } from "@/data/photoPrep";
 import { usePhotoUrl } from "@/data/usePhotoUrl";
-import { SETTINGS_COPY } from "@/features/settings/copy";
+import { AiStateNote } from "@/features/settings/AiStateNote";
+import { CREDITS_COPY } from "@/features/settings/copy";
 import { categoryNames, colorMap, colors, seasons, statuses } from "@/constants/wardrobe";
 import { toDateOnly } from "@/features/import-export/csv/serialize";
-import { aiErrorText, needsSettings, photoSourceFor } from "./aiFill";
+import { aiErrorText, photoSourceFor } from "./aiFill";
 import { blankItem } from "./blankItem";
 import { EDITOR_COPY, lastWornLabel } from "./copy";
 import { isDirty } from "./dirty";
@@ -101,11 +102,6 @@ export function Editor({
   });
   const a = fill.availability;
   const aiCopy = EDITOR_COPY.ai;
-  const settingsLink = (
-    <button type="button" className="ai-fill-link" onClick={ai?.onOpenSettings}>
-      {aiCopy.openSettings}
-    </button>
-  );
   const upload = async (f?: File) => {
     if (!f) return;
     const seq = ++pickSeq.current;
@@ -217,39 +213,14 @@ export function Editor({
                   disabled={a.kind !== "ready" || fill.busy}
                   onClick={fill.run}
                 >
-                  <Icon name="sparkle" /> {fill.busy ? aiCopy.busy : aiCopy.button}
+                  <Icon name="sparkle" /> {fill.busy ? aiCopy.busy : aiCopy.button}{" "}
+                  {(a.kind === "ready" || a.kind === "no_photo") && CREDITS_COPY.cost(a.cost)}
                 </Btn>
-                {a.kind === "ready" && (
-                  <small className="ai-fill-note">
-                    {aiCopy.disclosure(SETTINGS_COPY.providerOptions[a.provider])}
-                  </small>
-                )}
+                <AiStateNote availability={a} onRetry={fill.retry} />
                 {a.kind === "no_photo" && <small className="ai-fill-note">{aiCopy.noPhoto}</small>}
-                {a.kind === "no_key" && (
-                  <small className="ai-fill-note">
-                    {aiCopy.notConfigured} {settingsLink}
-                  </small>
-                )}
-                {a.kind === "model_unsupported" && (
-                  <small className="ai-fill-note">
-                    {SETTINGS_COPY.unsupportedModel} {settingsLink}
-                  </small>
-                )}
-                {a.kind === "misconfigured" && (
-                  <small className="ai-fill-note">{aiErrorText("server_misconfigured")}</small>
-                )}
-                {a.kind === "load_error" && (
-                  <small className="ai-fill-note">
-                    {aiCopy.loadFailed}{" "}
-                    <button type="button" className="ai-fill-link" onClick={fill.retry}>
-                      {aiCopy.retry}
-                    </button>
-                  </small>
-                )}
                 {fill.error && (
                   <small role="alert" className="ai-fill-error">
-                    {aiErrorText(fill.error.code, fill.error.requestId)}{" "}
-                    {needsSettings(fill.error.code) && settingsLink}
+                    {aiErrorText(fill.error.code, fill.error.requestId)}
                   </small>
                 )}
                 {fill.notice && (

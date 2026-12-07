@@ -8,11 +8,12 @@ import { AiSettingsError } from "@/data/aiSettings";
 import type { TagSuggestion } from "@/data/aiTagging";
 import type { PhotoLoader } from "@/data/photoUrls";
 import { PhotoLoaderContext } from "@/data/usePhotoUrl";
-import type { AiSettingsView } from "@/shared/ai/catalog";
+import type { CreditView } from "@/data/aiCredits";
 import type { AiErrorCode } from "@/shared/ai/errors";
 import { Editor } from "./Editor";
 import { blankItem } from "./blankItem";
 import { EDITOR_COPY } from "./copy";
+import { CREDITS_COPY } from "@/features/settings/copy";
 
 vi.mock("@/data/photoPrep", async (orig) => ({
   ...(await orig<typeof import("@/data/photoPrep")>()),
@@ -452,23 +453,21 @@ describe("AI fill", () => {
     brand: "Zara",
     tags: ["đi làm"],
   };
-  const view = (o: Partial<AiSettingsView> = {}): AiSettingsView => ({
-    provider: "claude",
-    model: "claude-haiku-5-5",
-    keyHint: "••••wxyz",
-    hasKey: true,
-    modelSupported: true,
-    updatedAt: "2026-11-17T00:00:00Z",
+  const view = (o: Partial<CreditView> = {}, total = 5): CreditView => ({
+    balance: { period: "2026-12", monthly: total, lasting: 0, total },
+    welcome: "approved",
+    capReached: false,
+    costs: { photo_fill: 1, suggest: 1 },
+    provider: "gemini",
     ...o,
   });
+  // Note: no AiSettingsClient anywhere: availability comes from credits alone.
   const mkAi = (
-    get: () => Promise<AiSettingsView | null> = async () => view(),
+    get: () => Promise<CreditView> = async () => view(),
     tag: (b: Blob, s?: AbortSignal) => Promise<TagSuggestion> = async () => SUG,
   ) => ({
-    settings: { get: vi.fn(get) },
+    credits: { get: vi.fn(get) },
     tagger: { tag: vi.fn(tag) },
-    settingsRev: 0,
-    onOpenSettings: vi.fn(),
   });
   type Ai = ReturnType<typeof mkAi>;
 
@@ -530,28 +529,66 @@ describe("AI fill", () => {
     return { promise, resolve };
   };
 
-  test("disclosure names Claude", async () => {
+  test("AI fill enabled from credits alone; the label and note show cost and balance", async () => {
     setup();
-    expect((await ready()).textContent).toBe("Ảnh sẽ được gửi tới Claude bằng key của bạn");
+    expect((await ready()).textContent).toBe(
+      "Còn 5 credit · Ảnh sẽ được gửi tới Gemini để AI phân tích",
+    );
     expect(aiBtn().disabled).toBe(false);
-  });
-
-  test("disclosure names Gemini", async () => {
-    setup({ ai: mkAi(async () => view({ provider: "gemini" })) });
-    expect((await ready()).textContent).toBe("Ảnh sẽ được gửi tới Gemini bằng key của bạn");
+    expect(aiBtn().textContent).toContain("Tự điền từ ảnh · 1 credit");
   });
 
   test.each([
-    ["no settings", null],
-    ["no key", view({ hasKey: false })],
-  ])("%s: button disabled, explains setup, opens settings", async (_n, v) => {
+    ["cap reached", view({ capReached: true }), CREDITS_COPY.states.capOff],
+    ["welcome pending", view({ welcome: "pending" }, 0), CREDITS_COPY.states.welcomePending],
+    ["out of credit", view({}, 0), CREDITS_COPY.states.outOfCredit],
+  ])("%s: button disabled, distinct message, no AI call", async (_n, v, text) => {
     const { ai } = setup({ ai: mkAi(async () => v) });
-    await screen.findByText(new RegExp(EDITOR_COPY.ai.notConfigured));
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
     expect(aiBtn().disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.ai.openSettings }));
-    expect(ai.onOpenSettings).toHaveBeenCalledTimes(1);
     fireEvent.click(aiBtn());
     expect(ai.tagger.tag).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Mở cài đặt/)).toBeNull();
+  });
+
+  test("after a fill, credits are fetched again and the note shows the new balance", async () => {
+    let total = 5;
+    const { ai } = setup({
+      ai: mkAi(
+        async () => view({}, total),
+        async () => {
+          total = 4;
+          return SUG;
+        },
+      ),
+    });
+    await ready();
+    fireEvent.click(aiBtn());
+    await screen.findByText(new RegExp(EDITOR_COPY.ai.filled(7)));
+    await screen.findByText(/Còn 4 credit/);
+    expect(ai.credits.get).toHaveBeenCalledTimes(2);
+  });
+
+  test("a credits_exhausted answer refreshes credits and flips to out_of_credit", async () => {
+    let total = 1;
+    const { ai } = setup({
+      ai: mkAi(
+        async () => view({}, total),
+        async () => {
+          total = 0;
+          throw new AiSettingsError(402, "credits_exhausted");
+        },
+      ),
+    });
+    await ready();
+    fireEvent.click(aiBtn());
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").map((a) => a.textContent)).toContain(
+        CREDITS_COPY.states.outOfCredit,
+      ),
+    );
+    expect(aiBtn().disabled).toBe(true);
+    expect(ai.credits.get).toHaveBeenCalledTimes(2);
   });
 
   test("no photo", async () => {
@@ -644,12 +681,14 @@ describe("AI fill", () => {
   });
 
   test.each([
-    ["not_configured", EDITOR_COPY.ai.notConfigured, true],
-    ["invalid_key", "Key không hợp lệ hoặc đã bị thu hồi", true],
-    ["ai_busy", "AI đang bận, thử lại sau vài giây", false],
-    ["provider_unavailable", "Nhà cung cấp AI đang gặp sự cố, thử lại sau", false],
-    ["network", "Không kết nối được máy chủ", false],
-  ])("error %s shows its Vietnamese message", async (code, text, link) => {
+    ["not_configured", "AI chưa được cấu hình trên máy chủ"],
+    ["credits_exhausted", "Bạn đã hết credit AI"],
+    ["welcome_pending", "Credit chào mừng đang chờ duyệt"],
+    ["ai_cap_reached", "AI đang tạm tắt đến hết tháng này"],
+    ["ai_busy", "AI đang bận, thử lại sau vài giây"],
+    ["provider_unavailable", "Nhà cung cấp AI đang gặp sự cố, thử lại sau"],
+    ["network", "Không kết nối được máy chủ"],
+  ])("error %s shows its Vietnamese message", async (code, text) => {
     const { spy } = setup({
       ai: mkAi(undefined, async () => {
         throw new AiSettingsError(0, code as AiErrorCode);
@@ -659,7 +698,7 @@ describe("AI fill", () => {
     fireEvent.click(aiBtn());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(text);
-    expect(!!within(alert).queryByRole("button", { name: EDITOR_COPY.ai.openSettings })).toBe(link);
+    expect(within(alert).queryByRole("button")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -761,7 +800,7 @@ describe("AI fill", () => {
     expect(signal!.aborted).toBe(true);
   });
 
-  test("settings load error: retry; misconfigured has no retry", async () => {
+  test("credits load error: retry; misconfigured has no retry", async () => {
     let n = 0;
     const { ai } = setup({
       ai: mkAi(async () => {
@@ -773,7 +812,7 @@ describe("AI fill", () => {
     expect(aiBtn().disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.ai.retry }));
     await ready();
-    expect(ai.settings.get).toHaveBeenCalledTimes(2);
+    expect(ai.credits.get).toHaveBeenCalledTimes(2);
     expect(aiBtn().disabled).toBe(false);
     cleanup();
 
@@ -784,15 +823,6 @@ describe("AI fill", () => {
     });
     await screen.findByText("AI chưa được cấu hình trên máy chủ");
     expect(screen.queryByRole("button", { name: EDITOR_COPY.ai.retry })).toBeNull();
-    expect(screen.queryByRole("button", { name: EDITOR_COPY.ai.openSettings })).toBeNull();
-  });
-
-  test("settingsRev change reloads settings", async () => {
-    const { ai, rerender } = setup();
-    await ready();
-    expect(ai.settings.get).toHaveBeenCalledTimes(1);
-    rerender({ ...ai, settingsRev: 1 });
-    await waitFor(() => expect(ai.settings.get).toHaveBeenCalledTimes(2));
   });
 });
 

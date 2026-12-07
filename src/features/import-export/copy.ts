@@ -45,7 +45,7 @@ export const IMPORT_EXPORT_COPY = {
       ai: {
         title: "Dùng AI điền loại, màu, mùa…",
         hint: "Chỉ điền các mục còn trống, bạn có thể sửa lại sau",
-        disclosure: (provider: string) => `Ảnh sẽ được gửi tới ${provider} bằng key của bạn`,
+        disclosure: (provider: string) => `Ảnh sẽ được gửi tới ${provider} để AI phân tích`,
         rowTagging: "AI đang xem ảnh",
         tagging: (k: number, n: number, name: string) => `Đang nhờ AI xem ảnh ${k}/${n}: ${name}`,
         state: {
