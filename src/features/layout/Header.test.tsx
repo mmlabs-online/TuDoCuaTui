@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Header } from "./Header";
 import { SETTINGS_COPY } from "@/features/settings/copy";
+import { ADMIN_COPY } from "@/features/admin/copy";
 import { LAYOUT_COPY } from "./copy";
 
 afterEach(cleanup);
@@ -56,4 +57,13 @@ test("theme toggle keeps its sun/moon icon", () => {
       .querySelector("svg")
       ?.getAttribute("data-icon"),
   ).toBe("moon");
+});
+
+test("owner admin button shows only with onAdmin and calls it", () => {
+  const onAdmin = vi.fn();
+  const { rerender } = render(<Header {...baseProps} dark={false} />);
+  expect(screen.queryByRole("button", { name: ADMIN_COPY.open })).toBeNull();
+  rerender(<Header {...baseProps} dark={false} onAdmin={onAdmin} />);
+  fireEvent.click(screen.getByRole("button", { name: ADMIN_COPY.open }));
+  expect(onAdmin).toHaveBeenCalledTimes(1);
 });

@@ -105,29 +105,14 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | BUG-010 | Chrome autofills the saved account password into the AI "API key" field | MERGED | P0 | XS | ui, security | — | none | 1 | 2026-11-21 |
 | BUG-008 | Stale "Tiếp tục với" list after a retry, and no re-list after a join-lookup sign-out | MERGED | P2 | XS | ui, security | — | plan-approval | 1 | 2026-11-23 |
 | BUG-009 | Editor test "a result for a replaced photo is ignored" fails intermittently | MERGED | P2 | XS | architecture | — | none | 2 | 2026-11-19 |
-| T-029 | Finish cross-tab sign-out (broadcast on lost sessions, fallback, retry sign-out) | DONE | P2 | M | security, architecture | BUG-007 | plan-approval | 1 | 2026-11-23 |
-| T-030 | Decide whether a 403 from the API signs the user out | DONE | P2 | XS | security | — | none | 1 | 2026-11-23 |
-| T-031 | Auth and server tidy-ups from T-028 | PLANNING | P3 | S | security | BUG-008 | plan-approval | 0 | 2026-11-23 |
-| T-032 | AI outfits tidy-ups from F-704 | BACKLOG | P3 | S | ui | — | none | 0 | 2026-11-19 |
-| BUG-011 | Never-worn items show "hơn 1 năm" and a new item counts as "≥ 90 ngày chưa mặc" | MERGED | P1 | S | ui, data | — | none | 1 | 2026-11-21 |
-| BUG-012 | Outfit suggestion says "Mùa Đông" in hot weather | MERGED | P1 | XS | ui, data | — | none | 2 | 2026-11-22 |
-| BUG-013 | Cold weather suggests an off-shoulder party dress and heels with no warning | MERGED | P2 | S | ui, data | BUG-012 | none | 1 | 2026-11-20 |
-| BUG-014 | "−1" wear button is enabled at 0 wears and still sends a request | BACKLOG | P2 | XS | ui | — | none | 0 | 2026-11-20 |
-| BUG-015 | Last-worn label says "0 ngày trước" in the editor but "hôm nay" on the card | BACKLOG | P2 | XS | ui | — | none | 0 | 2026-11-20 |
-| BUG-016 | Modals have no dialog semantics or focus handling | BACKLOG | P2 | S | ui, ux | — | none | 0 | 2026-11-20 |
-| BUG-017 | Full-size photos used for small grid thumbnails; rendering slows down | BACKLOG | P2 | M | ui, data, architecture | — | none | 0 | 2026-11-20 |
 | F-705 | Sticker spike on 10 hard items | BACKLOG | P1 | M | architecture, security | — | none | 0 | 2026-11-22 |
-| F-706.1 | Credit ledger with reserve, commit and refund | MERGED | P1 | M | db, security, architecture | — | plan-approval | 2 | 2026-11-22 |
-| F-706.2 | App-wide monthly spend meter and model price table | MERGED | P1 | M | db, security, architecture | — | plan-approval | 1 | 2026-11-22 |
-| F-706.3 | Owner-only shared AI key storage, replacement and test | MERGED | P1 | M | db, security, architecture | — | plan-approval | 1 | 2026-11-23 |
-| F-706.5 | Owner-only admin API for grants, credits, approvals and spend | BACKLOG | P1 | M | security, architecture, db | F-706.1 | plan-approval | 0 | 2026-11-22 |
-| F-706.6 | Owner admin screen for the shared key, grants and approvals | BACKLOG | P1 | M | ui, ux, security | F-706.3, F-706.5 | plan-approval | 0 | 2026-11-22 |
-| F-707.1 | Occasion enum and rule prefilter in the outfit pool | BACKLOG | P1 | S | data | BUG-012, BUG-013 | none | 0 | 2026-11-22 |
-| F-707.2 | Suggest route accepts the occasion and enforces 20 candidates | BACKLOG | P1 | S | security, data | F-707.1 | plan-approval | 0 | 2026-11-22 |
-| F-707.3 | Same-day suggestion cache in Postgres | BACKLOG | P1 | M | db, security, data | F-707.2 | plan-approval | 0 | 2026-11-22 |
-| F-707.4 | Occasion picker; AI runs only on an explicit tap | BACKLOG | P1 | M | ui, ux, data | F-707.3 | none | 0 | 2026-11-22 |
-| F-706.4 | Cut AI over to the shared key, credits and spend cap | BACKLOG | P1 | M | security, architecture, data | F-706.1, F-706.2, F-706.3, F-707.4 | plan-approval | 0 | 2026-11-22 |
-| F-706.7 | User credit UI and retire the BYOK form | BACKLOG | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3 | none | 0 | 2026-11-22 |
+| F-706.6 | Owner admin screen for the shared key, grants and approvals | MERGED | P1 | M | ui, ux, security | F-706.3, F-706.5 | plan-approval | 1 | 2026-12-01 |
+| F-706.6.2 | Owner admin screen — grant settings, welcome approvals and manual credits | MERGED | P1 | M | ui, ux, security | F-706.6 | none | 1 | 2026-12-01 |
+| F-707.2 | Suggest route accepts the occasion and enforces 20 candidates | MERGED | P1 | S | security, data | F-707.1 | plan-approval | 1 | 2026-12-01 |
+| F-707.3 | Same-day suggestion cache in Postgres | MERGED | P1 | M | db, security, data | F-707.2 | plan-approval | 1 | 2026-12-02 |
+| F-707.4 | Occasion picker; AI runs only on an explicit tap | MERGED | P1 | M | ui, ux, data | F-707.3 | none | 1 | 2026-12-03 |
+| F-706.9 | GET /api/ai/credits (user balance, costs and AI state) | MERGED | P1 | S | security, architecture, data | F-706.4 | plan-approval | 1 | 2026-12-01 |
+| F-706.7 | User credit UI and retire the BYOK form | PLANNING | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 | none | 0 | 2026-12-07 |
 | F-708.1 | Sticker table and Drive storage | BACKLOG | P1 | M | db, security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
 | F-708.2 | Image provider adapter with input and output downscaling | BACKLOG | P1 | M | security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
 | F-708.3 | Sticker generate route with cache, credits and idempotency | BACKLOG | P1 | M | security, architecture, data | F-708.1, F-708.2 | plan-approval | 0 | 2026-11-22 |
@@ -139,3 +124,20 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-708.5 | Server batch job to prepare the whole wardrobe | BACKLOG | P2 | M | security, architecture, data | F-708.3 | plan-approval | 0 | 2026-11-22 |
 | F-708.6 | Batch UI: cost preview, confirmation and progress | BACKLOG | P2 | S | ui, ux, data | F-708.5 | none | 0 | 2026-11-22 |
 | F-710 | Real-photo outfit collage (fallback) | BACKLOG | P2 | M | ui, ux, data | F-705 | none | 0 | 2026-11-22 |
+| T-029 | Finish cross-tab sign-out (broadcast on lost sessions, fallback, retry sign-out) | MERGED | P2 | M | security, architecture | BUG-007 | plan-approval | 1 | 2026-11-23 |
+| T-030 | Decide whether a 403 from the API signs the user out | MERGED | P2 | XS | security | — | none | 1 | 2026-11-23 |
+| T-031 | Auth and server tidy-ups from T-028 | PLANNING | P3 | S | security | BUG-008; Ming M-48 | plan-approval | 0 | 2026-12-07 |
+| T-032 | AI outfits tidy-ups from F-704 | MERGED | P3 | S | ui | — | none | 1 | 2026-11-23 |
+| BUG-011 | Never-worn items show "hơn 1 năm" and a new item counts as "≥ 90 ngày chưa mặc" | MERGED | P1 | S | ui, data | — | none | 1 | 2026-11-21 |
+| BUG-012 | Outfit suggestion says "Mùa Đông" in hot weather | MERGED | P1 | XS | ui, data | — | none | 2 | 2026-11-22 |
+| BUG-013 | Cold weather suggests an off-shoulder party dress and heels with no warning | MERGED | P2 | S | ui, data | BUG-012 | none | 1 | 2026-11-20 |
+| BUG-014 | "−1" wear button is enabled at 0 wears and still sends a request | MERGED | P2 | XS | ui | — | none | 1 | 2026-11-23 |
+| BUG-015 | Last-worn label says "0 ngày trước" in the editor but "hôm nay" on the card | MERGED | P2 | XS | ui | — | none | 1 | 2026-11-23 |
+| BUG-016 | Modals have no dialog semantics or focus handling | MERGED | P2 | S | ui, ux | — | none | 1 | 2026-11-23 |
+| BUG-017 | Full-size photos used for small grid thumbnails; rendering slows down | MERGED | P2 | M | ui, data, architecture | — | none | 1 | 2026-11-23 |
+| F-706.1 | Credit ledger with reserve, commit and refund | MERGED | P1 | M | db, security, architecture | — | plan-approval | 2 | 2026-11-22 |
+| F-706.2 | App-wide monthly spend meter and model price table | MERGED | P1 | M | db, security, architecture | — | plan-approval | 1 | 2026-11-22 |
+| F-706.3 | Owner-only shared AI key storage, replacement and test | MERGED | P1 | M | db, security, architecture | — | plan-approval | 1 | 2026-11-23 |
+| F-706.5 | Owner-only admin API for grants, credits, approvals and spend | MERGED | P1 | M | security, architecture, db | F-706.1 | plan-approval | 1 | 2026-12-01 |
+| F-707.1 | Occasion enum and rule prefilter in the outfit pool | MERGED | P1 | S | data | BUG-012, BUG-013 | none | 1 | 2026-12-01 |
+| F-706.4 | Cut AI over to the shared key, credits and spend cap | MERGED | P1 | M | security, architecture, data | F-706.1, F-706.2, F-706.3 | plan-approval | 1 | 2026-12-01 |

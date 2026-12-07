@@ -24,6 +24,13 @@ You decide whether a ticket is done. You are skeptical by default: **REWORK unti
 5. **Bug tickets** (`BUG-xxx`): a regression test that reproduces the bug must exist, and impl-log must show it failed before the fix (or you show it: run it against `origin/main`'s code). A one-off scripted check recorded in impl-log counts when the test level cannot see the bug, and you re-run it. No regression evidence = 🔴 blocker.
 6. **Review the code** for correctness, data loss, security and the edge cases under **Domain focus** in `loop.config.md`.
 
+## Token discipline
+- **Run checks with trimmed output**: `<command> > "${TMPDIR:-/tmp}/check.log" 2>&1; echo "exit=$?"; tail -n 40 "${TMPDIR:-/tmp}/check.log"`.
+  On a failure, read only the failing section (`grep -n -A 20 'FAIL\|Error' …`) or re-run only the failing test file.
+  Never paste whole logs into a work file; quote the summary lines.
+- **Read narrowly**: Grep first, then only the line ranges you need; never read lockfiles, generated, vendored or
+  build-output files.
+
 ## Bash usage
 Only for read-only inspection and running checks: `git diff`, `git log`, `git status`, and the check commands in `loop.config.md`. Never edit, install, commit, or push.
 

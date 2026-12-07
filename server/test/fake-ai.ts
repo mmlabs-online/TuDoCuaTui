@@ -1,0 +1,211 @@
+// Fakes for the paid AI routes (F-706.4, D45): no database and no real provider. In-memory shared-key store,
+// credit ledger (reserve, commit, refund with replay) and spend meter (cap switch, settle log).
+
+export const SHARED_KEY = "AIza-SHARED-SENTINEL-0123456789abcdef";
+
+const PRICES: Record<string, number> = { photo_fill: 1, suggest: 1, sticker: 10 };
+
+export function fakeAppKeys(
+  opts: { key?: string | null; unreadable?: boolean; has?: boolean } = {},
+) {
+  const calls: string[] = [];
+  const hasCalls: string[] = [];
+  return {
+    calls,
+    hasCalls,
+    async has(provider: string) {
+      hasCalls.push(provider);
+      return opts.has ?? true;
+    },
+    async open(provider: string) {
+      calls.push(provider);
+      if (opts.unreadable) return { ok: false as const, status: 409, code: "key_unreadable" };
+      const key = opts.key === undefined ? SHARED_KEY : opts.key;
+      if (key === null) return { ok: false as const, status: 409, code: "not_configured" };
+      return { ok: true as const, key };
+    },
+  };
+}
+
+export interface FakeOp {
+  opKey: string;
+  kind: string;
+  state: "reserved" | "committed" | "refunded";
+  expired: boolean;
+  requestHash: string | null;
+  result: unknown;
+  errorCode: string | null;
+}
+
+export function fakeCredits(
+  opts: {
+    balance?: number;
+    welcomePending?: boolean;
+    monthly?: number;
+    lasting?: number;
+    welcome?: "approved" | "pending";
+    extra?: Record<string, unknown>;
+    fail?: Error;
+  } = {},
+) {
+  const ops = new Map<string, FakeOp>();
+  const log: string[] = [];
+  const state = { balance: opts.balance ?? 10 };
+  const key = (u: string, k: string) => `${u}:${k}`;
+  return {
+    state,
+    ops,
+    log,
+    async balance(userId: string) {
+      log.push(`balance:${userId}`);
+      if (opts.fail) throw opts.fail;
+      const monthly = opts.monthly ?? 60;
+      const lasting = opts.lasting ?? 300;
+      return {
+        period: "2026-11",
+        monthly,
+        lasting,
+        total: monthly + lasting,
+        welcome: opts.welcome ?? ("approved" as "approved" | "pending"),
+        welcomePending: opts.welcome === "pending",
+        ...opts.extra,
+      };
+    },
+    async reserve(userId: string, opKey: string, kind: string) {
+      log.push(`reserve:${kind}`);
+      const existing = ops.get(key(userId, opKey));
+      if (existing) {
+        return existing.kind === kind
+          ? { status: "replay" as const, op: existing }
+          : { status: "op_key_mismatch" as const };
+      }
+      const price = PRICES[kind];
+      if (state.balance < price) {
+        return {
+          status: opts.welcomePending ? ("welcome_pending" as const) : ("insufficient" as const),
+        };
+      }
+      state.balance -= price;
+      const op: FakeOp = {
+        opKey,
+        kind,
+        state: "reserved",
+        expired: false,
+        requestHash: null,
+        result: null,
+        errorCode: null,
+      };
+      ops.set(key(userId, opKey), op);
+      return { status: "reserved" as const, op };
+    },
+    async commit(
+      userId: string,
+      opKey: string,
+      data: { requestHash?: string; result?: unknown } = {},
+    ) {
+      log.push("commit");
+      const op = ops.get(key(userId, opKey));
+      if (!op) return { status: "not_found" as const };
+      if (op.state !== "reserved") return { status: "noop" as const, op };
+      op.state = "committed";
+      op.requestHash = data.requestHash ?? null;
+      op.result = data.result ?? null;
+      return { status: "committed" as const, op };
+    },
+    async refund(userId: string, opKey: string, data: { errorCode?: string } = {}) {
+      log.push("refund");
+      const op = ops.get(key(userId, opKey));
+      if (!op) return { status: "not_found" as const };
+      if (op.state !== "reserved") return { status: "noop" as const, op };
+      op.state = "refunded";
+      op.errorCode = data.errorCode ?? null;
+      state.balance += PRICES[op.kind];
+      return { status: "refunded" as const, op };
+    },
+  };
+}
+
+export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean; capReached?: boolean } = {}) {
+  const state = {
+    cap: opts.cap ?? false,
+    unpriced: opts.unpriced ?? false,
+    capReached: opts.capReached ?? false,
+  };
+  const capChecks: { provider: string; model: string }[] = [];
+  const reserves: { provider: string; model: string; kind: string }[] = [];
+  const settles: { spendId: string; outcome: string }[] = [];
+  return {
+    state,
+    reserves,
+    settles,
+    capChecks,
+    async capReached(p: { provider: string; model: string }) {
+      capChecks.push(p);
+      return state.capReached;
+    },
+    async reserve(p: { provider: string; model: string; kind: string }) {
+      reserves.push(p);
+      if (state.unpriced) return { status: "unpriced" as const };
+      if (state.cap) {
+        return {
+          status: "cap_reached" as const,
+          spentMicroUsd: 0,
+          capMicroUsd: 0,
+          period: "2026-11",
+        };
+      }
+      return {
+        status: "reserved" as const,
+        spendId: `00000000-0000-4000-8000-${String(reserves.length).padStart(12, "0")}`,
+        estimateMicroUsd: 1,
+        period: "2026-11",
+      };
+    },
+    async settle(spendId: string, outcome: string) {
+      settles.push({ spendId, outcome });
+      return { status: "charged" as const };
+    },
+    async status() {
+      return {
+        period: "2026-11",
+        capMicroUsd: 0,
+        spentMicroUsd: 0,
+        remainingMicroUsd: 0,
+        priceVersion: "test",
+      };
+    },
+  };
+}
+
+interface CacheKey {
+  day: string;
+  fingerprint: string;
+  occasion: string;
+  weatherBucket: string;
+}
+
+/** In-memory suggest_cache (F-707.3): rows keyed by user and key parts, with get / put logs. */
+export function fakeSuggestCache(opts: { failPut?: boolean; failGet?: boolean } = {}) {
+  const rows = new Map<string, unknown>();
+  const gets: { userId: string; key: CacheKey }[] = [];
+  const puts: { userId: string; key: CacheKey }[] = [];
+  const id = (userId: string, k: CacheKey) =>
+    JSON.stringify([userId, k.day, k.fingerprint, k.occasion, k.weatherBucket]);
+  return {
+    rows,
+    gets,
+    puts,
+    flags: opts,
+    id,
+    async get(userId: string, key: CacheKey) {
+      gets.push({ userId, key });
+      if (opts.failGet) throw new Error("cache read down");
+      return rows.has(id(userId, key)) ? structuredClone(rows.get(id(userId, key))) : null;
+    },
+    async put(userId: string, key: CacheKey, result: unknown) {
+      puts.push({ userId, key });
+      if (opts.failPut) throw new Error("cache write down");
+      rows.set(id(userId, key), structuredClone(result));
+    },
+  };
+}

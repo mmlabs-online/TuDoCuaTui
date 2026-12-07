@@ -35,11 +35,43 @@ import {
  *     spentMicroUsd: number,
  *     remainingMicroUsd: number,
  *     priceVersion: string,
- *   }>
+ *   }>,
+ *   capReached(opts: { provider: string, model: string }): Promise<boolean>
  * }} SpendMeter
  */
 
 const ALLOWED_RESERVE_KEYS = new Set(["provider", "model", "kind"]);
+
+const SPENT_SQL =
+  "select coalesce(sum(estimate_micro_usd), 0)::bigint::text as spent from ai_spend_ops where period = $1 and state <> 'released'";
+
+/** The AI kinds a signed-in user can trigger (the sticker is not one of them yet). */
+export const USER_KINDS = Object.freeze(["photo_fill", "suggest"]);
+
+/**
+ * The cheapest estimate over USER_KINDS, or null when none is priced.
+ * @param {string} provider
+ * @param {string} model
+ * @returns {number | null}
+ */
+export function cheapestEstimate(provider, model) {
+  /** @type {number | null} */
+  let min = null;
+  for (const kind of USER_KINDS) {
+    const est = estimateMicroUsd(provider, model, kind);
+    if (est !== null && (min === null || est < min)) min = est;
+  }
+  return min;
+}
+
+/**
+ * The one refusal rule: unpriced, or the call would push the month over the cap.
+ * @param {number} spentMicroUsd
+ * @param {number | null} est
+ */
+export function wouldRefuse(spentMicroUsd, est) {
+  return est === null || spentMicroUsd + est > MONTHLY_CAP_MICRO_USD;
+}
 
 /**
  * @param {Pool} pool
@@ -73,12 +105,9 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
       return await withSpendMeter(pool, async (/** @type {any} */ client) => {
         await client.query("select pg_advisory_xact_lock(hashtextextended('ai-spend', 0))");
         const period = spendPeriod(now());
-        const res = await client.query(
-          "select coalesce(sum(estimate_micro_usd), 0)::bigint::text as spent from ai_spend_ops where period = $1 and state <> 'released'",
-          [period],
-        );
+        const res = await client.query(SPENT_SQL, [period]);
         const spent = Number(res.rows[0].spent);
-        if (spent + est > MONTHLY_CAP_MICRO_USD) {
+        if (wouldRefuse(spent, est)) {
           return {
             status: "cap_reached",
             spentMicroUsd: spent,
@@ -137,10 +166,7 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
         pool,
         async (/** @type {any} */ client) => {
           const period = spendPeriod(now());
-          const res = await client.query(
-            "select coalesce(sum(estimate_micro_usd), 0)::bigint::text as spent from ai_spend_ops where period = $1 and state <> 'released'",
-            [period],
-          );
+          const res = await client.query(SPENT_SQL, [period]);
           const spent = Number(res.rows[0].spent);
           return {
             period,
@@ -149,6 +175,19 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
             remainingMicroUsd: Math.max(MONTHLY_CAP_MICRO_USD - spent, 0),
             priceVersion: PRICE_VERSION,
           };
+        },
+        { readOnly: true },
+      );
+    },
+
+    async capReached({ provider, model }) {
+      const est = cheapestEstimate(provider, model);
+      if (est === null) return true;
+      return await withSpendMeter(
+        pool,
+        async (/** @type {any} */ client) => {
+          const res = await client.query(SPENT_SQL, [spendPeriod(now())]);
+          return wouldRefuse(Number(res.rows[0].spent), est);
         },
         { readOnly: true },
       );

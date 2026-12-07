@@ -8,7 +8,7 @@
 | Areas | security |
 | Gate | plan-approval |
 | Depends on | BUG-008 |
-| Needs Ming | — |
+| Needs Ming | M-48 (plan approval) |
 | Attempts | 0 |
 | Created | 2026-11-19 |
 | Claimed by | — |
@@ -49,3 +49,4 @@ Waiting for Ming: plan approval (High tier)
 - Done: plan.md (Status READY). No consult (Areas: security only).
 - In progress / next: Ming approves the plan (M-48). Then wait for T-029's PR to merge, rebase `ticket/T-031` onto main, and /run T-031 resumes at IMPLEMENT.
 - Gotchas: overlaps T-029 in SignInScreen.tsx, types.ts, AuthGate.tsx, AuthPreview.tsx and their tests; T-031 must keep T-029's retry props and T19–T20. Planner could not read the T-029 branch; the orchestrator confirmed the overlap list against T-029's diff.
+- 2026-12-05 (solo): State BACKLOG → BLOCKED to match the board. BUG-008 is MERGED; the only blocker is Ming's plan approval (M-48).
