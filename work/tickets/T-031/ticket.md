@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P3 |
 | Size | S |
 | Areas | security |
@@ -11,7 +11,7 @@
 | Needs Ming | M-48 (plan approval) |
 | Attempts | 0 |
 | Created | 2026-11-19 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-07T03:25Z |
 | PR | — |
 
 ## Goal
@@ -41,7 +41,7 @@ D50; follow-ups in T-028.1, T-028.3 and T-028.4 review.md / security-review.md (
 - High paths (`server/**`, `src/features/auth/**`): plan approval.
 
 ## Notes / answers from Ming
-Waiting for Ming: plan approval (High tier)
+- Plan approved (2026-12-07, batch 2026-12-07-1) — Ming: "M-48 duyệt theo mặc định": (1) narrow `ownerSub` also in `server/app.js` `createApp` plus type annotations in the 4 test files; (2) remove the resend button and resend notices only, keep the `email_unverified` error text.
 
 ## Handoff
 
