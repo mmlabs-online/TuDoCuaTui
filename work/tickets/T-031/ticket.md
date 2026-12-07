@@ -9,10 +9,10 @@
 | Gate | plan-approval |
 | Depends on | BUG-008 |
 | Needs Ming | M-48 (plan approval) |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-11-19 |
-| Claimed by | claude@2026-12-07T13:38Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/129 |
 
 ## Goal
 Small hardening and cleanup items left by the T-028 reviews, done in one pass.
@@ -56,3 +56,9 @@ D50; follow-ups in T-028.1, T-028.3 and T-028.4 review.md / security-review.md (
 - Done: claim from batch 2026-12-07-1 released; Ming said that batch's session was abandoned. Plan approval (M-48) stays valid.
 - In progress / next: runnable with `/run T-031` (resumes at IMPLEMENT); not part of batch 2026-12-07-2.
 - Gotchas: none new.
+
+### 2026-12-07 — claude — DONE (waiting for Ming's merge, High)
+- Agent calls: 3, tokens ~137k total (implementer×1 default 51k, reviewer×1 default 43k, security-ai-generated-code-auditor×1 default 43k).
+- Done: plan (approved via M-48) carried over from `ticket/T-031` to `claude/hopeful-hypatia-4rj79w` (session's mandated branch); implement attempt 1; review attempt 1 PASS; security review no 🔴. PR #129, tier high.
+- In progress / next: Ming reviews and merges PR #129. No post-merge verification.
+- Gotchas: plan line references had moved since 2026-11-23; implementer applied the same intent (impl-log).
