@@ -31,7 +31,7 @@ All 18 changed code/doc files are in the plan's file list (plus ticket work file
 No violations found. R1: no new `fetch`. R3: no secrets. R6: no new copy; `actions.resend*` still used by other screens. R7: inside the plan. R8: new logic (email cap) has a unit test. R9: pure removal of a button/notice from SignInScreen; no layout widening possible.
 
 ### Blockers from review agents
-None at the time of writing (security-ai-generated-code-auditor runs in parallel; the orchestrator copies any 🔴 here).
+None. `security-review.md` (attempt 1, added by the orchestrator): no 🔴 and no should-fix findings — the PASS stands.
 
 ### Nits (do not block)
 - `app.test.ts:453,464`: `toUserId(X) as UserId` works, but a small `uid()` helper (or `OWNER_A`-style constants already typed `UserId`) would read cleaner.
