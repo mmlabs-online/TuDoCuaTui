@@ -7,7 +7,7 @@ export function isOwner(userId, ownerSub) {
 }
 
 /**
- * @param {{ userId: import("./user.js").UserId, email: string | null, ownerSub: import("./user.js").UserId | string | null }} p
+ * @param {{ userId: import("./user.js").UserId, email: string | null, ownerSub: import("./user.js").UserId | null }} p
  * @returns {{ id: string, email: string | null, role: "owner" | "user" }}
  */
 export function meBody({ userId, email, ownerSub }) {

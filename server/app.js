@@ -31,7 +31,7 @@ import { serveStatic } from "./static.js";
  *   authMode?: string,
  *   log: (entry: Record<string, unknown>) => void,
  *   now?: () => number,
- *   ownerSub?: string | null,
+ *   ownerSub?: import("./user.js").UserId | null,
  *   bodyTimeouts?: { totalMs: number, idleMs: number },
  *   photoLimits?: { storedMax: number, dailyMax: number, windowMs: number },
  *   restoreBodyTimeouts?: { totalMs: number, idleMs: number },

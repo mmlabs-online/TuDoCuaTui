@@ -10,6 +10,7 @@ import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A } from "../test/auth.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
+import type { UserId } from "../user.js";
 
 const URL_ = "/api/ai/tag-photo";
 const GEMINI_URL =
@@ -64,7 +65,7 @@ async function start(
     fetch?: Fetch;
     now?: () => number;
     headerAuth?: boolean;
-    ownerSub?: string | null;
+    ownerSub?: UserId | null;
     bodyTimeouts?: { totalMs: number; idleMs: number };
     balance?: number;
     welcomePending?: boolean;

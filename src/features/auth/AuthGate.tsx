@@ -602,8 +602,6 @@ export function AuthGate({
       onSignIn={signIn}
       onGoSignUp={() => goto("signUp")}
       onGoForgot={() => goto("forgot")}
-      onResend={canResend ? resendVerification : undefined}
-      resend={resend}
       accounts={accounts === "loading" ? undefined : (accounts ?? undefined)}
       onContinueAs={continueAs}
       continuingId={continuingId}

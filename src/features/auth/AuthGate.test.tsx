@@ -800,6 +800,16 @@ describe("cross-tab and sign-out warning", () => {
     expect(client.logout).not.toHaveBeenCalled();
   });
 
+  it("unverified -> resend sent -> remote sign-out -> sign-in shows only the signed-out notice", async () => {
+    const s = setup({ id: ID, firstTokenError: err("email_unverified") });
+    await click(await screen.findByRole("button", { name: AUTH_COPY.actions.resend }));
+    expect(screen.getByText(AUTH_COPY.actions.resendSent)).toBeTruthy();
+    await remoteSignOut(s.other);
+    expect(screen.getByRole("button", { name: AUTH_COPY.signIn.submit })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(AUTH_COPY.signIn.signedOut);
+    expect(screen.queryByText(AUTH_COPY.actions.resendSent)).toBeNull();
+  });
+
   it("remote sign-out during restore -> App never rendered", async () => {
     let release!: () => void;
     const s = setup({

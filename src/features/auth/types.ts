@@ -50,9 +50,6 @@ export type SignInScreenProps = {
   onGoSignUp: () => void;
   /** "Quên mật khẩu?" is shown only when provided. */
   onGoForgot?: () => void;
-  /** Offered with email_unverified only when provided. */
-  onResend?: () => void;
-  resend?: ResendState;
   /** Rendered only for turnstile_required / turnstile_failed, or while `turnstileRequired`. */
   turnstileSlot?: ReactNode;
   /** Keeps the slot visible next to other errors once the server has asked for Turnstile. */

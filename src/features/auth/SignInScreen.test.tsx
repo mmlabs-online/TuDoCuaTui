@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SignInScreen } from "./SignInScreen";
 import { AUTH_COPY, authErrorMessage } from "./copy";
-import type { AuthError, AuthErrorCode, SignInScreenProps } from "./types";
+import type { AuthError, SignInScreenProps } from "./types";
 
 afterEach(cleanup);
 
@@ -83,36 +83,12 @@ describe("SignInScreen", () => {
       expect(screen.getByRole("alert").textContent).toContain("2 phút");
   });
 
-  it("email_unverified offers resend only when onResend is given", () => {
-    const error = { code: "email_unverified" as AuthErrorCode };
-    const { unmount } = render(
-      <SignInScreen status="idle" error={error} onSignIn={vi.fn()} onGoSignUp={vi.fn()} />,
-    );
+  it("email_unverified shows the message only: no resend button, no status notice", () => {
+    const error = { code: "email_unverified" as const };
+    render(<SignInScreen status="idle" error={error} onSignIn={vi.fn()} onGoSignUp={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toContain(authErrorMessage(error));
     expect(screen.queryByRole("button", { name: AUTH_COPY.actions.resend })).toBeNull();
-    unmount();
-    const onResend = vi.fn();
-    const view = render(
-      <SignInScreen
-        status="idle"
-        error={error}
-        onResend={onResend}
-        onSignIn={vi.fn()}
-        onGoSignUp={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: AUTH_COPY.actions.resend }));
-    expect(onResend).toHaveBeenCalledOnce();
-    view.rerender(
-      <SignInScreen
-        status="idle"
-        error={error}
-        onResend={onResend}
-        resend={{ status: "sent" }}
-        onSignIn={vi.fn()}
-        onGoSignUp={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole("status").textContent).toContain(AUTH_COPY.actions.resendSent);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("turnstile slot only with turnstile errors", () => {

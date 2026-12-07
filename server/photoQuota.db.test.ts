@@ -10,6 +10,7 @@ import { createPool } from "./db.js";
 import { createDriveClient } from "./drive.js";
 import { runMigrations } from "./migrator.js";
 import { headerAuth, OWNER_A } from "./test/auth.js";
+import type { UserId } from "./user.js";
 import { fakeConfig, startFakeDrive } from "./test/fake-drive.js";
 import { createTestDb, dbAvailable, type TestDb } from "./test/pg.js";
 
@@ -32,7 +33,7 @@ describe.skipIf(!dbAvailable)("photo quotas (real Postgres)", () => {
   /** Starts an app with the given limits and returns its base URL. */
   async function start(
     photoLimits: { storedMax: number; dailyMax: number; windowMs: number },
-    extra: { ownerSub?: string; drive?: unknown; record?: boolean } = {},
+    extra: { ownerSub?: UserId; drive?: unknown; record?: boolean } = {},
   ) {
     const pl: any = extra.record ? recording(appPool) : appPool;
     const server = http.createServer(

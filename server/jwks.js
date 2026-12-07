@@ -11,13 +11,20 @@ export const COOLDOWN_MS = 60_000;
 export const MAX_BYTES = 65_536;
 
 /** Only EC P-256 signing keys are usable (ES256); everything else in the set is ignored. */
-const isUsableKey = (/** @type {any} */ k) =>
-  !!k &&
-  typeof k === "object" &&
-  k.kty === "EC" &&
-  k.crv === "P-256" &&
-  (k.use === undefined || k.use === "sig") &&
-  (k.alg === undefined || k.alg === "ES256");
+/**
+ * @param {unknown} k
+ * @returns {k is import("jose").JWK}
+ */
+const isUsableKey = (k) => {
+  if (!k || typeof k !== "object") return false;
+  const key = /** @type {import("jose").JWK} */ (k);
+  return (
+    key.kty === "EC" &&
+    key.crv === "P-256" &&
+    (key.use === undefined || key.use === "sig") &&
+    (key.alg === undefined || key.alg === "ES256")
+  );
+};
 
 export class JwksUnavailable extends Error {}
 

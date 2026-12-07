@@ -3,6 +3,8 @@ import { createIdentityClient } from "./identityClient";
 import type { AuthError } from "./types";
 
 const ID = "11111111-1111-4111-8111-111111111111";
+const ID2 = "22222222-2222-4222-8222-222222222222";
+const ID3 = "33333333-3333-4333-8333-333333333333";
 const BASE = "https://api.test/api/v1";
 const json = (b: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(b), {
@@ -228,6 +230,26 @@ describe("join and accounts", () => {
     expect((fetchFn.mock.calls[0] as [string, RequestInit])[1].signal).toBeInstanceOf(AbortSignal);
     const down = setup(() => Promise.reject(new DOMException("timeout", "TimeoutError")));
     expect(await reject(down.client.accounts())).toEqual({ code: "network" });
+  });
+
+  it("accounts: an email of 320 chars is kept, 321 is dropped; other entries survive", async () => {
+    const long = "ễ".repeat(321 - 5) + "@x.vn";
+    const edge = "ễ".repeat(320 - 5) + "@x.vn";
+    expect(long.length).toBe(321);
+    expect(edge.length).toBe(320);
+    const { client } = setup(() =>
+      json({
+        items: [
+          { account_id: ID, email: long },
+          { account_id: ID2, email: edge },
+          { account_id: ID3, email: "a@b.co" },
+        ],
+      }),
+    );
+    expect(await client.accounts()).toEqual([
+      { accountId: ID2, email: edge },
+      { accountId: ID3, email: "a@b.co" },
+    ]);
   });
 
   it("accounts: drops items with a non-UUID account_id or a non-string/empty email; non-array items -> []; Vietnamese/IDN email kept as-is", async () => {
