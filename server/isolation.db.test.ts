@@ -332,7 +332,12 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
   });
 
   describe("ai_settings", () => {
-    const KEY_A = "sk-ant-KEYOFA-0123456789abcdef";
+    // BYOK keys can no longer be saved through the API (F-706.8); seed a legacy key row directly.
+    const seedKey = (user: string) =>
+      pool.query(
+        "update ai_settings set key_ciphertext = 'v2:AAAA', key_hint = 'cdef', key_updated_at = now() where user_id = $1",
+        [user],
+      );
     const fetched: { url: string; key: string }[] = [];
     const suggestBodies: string[] = [];
     let aiServer: http.Server;
@@ -403,7 +408,8 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
     });
 
     it("get, put and delete are independent per user", async () => {
-      expect((await save("a", { ...base_, apiKey: KEY_A })).status).toBe(200);
+      expect((await save("a", base_)).status).toBe(200);
+      await seedKey(OWNER_A);
       expect(await view("b")).toBeNull();
       expect((await save("b", base_)).status).toBe(200);
       expect(await view("b")).toMatchObject({ hasKey: false });
@@ -416,7 +422,8 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
     });
 
     it("B's tag-photo uses the shared key, never A's BYOK ciphertext (even copied into B's row)", async () => {
-      await save("a", { ...base_, apiKey: KEY_A });
+      await save("a", base_);
+      await seedKey(OWNER_A);
       await save("b", base_);
       await pool.query(
         `update ai_settings b set key_ciphertext = a.key_ciphertext, key_hint = a.key_hint
@@ -435,7 +442,7 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
     });
 
     it("suggest-outfits: B sending A's item ids gets no outfits and no provider call; A's stored item is not sent", async () => {
-      await save("a", { ...base_, apiKey: KEY_A });
+      await save("a", base_);
       const mk = (name: string, category: string, status: string) => ({
         name,
         category,
@@ -470,7 +477,7 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
     });
 
     it("every statement of the AI routes mentions user_id", async () => {
-      await save("a", { ...base_, apiKey: KEY_A });
+      await save("a", base_);
       await view("a");
       await tag("a");
       await aiCall("a", "/api/ai-settings/key", { method: "DELETE" });

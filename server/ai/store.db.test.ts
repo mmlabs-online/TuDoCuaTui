@@ -1,16 +1,13 @@
 // @vitest-environment node
-import { randomBytes } from "node:crypto";
 import path from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runMigrations } from "../migrator.js";
 import { OWNER_A, OWNER_B } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
-import { importKek, openKey, sealKey } from "./crypto.js";
 import { createAiStore } from "./store.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
-const SENTINEL = "sk-ant-SENTINEL-0123456789abcdef";
 
 describe.skipIf(!dbAvailable)("ai_settings (real Postgres)", () => {
   let db: TestDb;
@@ -66,72 +63,43 @@ describe.skipIf(!dbAvailable)("ai_settings (real Postgres)", () => {
     expect(after.getTime()).toBeGreaterThan(before.getTime());
   });
 
-  it("save -> get round trip, key kept on a same-provider save, clearKey", async () => {
+  const seedKey = (user: string, provider = "claude") =>
+    insert(
+      "(user_id, provider, model, key_ciphertext, key_hint, key_updated_at) values ($1, $2, 'claude-haiku-5-5', 'v2:AAAA', 'cdef', now())",
+      [user, provider],
+    );
+
+  it("save -> get round trip without a key, legacy key kept on save, clearKey", async () => {
     const s = store();
     expect(await s.get(OWNER_A)).toBeNull();
-    const r = await s.save(OWNER_A, {
-      provider: "claude",
-      model: "claude-haiku-5-5",
-      sealed: { ciphertext: "v2:AAAA", hint: "cdef" },
+    expect(await s.save(OWNER_A, { provider: "claude", model: "claude-haiku-5-5" })).toMatchObject({
+      keyHint: null,
+      hasKey: false,
     });
-    expect(r).toMatchObject({ ok: true, row: { keyHint: "cdef", hasKey: true } });
-    const kept = await s.save(OWNER_A, {
-      provider: "claude",
+    expect(await s.get(OWNER_A)).toMatchObject({ model: "claude-haiku-5-5", hasKey: false });
+    await pool.query("truncate ai_settings");
+    await seedKey(OWNER_A);
+    expect(await s.save(OWNER_A, { provider: "claude", model: "claude-opus-5-5" })).toMatchObject({
       model: "claude-opus-5-5",
-      sealed: null,
+      hasKey: true,
     });
-    expect(kept).toMatchObject({ ok: true, row: { model: "claude-opus-5-5", hasKey: true } });
     expect(await s.clearKey(OWNER_A)).toMatchObject({ hasKey: false, keyHint: null });
     expect(await s.clearKey(OWNER_A)).toMatchObject({ hasKey: false });
   });
 
-  it("key_required on a provider change with a stored key; clearKey with no row -> null", async () => {
-    const s = store();
-    expect(await s.clearKey(OWNER_A)).toBeNull();
-    await insert(
-      "(user_id, provider, model, key_ciphertext, key_hint) values ($1, 'gemini', 'g', 'v2:AAAA', 'cdef')",
-      [OWNER_A],
-    );
-    expect(
-      await s.save(OWNER_A, { provider: "claude", model: "claude-haiku-5-5", sealed: null }),
-    ).toEqual({ ok: false, code: "key_required" });
-    expect((await pool.query("select provider from ai_settings")).rows[0].provider).toBe("gemini");
-    // B has no key: a provider change is fine for B and leaves A alone.
-    expect(
-      await s.save(OWNER_B, { provider: "claude", model: "claude-haiku-5-5", sealed: null }),
-    ).toMatchObject({ ok: true });
+  it("clearKey with no row -> null", async () => {
+    expect(await store().clearKey(OWNER_A)).toBeNull();
   });
 
-  it("getSecret: null without a row or key, else provider, model and a v2 ciphertext", async () => {
+  it("two users: independent rows; B's save and clear leave A's legacy key in place", async () => {
     const s = store();
-    expect(await s.getSecret(OWNER_A)).toBeNull();
-    await s.save(OWNER_A, { provider: "claude", model: "claude-haiku-5-5", sealed: null });
-    expect(await s.getSecret(OWNER_A)).toBeNull();
-    const kek = await importKek(randomBytes(32).toString("base64"));
-    const ciphertext = await sealKey(kek, OWNER_A, "claude", SENTINEL);
-    await s.save(OWNER_A, {
-      provider: "claude",
-      model: "claude-haiku-5-5",
-      sealed: { ciphertext, hint: "cdef" },
-    });
-    const got = await s.getSecret(OWNER_A);
-    expect(got).toEqual({ provider: "claude", model: "claude-haiku-5-5", ciphertext });
-    expect(got?.ciphertext).toMatch(/^v2:/);
-    expect(await openKey(kek, OWNER_A, "claude", got!.ciphertext)).toBe(SENTINEL);
-    await expect(openKey(kek, OWNER_B, "claude", got!.ciphertext)).rejects.toThrow();
-  });
-
-  it("two users: independent rows, keys and clearKey", async () => {
-    const s = store();
-    const sealed = { ciphertext: "v2:AAAA", hint: "cdef" };
-    await s.save(OWNER_A, { provider: "claude", model: "claude-haiku-5-5", sealed });
+    await seedKey(OWNER_A);
     expect(await s.get(OWNER_B)).toBeNull();
-    expect(await s.getSecret(OWNER_B)).toBeNull();
-    await s.save(OWNER_B, { provider: "claude", model: "claude-opus-5-5", sealed: null });
+    await s.save(OWNER_B, { provider: "claude", model: "claude-opus-5-5" });
     expect(await s.get(OWNER_B)).toMatchObject({ model: "claude-opus-5-5", hasKey: false });
     expect(await s.get(OWNER_A)).toMatchObject({ model: "claude-haiku-5-5", hasKey: true });
     await s.clearKey(OWNER_B);
-    expect(await s.getSecret(OWNER_A)).toMatchObject({ ciphertext: "v2:AAAA" });
+    expect(await s.get(OWNER_A)).toMatchObject({ hasKey: true, keyHint: "cdef" });
     expect((await pool.query("select 1 from ai_settings")).rows).toHaveLength(2);
   });
 
@@ -147,25 +115,23 @@ describe.skipIf(!dbAvailable)("ai_settings (real Postgres)", () => {
     const s = createAiStore(spy);
     for (const u of [undefined, "", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA", "xyz"] as string[]) {
       await expect(s.get(u)).rejects.toThrow("userId required");
-      await expect(s.save(u, { provider: "claude", model: "m", sealed: null })).rejects.toThrow(
+      await expect(s.save(u, { provider: "claude", model: "m" })).rejects.toThrow(
         "userId required",
       );
       await expect(s.clearKey(u)).rejects.toThrow("userId required");
-      await expect(s.getSecret(u)).rejects.toThrow("userId required");
     }
     expect(sent).toEqual([]);
   });
 
-  it("stores ciphertext, never the key", async () => {
-    const kek = await importKek(randomBytes(32).toString("base64"));
-    const ciphertext = await sealKey(kek, OWNER_A, "claude", SENTINEL);
+  it("save never writes key columns, even when handed a sealed value", async () => {
     await store().save(OWNER_A, {
       provider: "claude",
       model: "claude-haiku-5-5",
-      sealed: { ciphertext, hint: "cdef" },
-    });
-    const stored = (await pool.query("select * from ai_settings")).rows[0];
-    expect(JSON.stringify(stored)).not.toContain(SENTINEL);
-    expect(await openKey(kek, OWNER_A, "claude", stored.key_ciphertext)).toBe(SENTINEL);
+      sealed: { ciphertext: "v2:AAAA", hint: "cdef" },
+    } as never);
+    const stored = (
+      await pool.query("select key_ciphertext, key_hint, key_updated_at from ai_settings")
+    ).rows[0];
+    expect(stored).toEqual({ key_ciphertext: null, key_hint: null, key_updated_at: null });
   });
 });

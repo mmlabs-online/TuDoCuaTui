@@ -8,9 +8,8 @@ import { toUserId } from "../user.js";
 /**
  * @typedef {{
  *   get(userId: string): Promise<AiSettingsRow | null>,
- *   save(userId: string, input: { provider: string, model: string, sealed: { ciphertext: string, hint: string } | null }): Promise<{ ok: true, row: AiSettingsRow } | { ok: false, code: "key_required" }>,
+ *   save(userId: string, input: { provider: string, model: string }): Promise<AiSettingsRow>,
  *   clearKey(userId: string): Promise<AiSettingsRow | null>,
- *   getSecret(userId: string): Promise<{ provider: string, model: string, ciphertext: string } | null>,
  * }} AiStore
  */
 
@@ -46,55 +45,17 @@ export function createAiStore(pool) {
       return r.rows[0] ? toRow(r.rows[0]) : null;
     },
 
-    async save(userId, { provider, model, sealed }) {
+    async save(userId, { provider, model }) {
       need(userId);
-      return withUser(pool, userId, async (client) => {
-        const cur = (
-          await client.query(
-            "select provider, key_hint from ai_settings where user_id = $1 for update",
-            [userId],
-          )
-        ).rows[0];
-        // A key sealed for one provider is never kept for another: the user must enter it again.
-        if (!sealed && cur && cur.key_hint !== null && cur.provider !== provider) {
-          return /** @type {const} */ ({ ok: false, code: "key_required" });
-        }
-        const r = sealed
-          ? await client.query(
-              `insert into ai_settings (user_id, provider, model, key_ciphertext, key_hint, key_updated_at)
-               values ($1, $2, $3, $4, $5, now())
-               on conflict (user_id) do update set provider = excluded.provider, model = excluded.model,
-                 key_ciphertext = excluded.key_ciphertext, key_hint = excluded.key_hint,
-                 key_updated_at = excluded.key_updated_at
-               returning ${COLUMNS}`,
-              [userId, provider, model, sealed.ciphertext, sealed.hint],
-            )
-          : await client.query(
-              `insert into ai_settings (user_id, provider, model) values ($1, $2, $3)
-               on conflict (user_id) do update set provider = excluded.provider, model = excluded.model
-               returning ${COLUMNS}`,
-              [userId, provider, model],
-            );
-        return /** @type {const} */ ({ ok: true, row: toRow(r.rows[0]) });
-      });
-    },
-
-    async getSecret(userId) {
-      need(userId);
-      const r = await withUser(
-        pool,
-        userId,
-        (c) =>
-          c.query(
-            "select provider, model, key_ciphertext from ai_settings where user_id = $1 and key_ciphertext is not null",
-            [userId],
-          ),
-        { readOnly: true },
+      const r = await withUser(pool, userId, (c) =>
+        c.query(
+          `insert into ai_settings (user_id, provider, model) values ($1, $2, $3)
+           on conflict (user_id) do update set provider = excluded.provider, model = excluded.model
+           returning ${COLUMNS}`,
+          [userId, provider, model],
+        ),
       );
-      const row = r.rows[0];
-      return row
-        ? { provider: row.provider, model: row.model, ciphertext: row.key_ciphertext }
-        : null;
+      return toRow(r.rows[0]);
     },
 
     async clearKey(userId) {

@@ -4,13 +4,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
-import { importKek, openKey, sealKey } from "./crypto.js";
+import { importKek } from "./crypto.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A } from "../test/auth.js";
 import { fakePool } from "../test/fake-pool.js";
 
 const SENTINEL = "sk-ant-SENTINEL-0123456789abcdef";
-const OTHER_KEY = "sk-ant-OTHERKEY-0123456789abcdef";
 const JSON_H = { "Content-Type": "application/json" };
 const UPDATED = new Date("2026-03-04T05:00:00Z");
 const servers: http.Server[] = [];
@@ -25,21 +24,12 @@ type Row = {
   hasKey: boolean;
   updatedAt: string;
 };
-type Saved = {
-  provider: string;
-  model: string;
-  sealed: { ciphertext: string; hint: string } | null;
-};
+type Saved = { provider: string; model: string };
 
 /** In-memory store with the same semantics as the SQL one. */
-function fakeStore(
-  initial: Row | null = null,
-  failWith?: Error,
-  secret: { provider: string; model: string; ciphertext: string } | null = null,
-) {
+function fakeStore(initial: Row | null = null, failWith?: Error) {
   let row = initial;
   const saved: Saved[] = [];
-  let getSecretCalls = 0;
   const users: string[] = [];
   const store: AiStore = {
     async get(userId) {
@@ -51,24 +41,15 @@ function fakeStore(
       users.push(userId);
       if (failWith) throw failWith;
       saved.push(input);
-      if (!input.sealed && row?.hasKey && row.provider !== input.provider) {
-        return { ok: false, code: "key_required" };
-      }
-      const keep = !input.sealed && row ? row : null;
+      // Legacy key columns of an existing row are kept, never written.
       row = {
         provider: input.provider,
         model: input.model,
-        keyHint: input.sealed ? input.sealed.hint : (keep?.keyHint ?? null),
-        hasKey: input.sealed ? true : (keep?.hasKey ?? false),
+        keyHint: row?.keyHint ?? null,
+        hasKey: row?.hasKey ?? false,
         updatedAt: UPDATED.toISOString(),
       };
-      return { ok: true, row };
-    },
-    async getSecret(userId) {
-      users.push(userId);
-      if (failWith) throw failWith;
-      getSecretCalls++;
-      return secret;
+      return row;
     },
     async clearKey(userId) {
       users.push(userId);
@@ -77,7 +58,7 @@ function fakeStore(
       return row;
     },
   };
-  return { store, saved, users, calls: () => getSecretCalls };
+  return { store, saved, users };
 }
 
 const newKek = () => importKek(randomBytes(32).toString("base64"));
@@ -165,8 +146,8 @@ describe("PUT validation", () => {
       [{ provider: "openai", model: "x" }, 400, "invalid_provider"],
       [{ provider: "claude", model: "gpt-4" }, 400, "invalid_model"],
       [{ provider: "gemini", model: "gemini-x" }, 400, "invalid_model"],
-      [{ ...valid, apiKey: "a".repeat(19) }, 400, "invalid_key_format"],
-      [{ ...valid, apiKey: "a".repeat(10) + " " + "a".repeat(10) }, 400, "invalid_key_format"],
+      [{ ...valid, apiKey: "a".repeat(19) }, 400, "bad_request"],
+      [{ ...valid, apiKey: "a".repeat(10) + " " + "a".repeat(10) }, 400, "bad_request"],
       [{ ...valid, extra: 1 }, 400, "bad_request"],
       [{ provider: 1, model: "x" }, 400, "bad_request"],
       [[], 400, "bad_request"],
@@ -179,7 +160,7 @@ describe("PUT validation", () => {
 
   it("accepts a Gemini model", async () => {
     const { base } = await start({ store: fakeStore().store });
-    const res = await put(base, { provider: "gemini", model: GEMINI_MODEL, apiKey: SENTINEL });
+    const res = await put(base, { provider: "gemini", model: GEMINI_MODEL });
     expect(res.status).toBe(200);
     const { settings } = (await res.json()) as { settings: Record<string, unknown> };
     expect(settings).toMatchObject({
@@ -201,19 +182,17 @@ describe("PUT validation", () => {
 });
 
 describe("PUT key handling", () => {
-  it("a new key is sealed (opens to the trimmed key), hint is the last 4", async () => {
+  it("PUT with apiKey -> 400 bad_request, store.save not called", async () => {
     const { store, saved } = fakeStore();
-    const { base, kek } = await start({ store });
-    const res = await put(base, { ...valid, apiKey: `  ${SENTINEL}  ` });
-    expect(res.status).toBe(200);
-    const { settings } = (await res.json()) as { settings: Record<string, unknown> };
-    expect(settings).toMatchObject({ hasKey: true, keyHint: "••••cdef" });
-    const sealed = saved[0].sealed!;
-    expect(sealed.hint).toBe("cdef");
-    expect(await openKey(kek, OWNER_A, "claude", sealed.ciphertext)).toBe(SENTINEL);
+    const { base } = await start({ store });
+    for (const apiKey of [SENTINEL, "", 5]) {
+      const res = await put(base, { ...valid, apiKey });
+      expect([res.status, await code(res)]).toEqual([400, "bad_request"]);
+    }
+    expect(saved).toEqual([]);
   });
 
-  it("no key keeps the existing one; no row and no key saves hasKey:false", async () => {
+  it("PUT without key keeps an existing hasKey (legacy row) and saves hasKey:false for a new row", async () => {
     const { base } = await start({ store: fakeStore(aRow).store });
     const kept = (await (await put(base, valid)).json()) as { settings: Record<string, unknown> };
     expect(kept.settings).toMatchObject({ hasKey: true, keyHint: "••••cdef" });
@@ -222,12 +201,6 @@ describe("PUT key handling", () => {
       settings: Record<string, unknown>;
     };
     expect(r.settings).toMatchObject({ hasKey: false, keyHint: null });
-  });
-
-  it("provider change with an existing key and no new key -> 400 key_required", async () => {
-    const { base } = await start({ store: fakeStore({ ...aRow, provider: "gemini" }).store });
-    const res = await put(base, valid);
-    expect([res.status, await code(res)]).toEqual([400, "key_required"]);
   });
 });
 
@@ -348,9 +321,8 @@ describe("sentinel never leaves the server", () => {
     await record(await fetch(`${a.base}/api/ai-settings`));
     await record(await fetch(`${a.base}/api/ai-settings/key`, { method: "DELETE" }));
     await record(await fetch(`${b.base}/api/ai-settings/key`, { method: "DELETE" }));
-    const all = JSON.stringify([seen, a.logs, b.logs, ok.saved.map((s) => s.sealed?.ciphertext)]);
+    const all = JSON.stringify([seen, a.logs, b.logs, ok.saved]);
     expect(all).not.toContain(SENTINEL);
-    expect(all).not.toContain(OTHER_KEY);
   });
 });
 

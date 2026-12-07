@@ -3,15 +3,17 @@ import { describe, expect, it } from "vitest";
 import { parseSettingsBody, parseTestBody } from "./validate.js";
 
 describe("parseSettingsBody", () => {
-  it("accepts {provider, model} with or without apiKey", () => {
+  it("accepts exactly {provider, model}; apiKey (any type) -> bad_request", () => {
     expect(parseSettingsBody({ provider: "claude", model: "m" })).toEqual({
       ok: true,
       value: { provider: "claude", model: "m" },
     });
-    expect(parseSettingsBody({ provider: "claude", model: "m", apiKey: "k" })).toEqual({
-      ok: true,
-      value: { provider: "claude", model: "m", apiKey: "k" },
-    });
+    for (const apiKey of ["k", "", 5, null]) {
+      expect(parseSettingsBody({ provider: "claude", model: "m", apiKey })).toEqual({
+        ok: false,
+        code: "bad_request",
+      });
+    }
   });
 
   it("rejects extra keys, non-objects and mistyped fields", () => {

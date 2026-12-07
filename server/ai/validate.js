@@ -33,21 +33,18 @@ export function validateApiKeyFormat(raw) {
 }
 
 /**
- * Shape check for PUT /api/ai-settings. Values are validated by the route. Unknown fields are rejected.
+ * Shape check for PUT /api/ai-settings: exactly { provider, model }. Any other field, including apiKey (BYOK ended
+ * with F-706.8), is rejected. Values are validated by the route.
  * @param {unknown} body
- * @returns {{ ok: true, value: { provider: string, model: string, apiKey?: string } } | { ok: false, code: "bad_request" }}
+ * @returns {{ ok: true, value: { provider: string, model: string } } | { ok: false, code: "bad_request" }}
  */
 export function parseSettingsBody(body) {
   const bad = /** @type {const} */ ({ ok: false, code: "bad_request" });
   if (typeof body !== "object" || body === null || Array.isArray(body)) return bad;
   const b = /** @type {Record<string, unknown>} */ (body);
-  if (!Object.keys(b).every((k) => k === "provider" || k === "model" || k === "apiKey")) return bad;
+  if (!Object.keys(b).every((k) => k === "provider" || k === "model")) return bad;
   if (typeof b.provider !== "string" || typeof b.model !== "string") return bad;
-  if (b.apiKey !== undefined && typeof b.apiKey !== "string") return bad;
-  /** @type {{ provider: string, model: string, apiKey?: string }} */
-  const value = { provider: b.provider, model: b.model };
-  if (b.apiKey !== undefined) value.apiKey = b.apiKey;
-  return { ok: true, value };
+  return { ok: true, value: { provider: b.provider, model: b.model } };
 }
 
 /**
