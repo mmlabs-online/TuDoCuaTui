@@ -112,7 +112,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-707.3 | Same-day suggestion cache in Postgres | MERGED | P1 | M | db, security, data | F-707.2 | plan-approval | 1 | 2026-12-02 |
 | F-707.4 | Occasion picker; AI runs only on an explicit tap | MERGED | P1 | M | ui, ux, data | F-707.3 | none | 1 | 2026-12-03 |
 | F-706.9 | GET /api/ai/credits (user balance, costs and AI state) | MERGED | P1 | S | security, architecture, data | F-706.4 | plan-approval | 1 | 2026-12-01 |
-| F-706.7 | User credit UI and retire the BYOK form | DONE | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 | none | 2 | 2026-12-07 |
+| F-706.7 | User credit UI and retire the BYOK form | MERGED | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 | none | 2 | 2026-12-07 |
 | F-708.1 | Sticker table and Drive storage | BACKLOG | P1 | M | db, security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
 | F-708.2 | Image provider adapter with input and output downscaling | BACKLOG | P1 | M | security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
 | F-708.3 | Sticker generate route with cache, credits and idempotency | BACKLOG | P1 | M | security, architecture, data | F-708.1, F-708.2 | plan-approval | 0 | 2026-11-22 |
@@ -120,7 +120,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-709.1 | Avatar presets: hair, skin and body picker | BACKLOG | P1 | M | ui, ux | F-705 | none | 0 | 2026-11-22 |
 | F-709.2 | Sticker compositor with fixed layer order | BACKLOG | P1 | S | ui | F-705 | none | 0 | 2026-11-22 |
 | F-709.3 | "Xem trên chibi" from a suggested outfit | BACKLOG | P1 | M | ui, ux, data | F-708.4, F-709.1, F-709.2 | none | 0 | 2026-11-22 |
-| F-706.8 | Delete legacy BYOK ciphertext | PLANNING | P1 | S | db, security | F-706.4, F-706.7 | plan-approval | 0 | 2026-12-07 |
+| F-706.8 | Delete legacy BYOK ciphertext | BLOCKED | P1 | S | db, security | F-706.4, F-706.7 | plan-approval | 0 | 2026-12-07 |
 | F-708.5 | Server batch job to prepare the whole wardrobe | BACKLOG | P2 | M | security, architecture, data | F-708.3 | plan-approval | 0 | 2026-11-22 |
 | F-708.6 | Batch UI: cost preview, confirmation and progress | BACKLOG | P2 | S | ui, ux, data | F-708.5 | none | 0 | 2026-11-22 |
 | F-710 | Real-photo outfit collage (fallback) | BACKLOG | P2 | M | ui, ux, data | F-705 | none | 0 | 2026-11-22 |
