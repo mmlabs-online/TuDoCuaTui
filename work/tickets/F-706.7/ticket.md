@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | REWORK |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -11,7 +11,7 @@
 | Gate | none |
 | Depends on | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-11-22 |
 | Claimed by | claude@2026-12-07T03:40Z |
 | PR | — |
