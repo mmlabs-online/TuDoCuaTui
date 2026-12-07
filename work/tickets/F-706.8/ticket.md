@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P1 |
 | Size | S |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | Ming written confirmation (D52) |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-07T03:55Z |
 | PR | — |
 
 ## Goal
