@@ -1,20 +1,17 @@
 // @ts-check
-// /api/ai-settings: GET (view), PUT (save provider, model, optional key), DELETE /key.
-// BYOK keys are no longer read or decrypted (F-706.4, D52); PUT still seals a new key and DELETE /key lets a user
-// remove their own, until F-706.8 deletes the ciphertext. The key and its ciphertext never leave this module:
-// responses carry the masked hint only, and logs carry fixed fields only (never the body, the key, the hint or
-// an error object).
+// /api/ai-settings: GET (view), PUT (save provider and model only), DELETE /key.
+// BYOK keys are neither read nor stored (F-706.4, D52); F-706.8 deleted the ciphertext and PUT rejects an apiKey.
+// DELETE /key stays (idempotent) until a follow-up retires it. Responses carry the masked hint only, and logs carry
+// fixed fields only (never the body, the hint or an error object).
 import { dbLogFields, mapDbError } from "../errors.js";
 import { readJson, sendError, sendJson } from "../http.js";
 import { AI_MODELS } from "./catalog.js";
-import { sealKey } from "./crypto.js";
-import { keyHintOf, maskHint } from "./mask.js";
+import { maskHint } from "./mask.js";
 import {
   isAllowedModel,
   isAllowedProvider,
   MAX_BODY_BYTES,
   parseSettingsBody,
-  validateApiKeyFormat,
 } from "./validate.js";
 
 /** @typedef {import("./store.js").AiStore} AiStore */
@@ -51,7 +48,7 @@ export async function handleAiSettings(req, res, { route, ai, userId, id, log })
     return sendError(res, status, code);
   };
 
-  /** @type {{ provider: string, model: string, sealed: { ciphertext: string, hint: string } | null } | null} */
+  /** @type {{ provider: string, model: string } | null} */
   let input = null;
   if (method === "PUT") {
     if (!ai.limiter.check(userId, "save")) return fail(429, "rate_limited");
@@ -65,30 +62,16 @@ export async function handleAiSettings(req, res, { route, ai, userId, id, log })
     }
     const parsed = parseSettingsBody(body.value);
     if (!parsed.ok) return fail(400, parsed.code);
-    const { provider, model, apiKey } = parsed.value;
+    const { provider, model } = parsed.value;
     if (!isAllowedProvider(provider)) return fail(400, "invalid_provider");
     if (!isAllowedModel(provider, model)) return fail(400, "invalid_model");
-    let key = null;
-    if (apiKey !== undefined) {
-      const k = validateApiKeyFormat(apiKey);
-      if (!k.ok) return fail(400, "invalid_key_format");
-      key = k.key;
-    }
-    input = { provider, model, sealed: null };
-    if (key !== null && ai.store) {
-      input.sealed = {
-        ciphertext: await sealKey(ai.kek, userId, provider, key),
-        hint: keyHintOf(key),
-      };
-    }
+    input = { provider, model };
   }
   if (!ai.store) return fail(503, "db_unavailable");
 
   try {
     if (input) {
-      const r = await ai.store.save(userId, input);
-      if (!r.ok) return fail(400, r.code);
-      return sendJson(res, 200, { settings: toView(r.row) });
+      return sendJson(res, 200, { settings: toView(await ai.store.save(userId, input)) });
     }
     const row = method === "DELETE" ? await ai.store.clearKey(userId) : await ai.store.get(userId);
     return sendJson(res, 200, { settings: row ? toView(row) : null });

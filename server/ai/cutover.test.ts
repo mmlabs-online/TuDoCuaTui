@@ -26,14 +26,18 @@ const mentioning = (re: RegExp) =>
   sources.filter((f) => re.test(readFileSync(f, "utf8"))).map((f) => path.basename(f));
 const read = (name: string) => readFileSync(path.join(aiDir, name), "utf8");
 
-describe("BYOK keys are never decrypted (F-706.4)", () => {
-  it("no non-test file outside crypto.js mentions openStoredKey or openKey", () => {
-    expect(mentioning(/\bopenStoredKey\b|\bopenKey\b/)).toEqual(["crypto.js"]);
+describe("BYOK keys are never sealed, opened or read (F-706.4, F-706.8)", () => {
+  it("no non-test file mentions sealKey, openKey, openStoredKey or getSecret; loadSettingsKey does not exist", () => {
+    expect(mentioning(/\bopenStoredKey\b|\bopenKey\b|\bsealKey\b/)).toEqual([]);
+    expect(mentioning(/\bgetSecret\b/)).toEqual([]);
+    expect(mentioning(/\bloadSettingsKey\b/)).toEqual([]);
   });
 
-  it("no non-test file outside store.js calls getSecret; loadSettingsKey does not exist", () => {
-    expect(mentioning(/\bgetSecret\b/)).toEqual(["store.js"]);
-    expect(mentioning(/\bloadSettingsKey\b/)).toEqual([]);
+  it("store.js mentions key_ciphertext only in the clearKey statement", () => {
+    const store = read("store.js");
+    const hits = store.match(/key_ciphertext/g) ?? [];
+    expect(hits).toHaveLength(1);
+    expect(store.slice(store.indexOf("async clearKey"))).toContain("key_ciphertext = null");
   });
 
   it("the settings routes no longer test a key", () => {
