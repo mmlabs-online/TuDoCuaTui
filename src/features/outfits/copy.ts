@@ -37,11 +37,15 @@ export const OUTFITS_COPY = {
     credit: "Open-Meteo",
     creditUrl: "https://open-meteo.com/",
   },
+  occasion: { label: "Dịp", any: "Tất cả" },
   ai: {
     icon: "✨",
     toggle: "Gợi ý bằng AI",
     chip: "AI",
+    openSettings: "Mở cài đặt",
     loading: "Đang nhờ AI gợi ý…",
+    run: "Nhờ AI gợi ý",
+    stale: "Thời tiết hoặc dịp đã đổi. Bấm “Nhờ AI gợi ý” để AI gợi ý lại.",
     note: (code: string): string => {
       if (code === "rate_limited") return "Hôm nay đã dùng hết lượt AI, đang dùng gợi ý thường.";
       if (code === "provider_rate_limited")
