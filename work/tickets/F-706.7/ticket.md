@@ -11,10 +11,10 @@
 | Gate | none |
 | Depends on | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 |
 | Needs Ming | — |
-| Attempts | 1 |
+| Attempts | 2 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-07T12:39Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/127 |
 
 ## Goal
 Show every user their AI credit balance and the cost of each AI action, with clear states for waiting for approval, out of credit and AI off, and remove the bring-your-own-key form.
@@ -61,3 +61,9 @@ Show every user their AI credit balance and the cost of each AI action, with cle
 - In progress / next: Ming answers the 7 questions in plan.md (M-50): endpoint owner (default F-706.4), contract shape, codes (credits_exhausted 402, welcome_pending 402, reuse ai_cap_reached 503), merge order (default: depend on F-706.4), "Xoá key cũ" row (default yes when hasKey), settings panel replacement, split. Answer "defaults" → re-plan READY and add F-706.4 to Depends on.
 - Gotchas: no user balance endpoint exists and no ticket owns it; F-706.4 must set welcome=approved for existing accounts; avoid 403 for credit errors (T-030 sign-out handling).
 - 2026-12-05 (solo): board BLOCKED → BACKLOG; all dependencies (F-706.1–.4, F-706.9) are MERGED, so the ticket is runnable. `Depends on` now lists F-706.4 and F-706.9 as the board already did.
+
+### 2026-12-07 — claude — DONE
+- Agent calls: 2, tokens ~65k total (implementer×1 default 31k, reviewer×1 default 34k) — this session only; attempt 1 calls are in the earlier session.
+- Done: resumed batch 2026-12-07-2 on `claude/hopeful-hypatia-4rj79w` from rework 1; rework attempt 2 fixed review Issue 1 (outfits modal after the last credit is spent) with two tests; review attempt 2 PASS; merged `origin/main` into the branch (rebase conflicted only in `work/` history); PR #127. Real tier medium.
+- In progress / next: CI on PR #127, then merge under the batch merge rule (merge approved by Ming). Then F-706.8 (High, waits for the D52 confirmation).
+- Gotchas: branch history carries earlier `work/` edits that also landed on main; merge instead of rebase.
