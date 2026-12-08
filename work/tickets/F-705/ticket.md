@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -10,10 +10,10 @@
 | Areas | architecture, security |
 | Gate | none |
 | Depends on | — |
-| Needs Ming | M-41 |
+| Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-08T01:10Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -62,3 +62,11 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - 2026-12-08 — Ming (consult open questions): (1) blind sheet delivered as a file in this chat (SendUserFile), not published anywhere; (2) only 20 calls — one budget model per provider (~$0.04/sticker, D53), no premium reference model; (3) the Gemini test key's project has billing enabled (paid tier, D54); (4) one manual resend allowed only for a format/validation rejection that never reached generation (no charge), logged; content refusals count as a fail. Q5 (stored sticker size) is left to F-708.2; the spike measures bytes for 1024 px PNG and WebP and a 512 px downscale.
 
 ## Handoff
+
+Waiting for Ming: Gemini test key in the environment (M-55). The plan is READY (no High path); on resume go straight to IMPLEMENT phase 1, after the free list-call check returns 200 for both providers.
+
+### 2026-12-08 — claude — BLOCKED
+- Agent calls: 2 (software-architect×1 consult; planner×1 default model, 36k tokens)
+- Done: consult saved, Ming's answers recorded, plan.md READY (two phases: phase 1 ends with the blind sheet sent via SendUserFile; phase 2 after Ming's scores completes result.md).
+- In progress / next: Ming adds the Gemini key (M-55), then `/run F-705` resumes at IMPLEMENT.
+- Gotchas: free call `GET generativelanguage.googleapis.com/v1beta/models` still returns 403 (no key injected); OpenAI `/v1/models` returns 200. Per the consult, the OpenAI half is not run alone. The 10 photos live only in the session scratchpad (`f705/inputs/`); a new session needs them attached again.
