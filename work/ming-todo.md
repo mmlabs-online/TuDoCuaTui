@@ -7,7 +7,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 - Review and merge the PRs that `/run` opens (`/status` lists them). Agents never merge.
 
 ## Setup
-- [ ] **M-1 — Set up TuDo on the stoktok Supabase project** (dashboard only, D17; never the CLI against it).
+- [x] (2026-12-08) **M-1 — Set up TuDo on the stoktok Supabase project** (dashboard only, D17; never the CLI against it). — **Superseded (2026-12-08, Ming): Supabase was removed (T-016, D44).**
       **Deferred (D18, 2026-11-09):** run it when you are ready to use Supabase mode; until then TuDo's Supabase mode
       has no tables. Auth stays exactly as stoktok has it: no TuDo-specific sign-up or user changes.
       1. SQL Editor, read-only pre-checks: `select to_regclass('public.tudo_items'), to_regnamespace('tudo_private');`
@@ -19,7 +19,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       3. Auth → URL Configuration: no change needed for TuDo (password login, D19). Do not change the Site URL.
       4. Auth: no changes (D18). Log in to TuDo with your existing stoktok account.
       5. Put the stoktok Project URL and anon key in `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
-- [ ] **M-2 — Smoke test** (after F-001 is merged and M-1 is done): run `docs/qa/smoke-test.md` once in Supabase
+- [x] (2026-12-08) **M-2 — Smoke test** (after F-001 is merged and M-1 is done): run `docs/qa/smoke-test.md` once in Supabase — **Superseded (2026-12-08, Ming): Supabase was removed (T-016, D44).**
       mode; fill in its results table; file each failure with `/ticket`.
 - [ ] **M-3 — Branch protection** (after F-003 is merged): GitHub → Settings → Branches → `main`: require the `ci` check.
 - [ ] **M-4 — Home-server deploy** (after T-007 is merged, D20): follow README → "Deploy".
@@ -36,7 +36,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       8. If a Cloudflare Pages project `tudocuatui` exists from the old M-4, delete it.
       Under D23 this flow continues in M-12 (database) and M-14 (first Node release). Steps 5-7 are superseded by
       M-14 (D23/D26).
-- [ ] **M-5 — Verify the migrations** (after M-1), read-only in SQL Editor:
+- [x] (2026-12-08) **M-5 — Verify the migrations** (after M-1), read-only in SQL Editor: — **Superseded (2026-12-08, Ming): Supabase was removed (T-016, D44).**
       `select table_name, grantee, privilege_type from information_schema.role_table_grants where table_name like 'tudo\_%' and grantee in ('anon','authenticated') order by 1,2,3;`
       Expect SELECT, INSERT, UPDATE, DELETE for `authenticated` on the 4 tables, SELECT on the view
       `tudo_items_with_stats`, and no `anon` rows.
@@ -47,7 +47,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       upload), F-1002 (camera / library buttons), F-603 (30 photos), F-101 (login screen, dark mode).
       Write problems as `/ticket`.
 
-- [ ] **M-8 — Regenerate DB types once with the pinned script** (after F-002 is merged; needs Docker Desktop, Git Bash on Windows).
+- [x] (2026-12-08) **M-8 — Regenerate DB types once with the pinned script** (after F-002 is merged; needs Docker Desktop, Git Bash on Windows). — **Superseded (2026-12-08, Ming): Supabase was removed (T-016, D44).**
       (F-002's plan calls this "M-7"; renumbered because T-005.1 already uses M-7.)
       From the repo root on an up-to-date `main`:
       `npx supabase start` → `npx supabase db reset` → `pnpm db:types` → `npx supabase stop` (plain stop, no flags).
@@ -57,9 +57,9 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       Anything else (a `tudo_*` table/column/enum change) means the committed types had drifted: tell Annie.
       If there is a diff and the checks pass, commit it as `solo: regenerate DB types with pinned CLI` (or ask Annie to /solo it).
       Do not run it while `scripts/test-db-shared.sh` is mid-run.
-- [ ] **M-9 — Rotate the cloudflared tunnel token** that is committed in plaintext in `mmlabs-online/deployment`
+- [x] (2026-12-08) **M-9 — Rotate the cloudflared tunnel token** that is committed in plaintext in `mmlabs-online/deployment` — **Done (Ming, confirmed 2026-12-08).**
       `proxy/compose.yml` (found in T-007): create a new token, move it out of the repo, revoke the old one.
-- [ ] **M-10 — Deploy the AI settings function (T-009)** (superseded by M-14: D23/D26, no Supabase function deploy), after M-1 and after T-009 is merged. Needs `tudo_set_updated_at`
+- [x] (2026-12-08) **M-10 — Deploy the AI settings function (T-009)** (superseded by M-14: D23/D26, no Supabase function deploy), after M-1 and after T-009 is merged. Needs `tudo_set_updated_at` — **Superseded (2026-12-08, Ming): Supabase was removed (T-016, D44).**
       from the init migration. Dashboard only for SQL and secrets (D17); the one CLI step is D22.
       1. Pre-checks (read-only): SQL Editor `select to_regclass('public.tudo_ai_settings'), to_regclass('public.tudo_ai_calls');`
          gives two nulls; Edge Functions has no `tudo-ai-settings`; Secrets has no `TUDO_AI_KEK` / `TUDO_ALLOWED_ORIGINS`.
@@ -353,8 +353,8 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 ### BUG-010 — Password autofill into the AI key field
 - [ ] **M-39 — Browser checks after BUG-010 is released** (automation cannot see native password-manager UI). In your own Chrome and Edge, open "AI" settings and click "Dán API key": no dropdown offers the saved login. Then save a **fake** key of valid format on a non-production account or local build: no "Save password?" / "Update password?" prompt appears. If a prompt appears, **dismiss it** (accepting could overwrite the saved login) and report it.
 - [ ] **M-40 — Check whether the account password was ever saved as the AI key** (v0.2.6–v0.3.1). Do this yourself; never share either value with an agent. Compare the saved `••••XXXX` hint in AI settings with the last 4 characters of the account password. On a match, treat the password as sent to Claude/Gemini: delete the AI key, **change the mmlabs Identity password**, and enter a real key again. Any other user of the app should do the same check.
-- [ ] **M-41 — F-705 spike inputs:** pick the 10 hard items (patterned, áo dài, dark) and provide Gemini and OpenAI test keys through the environment's secure credential form (never in chat, tickets or files). Score the stickers blind (D54, OQ-8).
-- [ ] **M-42 — Shared-key provider setup (before F-706.4):** put the shared provider account on a paid tier whose terms exclude training on inputs (D54) and set a provider-console spend cap at or below $20/month (D53).
+- [ ] **M-41 — F-705 spike inputs:** pick the 10 hard items (patterned, áo dài, dark) and provide Gemini and OpenAI test keys through the environment's secure credential form (never in chat, tickets or files). Score the stickers blind (D54, OQ-8). — **2026-12-08 (Ming):** test keys for Gemini and OpenAI are ready (entered via the secure form when the spike starts); the 10 photos will be attached in chat (kept in the session scratchpad only, never committed).
+- [x] (2026-12-08) **M-42 — Shared-key provider setup (before F-706.4):** put the shared provider account on a paid tier whose terms exclude training on inputs (D54) and set a provider-console spend cap at or below $20/month (D53). — **Done (Ming, confirmed 2026-12-08).**
 - [x] **M-43 — Approve plan for F-706.1** (credit ledger): work/tickets/F-706.1/plan.md (touches server/**, db/migrations/**). Approve assumptions A1–A7 (existing-account snapshot, pending welcome, monthly for new accounts, terminal op keys, no commit after expiry).
 - [x] (2026-11-22) **M-44 — Approve plan for F-706.2** (spend meter and price table): work/tickets/F-706.2/plan.md (touches server/**, db/migrations/**). Approve assumptions A1–A12 (cap as code constant, ai_cap_reached 503, no-charge list, all six models priced, pessimistic estimates).
 - [ ] **M-45 — Recheck AI prices before the F-706.4 release:** compare the price table in `server/ai/spendPrices.js` (F-706.2) with the live Gemini and Anthropic pricing pages and bump `PRICE_VERSION` if anything changed (D53).

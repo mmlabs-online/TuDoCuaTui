@@ -57,5 +57,6 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Manual: Ming scores the blind sheet; the agent records results in `result.md`.
 
 ## Notes / answers from Ming
+- 2026-12-08 — Ming: run the spike now with both Gemini and OpenAI (test keys ready, entered through the secure credential form at spike start); the 10 item photos will be attached in chat and kept only in the session scratchpad (never committed). M-41 stays open until the photos arrive.
 
 ## Handoff
