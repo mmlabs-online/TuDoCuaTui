@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-08T03:00Z |
 | PR | — |
 
 ## Goal
@@ -63,7 +63,7 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 
 ## Handoff
 
-Waiting for Ming: Gemini test key in the environment (M-55). The plan is READY (no High path); on resume go straight to IMPLEMENT phase 1, after the free list-call check returns 200 for both providers.
+Gemini test key added by Ming 2026-12-08 (M-55); free list call returns 200. The plan is READY (no High path); on resume go straight to IMPLEMENT phase 1, after the free list-call check returns 200 for both providers.
 
 ### 2026-12-08 — claude — BLOCKED
 - Agent calls: 2 (software-architect×1 consult; planner×1 default model, 36k tokens)
