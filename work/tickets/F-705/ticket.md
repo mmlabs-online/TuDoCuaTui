@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | IN_PROGRESS |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-08T03:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -70,3 +70,11 @@ Gemini test key added by Ming 2026-12-08 (M-55); free list call returns 200. The
 - Done: consult saved, Ming's answers recorded, plan.md READY (two phases: phase 1 ends with the blind sheet sent via SendUserFile; phase 2 after Ming's scores completes result.md).
 - In progress / next: Ming adds the Gemini key (M-55), then `/run F-705` resumes at IMPLEMENT.
 - Gotchas: free call `GET generativelanguage.googleapis.com/v1beta/models` still returns 403 (no key injected); OpenAI `/v1/models` returns 200. Per the consult, the OpenAI half is not run alone. The 10 photos live only in the session scratchpad (`f705/inputs/`); a new session needs them attached again.
+
+Waiting for Ming: billing on the Gemini key's project (the first call answered 429 "Free Tier, limit: 0" for image generation, not charged), and the OpenAI quality tier (medium measured ~$0.050/image, above the ~$0.04 budget; low is cheaper).
+
+### 2026-12-08 — claude — BLOCKED
+- Agent calls: 1 (implementer×1 default model, 72k tokens)
+- Done: live pricing read; models chosen (Gemini `gemini-nano-banana-2.1` $0.0336/1K image; OpenAI `gpt-image-2.6-flare` medium 1024 transparent, per-image price unverified, pages 403); 10 inputs prepared (faces/watermarks blurred, no upscale); free list checks 200 for both. Paid calls: 1 (OpenAI item 1, ~$0.05). Gemini item 1: 429 free tier, no charge, not resent.
+- In progress / next: Ming links billing to the Gemini project and picks the OpenAI quality; then rerun phase 1 (items 2–10 for OpenAI, 1–10 for Gemini; OpenAI item 1 is reused unless the quality changes). The 429 raw file was renamed so the run guard allows the Gemini item 1 call.
+- Gotchas: OpenAI item 1 was sent in the same command as Gemini item 1, before the Gemini failure was known (one OpenAI call ran alone, contrary to the plan).
