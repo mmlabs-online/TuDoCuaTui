@@ -58,5 +58,6 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 
 ## Notes / answers from Ming
 - 2026-12-08 — Ming: run the spike now with both Gemini and OpenAI (test keys ready, entered through the secure credential form at spike start); the 10 item photos will be attached in chat and kept only in the session scratchpad (never committed). M-41 stays open until the photos arrive.
+- 2026-12-08 — Ming attached the 10 photos in chat (stored only in the session scratchpad `f705/inputs/`, never committed). Items (main item only, Ming's choice): 1 teal áo dài with Christmas print; 2 red lace robe; 3 red Fair Isle sweater; 4 cream sweater with a Christmas tree; 5 red Christmas pinafore dress with a bow; 6 pink flared-sleeve embroidered top; 7 black sleeveless midi dress; 8 olive blazer; 9 white fleece toggle coat; 10 black-and-white checkerboard cardigan. Photos show models and shop watermarks: blur faces in the copy sent to providers and prompt for the garment only (no person, no text or logo) — Ming's choice. Source sizes are 188–500 px on the long edge (below the 768 px input default; never upscale). OpenAI test key saved as a network secret for api.openai.com; the Gemini key needs the `x-goog-api-key` header, so Ming adds it in the environment settings (Network secrets).
 
 ## Handoff
