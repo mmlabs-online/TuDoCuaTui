@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P3 |
 | Size | XS |
 | Areas | data |
 | Gate | plan-approval |
 | Depends on | F-706.8 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-08 |
-| Claimed by | claude@2026-12-11T04:58:34Z |
+| Claimed by | claude@2026-12-11T05:13:18Z |
 | PR | — |
 
 ## Goal
