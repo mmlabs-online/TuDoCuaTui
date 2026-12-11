@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-11T11:00:00Z |
 | PR | — |
 
 ## Goal
@@ -66,6 +66,8 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - 2026-12-11 (later, new session) — Ming: use the NEW set of 10 photos attached in this session (replaces the 2026-12-08 set; answered in chat). Stored only in the session scratchpad `/tmp/claude-0/s/453437385070/scratchpad/f705/inputs/1.webp`…`10.webp` (never committed). Sources are 132–292 px on the long edge (never upscale). Items (main item chosen by the orchestrator from the photo; Ming may correct): 1 dark teal flared A-line midi skirt; 2 green-and-white tropical-print long-sleeve blouse; 3 white T-shirt with black shoulder stripes + black shorts with white side stripes (sport set); 4 black high-waist tapered trousers (dark item); 5 red off-shoulder tulle mermaid gown with gold embroidered bodice and large fabric rose; 6 cream áo dài-style gown with long cape and gold embroidery; 7 lilac sequined mermaid gown with tulle train; 8 red crew-neck sweatshirt with white collar (girl on the right; ignore the green sweatshirt); 9 red velvet Santa dress with white fur trim and black belt; 10 white cartoon-print T-shirt + black joggers with white side stripes (set). Photos show models, brand logos and shop text/watermarks (items 3, 4, 5, 7, 8): blur faces and text in the copy sent to providers; prompt for the garment only (no person, no text or logo). Keys: Gemini injected as a network secret (free list call 200); Claude key in env var `F705_ANTHROPIC_KEY` (not `ANTHROPIC_API_KEY`; `/v1/models` 200).
 
 - 2026-12-11 (later) — Ming: keep the Gemini key on the free tier (no billing). Probe (text-only prompts, no item photos sent): all 6 Gemini image models return 429 free-tier limit 0; only `gemini-3.5-flash` (text) answers. Ming's choice: **Claude SVG only** — drop Gemini from the spike, send no photo to the free tier. The spike scores one provider (10 stickers); the gate applies to Claude SVG. M-56 cancelled.
+
+- 2026-12-11 (after phase 1) — Ming viewed the 10 Claude SVG stickers (prompt spike-v0): "chưa đẹp" — wrong shape/details and border/layout. Ming's choice: redraw all 10 once more with a better prompt (spike-v1, same model `claude-opus-5-5`, ~$0.3); the blind sheet is rebuilt from the v1 stickers and Ming scores v1. v0 is kept in the scratchpad and recorded in result.md as a note, not scored.
 
 ## Handoff
 
