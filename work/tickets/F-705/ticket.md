@@ -23,7 +23,7 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 `docs/feature-list.md` E7 → "AI stylist (F-705 to F-710)" overview and F-705; open questions OQ-8 and OQ-9 (answered by Ming 2026-11-22). Decision D54 (sticker data handling). Dependency line: "F-705 pass → F-708/F-709; F-705 fail → F-710". Architecture consult: `docs/ai-stylist-notes.md` (refs as of commit `41ee069`) (advice, not decisions).
 
 ## Scope
-- A throwaway spike script (outside `server/` and outside the production bundle, e.g. under `spikes/` or the session scratchpad) that sends each of the 10 items Ming picks to Gemini and to OpenAI image generation.
+- A throwaway spike script (outside `server/` and outside the production bundle, e.g. under `spikes/` or the session scratchpad) that sends each of the 10 items Ming picks to Gemini image generation and to Claude, which writes an SVG sticker from the photo (D58; OpenAI dropped).
 - Input downscaled before sending (default: long edge 768 px); output requested/downscaled to 512×512.
 - One sticker per item per provider; no automatic retry (D54).
 - Blind scoring sheet: stickers shown without the source photo; Ming scores each one recognizable yes/no (OQ-8).
@@ -36,7 +36,7 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Locking the provider in `work/decisions.md` (Ming records the spike result as a new decision).
 
 ## Acceptance criteria
-- [ ] The same 10 hard items (including patterned, áo dài and dark items) are run with both Gemini and OpenAI.
+- [ ] The same 10 hard items (including patterned, áo dài and dark items) are run with both Gemini (image) and Claude (SVG) (D58).
 - [ ] Each output is scored without the source photo in view (Ming, blind, OQ-8).
 - [ ] The result records the score per provider, the cost per image taken from the live pricing page, and the recommended provider.
 - [ ] Gate recorded: pass if at least 8/10 are recognizable without the source photo; pass unlocks F-708 and F-709, fail cancels them and activates F-710.
@@ -45,7 +45,7 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 
 ## Technical notes
 - Spike code stays outside `server/` and production (feature list F-705). Gate `none` because no High path is touched; if the plan needs a High path, stop and re-gate.
-- M-41 inputs (Ming): pick the 10 hard items (patterned, áo dài, dark) and provide Gemini and OpenAI **test** keys through the environment's secure credential form, never in chat, tickets or files; Ming scores the stickers blind.
+- M-41 inputs (Ming): pick the 10 hard items (patterned, áo dài, dark) and provide a Gemini **test** key (network secret) and a Claude API key (environment variable, D58) through the environment's secure credential form, never in chat, tickets or files; Ming scores the stickers blind.
 - Transparency (ai-stylist-notes.md:84): the photo pipeline is JPEG-only and D48 avoids a server image dependency. The spike compares (a) native alpha from the provider, (b) a flat key colour removed in the browser, (c) a new image dependency. Option (c) needs Ming's decision.
 - Downscale defaults from Ming's 2026-11-22 answers: input long edge 768 px, output 512×512. The spike may recommend other limits; F-708.2 enforces whatever the result records.
 - Prices in the feature list are search snapshots; take the cost per image from the live pricing pages (ai-stylist-notes.md:42-44).
@@ -57,6 +57,7 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Manual: Ming scores the blind sheet; the agent records results in `result.md`.
 
 ## Notes / answers from Ming
+- 2026-12-11 — Ming: use Gemini and Claude, not OpenAI; Claude draws SVG stickers (D58).
 - 2026-12-08 — Ming: run the spike now with both Gemini and OpenAI (test keys ready, entered through the secure credential form at spike start); the 10 item photos will be attached in chat and kept only in the session scratchpad (never committed). M-41 stays open until the photos arrive.
 - 2026-12-08 — Ming attached the 10 photos in chat (stored only in the session scratchpad `f705/inputs/`, never committed). Items (main item only, Ming's choice): 1 teal áo dài with Christmas print; 2 red lace robe; 3 red Fair Isle sweater; 4 cream sweater with a Christmas tree; 5 red Christmas pinafore dress with a bow; 6 pink flared-sleeve embroidered top; 7 black sleeveless midi dress; 8 olive blazer; 9 white fleece toggle coat; 10 black-and-white checkerboard cardigan. Photos show models and shop watermarks: blur faces in the copy sent to providers and prompt for the garment only (no person, no text or logo) — Ming's choice. Source sizes are 188–500 px on the long edge (below the 768 px input default; never upscale). OpenAI test key saved as a network secret for api.openai.com; the Gemini key needs the `x-goog-api-key` header, so Ming adds it in the environment settings (Network secrets).
 
