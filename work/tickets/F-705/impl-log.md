@@ -79,3 +79,13 @@ None.
 ### Scope self-check
 - Could the diff be smaller? no
 - Diff size: +1 section in this log
+
+### Continuation (plan amended: Claude SVG only, Ming 2026-12-11 later)
+The section above stopped at the Gemini 429 (free tier, no image quota). Ming then chose Claude SVG only, so no Gemini call was made after that. Scratchpad prep, spike and pricing files were reused unchanged.
+
+- Key check: Anthropic `/v1/models` 200, `claude-opus-5-5` listed. `svgcheck.py --self-test` OK; item 1 dry-run OK.
+- Claude item 1 alone: HTTP 200, valid SVG, rasterized (corner alpha 0), viewed; then items 2-10 one per command. All 10: HTTP 200, `stop_reason: end_turn`, validation ok, no soft flags, no resend, no retry.
+- Paid calls: 10 (all Claude). Spend: $0.3039 (per call $0.019-$0.042). Cumulative with the 2026-12-08 OpenAI call: about $0.35, well under the $5 stop.
+- Built `blind/index.html` (10 PNGs embedded, shuffled S01-S10, no network requests, no model names; key in `blind/key.json`), `blind-sheet.md`, and the `result.md` skeleton.
+- Files touched (this continuation): `work/tickets/F-705/blind-sheet.md`, `work/tickets/F-705/result.md`, this log. Out-of-plan files: none. Checks not run (markdown only). Nothing committed.
+- Follow-ups: stickers show no white die-cut border (prompt asked for one); feature-list/D58/ticket wording still names Gemini/OpenAI; Ming records the Claude-only amendment.

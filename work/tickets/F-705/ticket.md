@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | IN_PROGRESS |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-11T10:30:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -80,3 +80,9 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Done: re-planned for D58 (Gemini image + Claude SVG) on the new 10-photo set; inputs prepared (faces/text blurred, item 8 cropped); SVG validator and rasterizer self-tests passed; free list calls 200 for both providers; Claude model chosen `claude-opus-5-5` (live price $4/$20 per MTok). Gemini item 1 (first paid call, run alone) returned 429 free-tier quota limit 0 → hard stop. No Claude call made. Spend this run $0.00 (cumulative ~$0.05 from 2026-12-08).
 - In progress / next: Ming enables billing on the Gemini key's project or supplies a paid-project key (M-56); then `/run F-705` resumes phase 1 in the SAME session if possible (prepared inputs and spike code live only in this session's scratchpad `f705/`); delete `raw/gemini/1.json` first, then Gemini 1 alone, Gemini 2–10, Claude 1–10, blind sheet.
 - Gotchas: `ai.google.dev` is blocked by the proxy (403), so today's Gemini price is unverified (last verified $0.0336 per 1K image on 2026-12-08). feature-list F-705 and the ticket Goal still say OpenAI (D58 supersedes). Board row not updated on `main` (session may push only to its own branch).
+
+### 2026-12-11 — claude — BLOCKED (waiting for Ming: blind scores)
+- Agent calls: 4 total today (planner×2 default model ~56k + ~70k tokens; implementer×2 default model ~76k + ~95k tokens).
+- Done: Ming kept Gemini on the free tier (no image quota on any model; text-only probe, no photos sent) and chose Claude SVG only. Plan amended. Phase 1 done: 10 Claude calls (`claude-opus-5-5`), all 200 / valid SVG, $0.304 total ($0.019–0.042 per sticker; cumulative spike ~$0.35). Blind page (10 stickers S01–S10) delivered to Ming via SendUserFile; blind-sheet.md and result.md skeleton committed.
+- In progress / next: Ming answers yes/no per sticker on the blind page and pastes the Export text back in chat; then phase 2 (unblind with key.json, composite, finish result.md) → review → PR. Must stay in this session: the stickers, key.json and spike files live only in this session's scratchpad.
+- Gotchas: prompt asked for a thick white die-cut border; sticker 1 has none (others show it). feature-list F-705, D58 and the ticket Goal/AC1 still name two providers: Ming records the Claude-only amendment as a decision. Board row on `main` not updated (session pushes only to its own branch).
