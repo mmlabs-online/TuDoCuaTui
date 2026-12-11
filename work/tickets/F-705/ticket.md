@@ -69,6 +69,8 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 
 - 2026-12-11 (after phase 1) — Ming viewed the 10 Claude SVG stickers (prompt spike-v0): "chưa đẹp" — wrong shape/details and border/layout. Ming's choice: redraw all 10 once more with a better prompt (spike-v1, same model `claude-opus-5-5`, ~$0.3); the blind sheet is rebuilt from the v1 stickers and Ming scores v1. v0 is kept in the scratchpad and recorded in result.md as a note, not scored.
 
+- 2026-12-11 (after v1) — Ming: also try drawing 5 extra items from an app screenshot (stored only in the scratchpad `f705/inputs-extra/`): E1 navy two-piece cami top + shorts set; E2 brown halter V-neck flared mini dress; E3 sheer black chiffon cardigan; E4 red satin halter flared mini dress; E5 light blue off-shoulder midi party dress. Same prompt spike-v1 and model; extra demo only, not part of the scored 10 and not in the gate.
+
 ## Handoff
 
 ### 2026-12-11 — claude — BLOCKED
