@@ -3,7 +3,7 @@
 // Pure logic, no I/O.
 import { vnToday } from "../validate.js";
 
-export const PRICE_VERSION = "2026-11-22";
+export const PRICE_VERSION = "2026-12-08";
 
 /** App-wide monthly AI spend cap ($20 in micro-USD). */
 export const MONTHLY_CAP_MICRO_USD = 20_000_000;
@@ -16,33 +16,36 @@ export const IMAGE_TOKENS_MAX = 10_000;
 
 /**
  * Pessimistic token ceilings per operation kind.
- * Output: Gemini MAX_OUTPUT_TOKENS (2048) + largest thinking budget (128). Claude max_tokens (1024) is lower.
+ * Output: Gemini MAX_OUTPUT_TOKENS (2048) + largest maxThinkingTokens in GEMINI_PARAMS (2048, assumes Gemini 3
+ * thinking is billed on top of maxOutputTokens; not verified, T-033). Claude max_tokens (1024) is lower.
  * Suggest input: UTF-8 bytes of largest prompt + schema (40 candidates today, 20 after F-707.2).
  * Photo fill input: IMAGE_TOKENS_MAX + largest tag instruction bytes + tag schema JSON + 1000 margin.
  * sticker: null means priced per image only.
  */
 export const KIND_CEILINGS = Object.freeze({
-  photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 2_176 }),
-  suggest: Object.freeze({ inputTokens: 32_000, outputTokens: 2_176 }),
+  photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 4_096 }),
+  suggest: Object.freeze({ inputTokens: 32_000, outputTokens: 4_096 }),
   sticker: null,
 });
 
 /**
  * Prices in integer micro-USD per million tokens or per image.
- * Snapshot as of 2026-11-22; recheck before F-706.4 release (M-45).
+ * Snapshot of the ticket T-033 live-page read of 2026-12-08 (the pages could not be re-read at implementation).
+ * gemini-3.8-flash uses the 2027-01-01 price (D53 pessimistic). Gemini 3 may bill images by media_resolution;
+ * IMAGE_TOKENS_MAX is kept as the upper bound.
  */
 export const PRICES = Object.freeze({
-  "gemini:gemini-2.5-flash": Object.freeze({
+  "gemini:gemini-3.5-flash-lite": Object.freeze({
     inMicroUsdPerMTok: 300_000,
     outMicroUsdPerMTok: 2_500_000,
+  }),
+  "gemini:gemini-3.8-flash": Object.freeze({
+    inMicroUsdPerMTok: 1_500_000,
+    outMicroUsdPerMTok: 7_500_000,
   }),
   "gemini:gemini-2.5-flash-lite": Object.freeze({
     inMicroUsdPerMTok: 100_000,
     outMicroUsdPerMTok: 400_000,
-  }),
-  "gemini:gemini-2.5-pro": Object.freeze({
-    inMicroUsdPerMTok: 1_250_000,
-    outMicroUsdPerMTok: 10_000_000,
   }),
   "claude:claude-haiku-5-5": Object.freeze({
     inMicroUsdPerMTok: 100_000,

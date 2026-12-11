@@ -7,6 +7,7 @@ import { createPool } from "../db.js";
 import { runMigrations } from "../migrator.js";
 import { OWNER_A } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
+import { SHARED_TEXT } from "./shared.js";
 import { createSpendMeter } from "./spend.js";
 import {
   estimateMicroUsd,
@@ -50,13 +51,13 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   it("reserve inserts one reserved row with period, provider, model, kind, PRICE_VERSION and estimate", async () => {
     const res = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
     });
     expect(res.status).toBe("reserved");
     if (res.status !== "reserved") return;
 
-    const est = estimateMicroUsd("gemini", "gemini-2.5-flash", "photo_fill")!;
+    const est = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill")!;
     expect(res.estimateMicroUsd).toBe(est);
     expect(res.period).toBe(PERIOD);
 
@@ -66,7 +67,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
       id: res.spendId,
       period: PERIOD,
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
       price_version: PRICE_VERSION,
       estimate_micro_usd: String(est),
@@ -76,7 +77,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   });
 
   it("8 parallel reserves (pool max 5) with room for exactly 3 estimates -> exactly 3 reserved, 5 cap_reached", async () => {
-    const est = estimateMicroUsd("gemini", "gemini-2.5-flash", "suggest")!;
+    const est = estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest")!;
     const preloaded = MONTHLY_CAP_MICRO_USD - 3 * est;
 
     await admin.query(
@@ -86,7 +87,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     );
 
     const promises = Array.from({ length: 8 }, () =>
-      meter().reserve({ provider: "gemini", model: "gemini-2.5-flash", kind: "suggest" }),
+      meter().reserve({ provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" }),
     );
     const results = await Promise.all(promises);
 
@@ -106,7 +107,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   it("reserve waits for the global advisory lock while settle is not blocked", async () => {
     const initial = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "suggest",
     });
     expect(initial.status).toBe("reserved");
@@ -119,7 +120,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
 
     let reserveDone = false;
     const reservePromise = meter()
-      .reserve({ provider: "gemini", model: "gemini-2.5-flash", kind: "photo_fill" })
+      .reserve({ provider: "gemini", model: SHARED_TEXT.model, kind: "photo_fill" })
       .then((r) => {
         reserveDone = true;
         return r;
@@ -140,7 +141,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   });
 
   it("remaining exactly est -> reserved (spent = cap); remaining est - 1 -> cap_reached, no row inserted", async () => {
-    const est = estimateMicroUsd("gemini", "gemini-2.5-flash", "photo_fill")!;
+    const est = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill")!;
 
     // Exactly room for est
     await admin.query(
@@ -151,7 +152,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
 
     const exact = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
     });
     expect(exact.status).toBe("reserved");
@@ -159,7 +160,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     // Now at cap, next reserve fails
     const over = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
     });
     expect(over.status).toBe("cap_reached");
@@ -170,8 +171,8 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   });
 
   it("capReached: false at remaining est + 1 and est (reserve then succeeds), true at est - 1 (reserve is cap_reached); unpriced model is true; inserts no row", async () => {
-    const est = estimateMicroUsd("gemini", "gemini-2.5-flash", "photo_fill")!;
-    const target = { provider: "gemini", model: "gemini-2.5-flash" };
+    const est = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill")!;
+    const target = { provider: "gemini", model: SHARED_TEXT.model };
     const preload = async (spent: number) => {
       await admin.query("truncate ai_spend_ops cascade");
       await admin.query(
@@ -201,7 +202,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
 
     const res = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "suggest",
     });
     expect(res.status).toBe("cap_reached");
@@ -219,7 +220,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
 
     const res = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "suggest",
     });
     expect(res.status).toBe("cap_reached");
@@ -235,7 +236,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     ]) {
       const res = await meter().reserve({
         provider: "gemini",
-        model: "gemini-2.5-flash",
+        model: SHARED_TEXT.model,
         kind: "suggest",
       });
       const id = (res as any).spendId;
@@ -258,7 +259,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     ]) {
       const res = await meter().reserve({
         provider: "gemini",
-        model: "gemini-2.5-flash",
+        model: SHARED_TEXT.model,
         kind: "suggest",
       });
       const id = (res as any).spendId;
@@ -277,7 +278,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   it("idempotent settle: second settle is noop; unknown id is not_found", async () => {
     const res = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "suggest",
     });
     const id = (res as any).spendId;
@@ -295,7 +296,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
   it("a reserved row never settled still counts after 30 days in the same month and never expires", async () => {
     const res = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
     });
     const est = (res as any).estimateMicroUsd;
@@ -316,7 +317,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     t = Date.parse("2026-11-30T16:59:59.999Z");
     const nov = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
     });
     expect(nov.status).toBe("cap_reached");
@@ -324,7 +325,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     t = Date.parse("2026-11-30T17:00:00.000Z");
     const dec = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "photo_fill",
     });
     expect(dec.status).toBe("reserved");
@@ -341,7 +342,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     t = Date.parse("2026-11-20T10:00:00Z");
     const res = await meter().reserve({
       provider: "gemini",
-      model: "gemini-2.5-flash",
+      model: SHARED_TEXT.model,
       kind: "suggest",
     });
     const id = (res as any).spendId;
@@ -407,7 +408,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
 
     try {
       await expect(
-        shortMeter.reserve({ provider: "gemini", model: "gemini-2.5-flash", kind: "suggest" }),
+        shortMeter.reserve({ provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" }),
       ).rejects.toMatchObject({ code: "57014" });
     } finally {
       await lockHolder.query("rollback");
@@ -417,5 +418,21 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
 
     const count = await rows("select count(*)::int as n from ai_spend_ops");
     expect(count[0].n).toBe(0);
+  });
+
+  it("an old-model, old-price-version reserved row settles and still counts", async () => {
+    const [{ id }] = await rows(
+      `insert into ai_spend_ops (period, provider, model, kind, price_version, estimate_micro_usd, state)
+       values ($1, 'gemini', 'gemini-2.5-flash', 'photo_fill', '2026-11-22', 7000, 'reserved') returning id`,
+      [PERIOD],
+    );
+    expect((await meter().settle(id, "ok")).status).toBe("charged");
+    const [row] = await rows("select state from ai_spend_ops where id = $1", [id]);
+    expect(row.state).toBe("charged");
+    const [sum] = await rows(
+      "select coalesce(sum(estimate_micro_usd), 0)::int as spent from ai_spend_ops where period = $1 and state <> 'released'",
+      [PERIOD],
+    );
+    expect(sum.spent).toBe(7000);
   });
 });

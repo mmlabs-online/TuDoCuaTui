@@ -9,6 +9,7 @@ import { fixedAuth, OWNER_A, OWNER_B } from "../test/auth.js";
 import { fakeAppKeys, fakeCredits, fakeSpend } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
 import { importKek } from "./crypto.js";
+import { SHARED_TEXT } from "./shared.js";
 
 const URL_ = "/api/ai/credits";
 const servers: http.Server[] = [];
@@ -113,7 +114,7 @@ describe("GET /api/ai/credits", () => {
         credits: { capReached: boolean };
       };
       expect(body.credits.capReached).toBe(capReached);
-      expect(s.spend.capChecks).toEqual([{ provider: "gemini", model: "gemini-2.5-flash" }]);
+      expect(s.spend.capChecks).toEqual([{ provider: "gemini", model: SHARED_TEXT.model }]);
       expect(s.spend.reserves).toEqual([]);
     }
   });

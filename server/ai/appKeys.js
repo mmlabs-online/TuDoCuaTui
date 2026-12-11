@@ -10,6 +10,7 @@ import { openAppKey, sealAppKey } from "./crypto.js";
 import { checkGeminiKey } from "./gemini.js";
 import { keyHintOf, maskHint } from "./mask.js";
 import { checkOpenAiKey } from "./openai.js";
+import { SHARED_TEXT } from "./shared.js";
 import { validateApiKeyFormat } from "./validate.js";
 
 export const APP_KEY_PROVIDERS = /** @type {const} */ (["claude", "gemini", "openai"]);
@@ -197,7 +198,7 @@ export function createAppKeyStore(pool, kek, { fetch = globalThis.fetch } = {}) 
         checkResult = await checkGeminiKey({
           fetch,
           key: plaintext,
-          model: "gemini-2.5-flash",
+          model: SHARED_TEXT.model,
         });
       } else {
         checkResult = await checkOpenAiKey({ fetch, key: plaintext });

@@ -16,10 +16,20 @@ export const AI_MODELS = {
     { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", isDefault: true },
   ],
   gemini: [
-    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", isDefault: false },
-    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", isDefault: true },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", isDefault: false },
+    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", isDefault: true },
     { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite", isDefault: false },
   ],
+};
+
+/** Gemini ids Google shut down (2026-12-01), mapped to the model Google reroutes them to (T-033).
+ * @type {Record<AiProvider, Readonly<Record<string, string>>>} */
+export const RETIRED_MODEL_ALIASES = {
+  claude: {},
+  gemini: {
+    "gemini-2.5-flash": "gemini-3.5-flash-lite",
+    "gemini-2.5-pro": "gemini-3.8-flash",
+  },
 };
 
 export const MODEL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,99}$/;
@@ -59,4 +69,13 @@ export const AI_ERROR_STATUS = {
 /** @param {AiProvider} provider @returns {string | null} */
 export function defaultModelOf(provider) {
   return AI_MODELS[provider].find((m) => m.isDefault)?.id ?? null;
+}
+
+/**
+ * The current id for a stored model id: a retired id becomes its replacement, anything else is unchanged.
+ * @param {AiProvider} provider @param {string} model @returns {string}
+ */
+export function currentModelId(provider, model) {
+  const aliases = RETIRED_MODEL_ALIASES[provider];
+  return aliases && Object.hasOwn(aliases, model) ? aliases[model] : model;
 }

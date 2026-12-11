@@ -16,12 +16,24 @@ describe("server/ai mirrors src/shared/ai", () => {
   it("constants are equal", () => {
     expect(catalog.AI_PROVIDERS).toEqual(sharedCatalog.AI_PROVIDERS);
     expect(catalog.AI_MODELS).toEqual(sharedCatalog.AI_MODELS);
+    expect(catalog.RETIRED_MODEL_ALIASES).toEqual(sharedCatalog.RETIRED_MODEL_ALIASES);
     expect(catalog.AI_ERROR_STATUS).toEqual(sharedStatus);
     expect(validate.MAX_BODY_BYTES).toBe(sharedValidate.MAX_BODY_BYTES);
     expect(catalog.MODEL_ID_PATTERN.source).toBe(sharedCatalog.MODEL_ID_PATTERN.source);
     expect(catalog.MODEL_ID_PATTERN.flags).toBe(sharedCatalog.MODEL_ID_PATTERN.flags);
     for (const p of sharedCatalog.AI_PROVIDERS) {
       expect(catalog.defaultModelOf(p)).toBe(sharedCatalog.defaultModelOf(p));
+      for (const m of [
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+        "toString",
+        "__proto__",
+        "",
+      ]) {
+        expect(catalog.currentModelId(p, m)).toBe(sharedCatalog.currentModelId(p, m));
+      }
     }
   });
 

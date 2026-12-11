@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { importKek } from "./crypto.js";
+import { SHARED_TEXT } from "./shared.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A, OWNER_B, OWNER_C } from "../test/auth.js";
 import {
@@ -85,6 +86,7 @@ async function start(
     balance?: number;
     welcomePending?: boolean;
     cap?: boolean;
+    storedModel?: string;
     appKeys?: Parameters<typeof fakeAppKeys>[0];
     suggestCache?: Parameters<typeof fakeSuggestCache>[0];
   } = {},
@@ -99,10 +101,20 @@ async function start(
   const store = {
     async getSecret() {
       state.getSecret++;
-      return { provider: "claude", model: "claude-haiku-5-5", ciphertext: "x" };
+      return opts.storedModel
+        ? { provider: "gemini", model: opts.storedModel, ciphertext: "x" }
+        : { provider: "claude", model: "claude-haiku-5-5", ciphertext: "x" };
     },
     async get() {
-      return null;
+      return opts.storedModel
+        ? {
+            provider: "gemini",
+            model: opts.storedModel,
+            keyHint: null,
+            hasKey: false,
+            updatedAt: "",
+          }
+        : null;
     },
   } as unknown as AiStore;
   const appKeys = fakeAppKeys(opts.appKeys);
@@ -202,6 +214,16 @@ const tagPost = (base: string) =>
   });
 
 describe("shared key and credits", () => {
+  it("stored retired ai_settings.model does not change the shared call", async () => {
+    const s = await start({ storedModel: "gemini-2.5-pro" });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(s.state.fetches[0].url).toContain("gemini-3.5-flash-lite:generateContent");
+    expect(s.spend.reserves).toEqual([
+      { provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" },
+    ]);
+  });
+
   it("shared key: reserves suggest (1 credit) and commits; outfits use the candidates' real ids", async () => {
     const s = await start();
     const res = await post(s.base);
@@ -211,7 +233,7 @@ describe("shared key and credits", () => {
       outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }],
     });
     expect(s.state.fetches).toHaveLength(1);
-    expect(s.state.fetches[0].url).toContain("gemini-2.5-flash:generateContent");
+    expect(s.state.fetches[0].url).toContain("gemini-3.5-flash-lite:generateContent");
     expect((s.state.fetches[0].init.headers as Record<string, string>)["x-goog-api-key"]).toBe(
       SHARED_KEY,
     );
@@ -222,7 +244,7 @@ describe("shared key and credits", () => {
     expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
     expect(s.credits.state.balance).toBe(999);
     expect(s.spend.reserves).toEqual([
-      { provider: "gemini", model: "gemini-2.5-flash", kind: "suggest" },
+      { provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" },
     ]);
     expect(s.state.getSecret).toBe(0);
   });

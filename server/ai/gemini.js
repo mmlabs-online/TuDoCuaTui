@@ -9,14 +9,33 @@ import { buildTagSchema, TAG_FIELDS } from "./tagging.js";
 export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_ERROR_BYTES = 8 * 1024;
-const MAX_OUTPUT_TOKENS = 2048;
+export const MAX_OUTPUT_TOKENS = 2048;
 
-/** Per-model thinking settings (F-701.1 plan A3); one entry per catalog id, enforced by gemini.test.ts. */
-export const GEMINI_THINKING = /** @type {Record<string, Record<string, number | string>>} */ ({
-  "gemini-2.5-flash": { thinkingBudget: 0 },
-  "gemini-2.5-flash-lite": { thinkingBudget: 0 },
-  "gemini-2.5-pro": { thinkingBudget: 128 },
-});
+/**
+ * Per-model request parameters (F-701.1 A3, T-033); one entry per catalog id, enforced by gemini.test.ts.
+ * Gemini 3 takes `thinkingLevel` and no sampling parameters. `maxThinkingTokens` is the pessimistic thinking
+ * allowance on top of MAX_OUTPUT_TOKENS that spendPrices.KIND_CEILINGS must cover (D53); the live Gemini docs
+ * could not be re-read in T-033, so Gemini 3 assumes thinking is NOT counted inside maxOutputTokens.
+ * A model with no entry is refused before any request (fail closed).
+ */
+export const GEMINI_PARAMS =
+  /** @type {Record<string, { thinkingConfig: Record<string, number | string>, allowTemperature: boolean, maxThinkingTokens: number }>} */ ({
+    "gemini-3.8-flash": {
+      thinkingConfig: { thinkingLevel: "low" },
+      allowTemperature: false,
+      maxThinkingTokens: 2048,
+    },
+    "gemini-3.5-flash-lite": {
+      thinkingConfig: { thinkingLevel: "minimal" },
+      allowTemperature: false,
+      maxThinkingTokens: 2048,
+    },
+    "gemini-2.5-flash-lite": {
+      thinkingConfig: { thinkingBudget: 0 },
+      allowTemperature: true,
+      maxThinkingTokens: 0,
+    },
+  });
 
 export const GEMINI_TAG_INSTRUCTION =
   "Look at the clothing item in the photo and describe it as one JSON object with these fields.\n" +
@@ -91,7 +110,7 @@ export async function checkGeminiKey({ fetch, key, model, timeoutMs = 10_000 }) 
  * One generateContent call with a JSON response schema. Returns the raw parsed object. No retries, no logging;
  * response text and reasons are never returned.
  * @param {{ fetch: typeof globalThis.fetch, key: string, model: string, parts: unknown[], schema: Record<string, unknown>, temperature?: number, signal?: AbortSignal, timeoutMs: number }} p
- * @returns {Promise<{ ok: true, input: Record<string, unknown> } | { ok: false, code: ReturnType<typeof mapGeminiError> | "provider_bad_response" }>}
+ * @returns {Promise<{ ok: true, input: Record<string, unknown> } | { ok: false, code: ReturnType<typeof mapGeminiError> | "provider_bad_response" | "model_unavailable" }>}
  */
 async function geminiJsonCall({
   fetch,
@@ -106,7 +125,8 @@ async function geminiJsonCall({
   /** @type {Response | undefined} */
   let res;
   try {
-    const thinking = Object.hasOwn(GEMINI_THINKING, model) ? GEMINI_THINKING[model] : undefined;
+    if (!Object.hasOwn(GEMINI_PARAMS, model)) return { ok: false, code: "model_unavailable" };
+    const params = GEMINI_PARAMS[model];
     res = await fetch(GEMINI_BASE + encodeURIComponent(model) + ":generateContent", {
       method: "POST",
       headers: { "x-goog-api-key": key, "content-type": "application/json" },
@@ -116,8 +136,8 @@ async function geminiJsonCall({
           responseMimeType: "application/json",
           responseSchema: schema,
           maxOutputTokens: MAX_OUTPUT_TOKENS,
-          ...(temperature === undefined ? {} : { temperature }),
-          ...(thinking ? { thinkingConfig: thinking } : {}),
+          ...(temperature === undefined || !params.allowTemperature ? {} : { temperature }),
+          thinkingConfig: params.thinkingConfig,
         },
       }),
       redirect: "error",
@@ -153,7 +173,7 @@ async function geminiJsonCall({
 }
 
 /**
- * Tags a JPEG with a JSON response schema. Returns the raw (unsanitized) object; parseTagSuggestion validates it.
+ * Tags a JPEG with a JSON response schema (temperature 0 only on models that allow it). Returns the raw (unsanitized) object; parseTagSuggestion validates it.
  * @param {{ fetch: typeof globalThis.fetch, key: string, model: string, image: Buffer, signal?: AbortSignal, timeoutMs?: number }} p
  */
 export function tagPhotoWithGemini({ fetch, key, model, image, signal, timeoutMs = 45_000 }) {

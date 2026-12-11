@@ -11,6 +11,7 @@ import { headerAuth, OWNER_A, OWNER_B, OWNER_C } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
 import { createCreditAdmin } from "./creditAdmin.js";
 import { createCreditLedger } from "./credits.js";
+import { SHARED_TEXT } from "./shared.js";
 import { createSpendMeter } from "./spend.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
@@ -166,7 +167,7 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
     it("GET /api/admin/spend shows a reserved estimate against capMicroUsd 20000000", async () => {
       const reserved = await createSpendMeter(pool, { now: () => t }).reserve({
         provider: "gemini",
-        model: "gemini-2.5-flash",
+        model: SHARED_TEXT.model,
         kind: "photo_fill",
       });
       expect(reserved.status).toBe("reserved");
