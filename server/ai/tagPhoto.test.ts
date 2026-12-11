@@ -77,15 +77,8 @@ async function start(
   } = {},
 ) {
   const kek = await importKek(randomBytes(32).toString("base64"));
-  const state = { getSecret: 0, fetches: [] as { url: string; init: RequestInit }[] };
-  // A BYOK row exists: the route must never read it.
+  const state = { fetches: [] as { url: string; init: RequestInit }[] };
   const store = {
-    async getSecret() {
-      state.getSecret++;
-      return opts.storedModel
-        ? { provider: "gemini", model: opts.storedModel, ciphertext: "x" }
-        : { provider: "claude", model: "claude-haiku-5-5", ciphertext: "x" };
-    },
     async get() {
       return opts.storedModel
         ? {
@@ -198,12 +191,6 @@ describe("shared key and credits", () => {
       { provider: "gemini", model: SHARED_TEXT.model, kind: "photo_fill" },
     ]);
     expect(s.spend.settles.map((x) => x.outcome)).toEqual(["ok"]);
-  });
-
-  it("BYOK row present: getSecret never called, provider gets the shared key", async () => {
-    const s = await start();
-    expect((await post(s.base)).status).toBe(200);
-    expect(s.state.getSecret).toBe(0);
   });
 
   it("no shared key -> 409 not_configured, no reserve, body not read", async () => {

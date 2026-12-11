@@ -27,7 +27,7 @@ export type AiRequest =
   | { action: "get" }
   | { action: "deleteKey" }
   | { action: "test" }
-  | { action: "save"; provider: string; model: string; apiKey?: string };
+  | { action: "save"; provider: string; model: string };
 
 export type ParsedRequest = { ok: true; request: AiRequest } | { ok: false; code: "bad_request" };
 
@@ -47,12 +47,9 @@ export function parseRequest(body: unknown): ParsedRequest {
     case "test":
       return onlyKeys(b, ["action"]) ? { ok: true, request: { action: b.action } } : BAD;
     case "save": {
-      if (!onlyKeys(b, ["action", "provider", "model", "apiKey"])) return BAD;
+      if (!onlyKeys(b, ["action", "provider", "model"])) return BAD;
       if (typeof b.provider !== "string" || typeof b.model !== "string") return BAD;
-      if (b.apiKey !== undefined && typeof b.apiKey !== "string") return BAD;
-      const request: AiRequest = { action: "save", provider: b.provider, model: b.model };
-      if (b.apiKey !== undefined) request.apiKey = b.apiKey;
-      return { ok: true, request };
+      return { ok: true, request: { action: "save", provider: b.provider, model: b.model } };
     }
     default:
       return BAD;

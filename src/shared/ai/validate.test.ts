@@ -56,9 +56,10 @@ describe("parseRequest", () => {
       ok: true,
       request: { action: "save", provider: "claude", model: "m" },
     });
-    expect(parseRequest({ action: "save", provider: "claude", model: "m", apiKey: KEY }).ok).toBe(
-      true,
-    );
+    expect(parseRequest({ action: "save", provider: "claude", model: "m", apiKey: KEY })).toEqual({
+      ok: false,
+      code: "bad_request",
+    });
   });
 
   it("rejects unknown fields, including user_id", () => {
