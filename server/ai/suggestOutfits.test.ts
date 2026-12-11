@@ -93,18 +93,10 @@ async function start(
 ) {
   const kek = await importKek(randomBytes(32).toString("base64"));
   const state = {
-    getSecret: 0,
     fetches: [] as { url: string; init: RequestInit }[],
     queries: [] as { sql: string; params: unknown[] }[],
   };
-  // A BYOK row exists: the route must never read it.
   const store = {
-    async getSecret() {
-      state.getSecret++;
-      return opts.storedModel
-        ? { provider: "gemini", model: opts.storedModel, ciphertext: "x" }
-        : { provider: "claude", model: "claude-haiku-5-5", ciphertext: "x" };
-    },
     async get() {
       return opts.storedModel
         ? {
@@ -246,7 +238,6 @@ describe("shared key and credits", () => {
     expect(s.spend.reserves).toEqual([
       { provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" },
     ]);
-    expect(s.state.getSecret).toBe(0);
   });
 
   it("an alias outside the sent set is dropped; an outfit that breaks the rules is dropped", async () => {
@@ -451,7 +442,6 @@ describe("candidates", () => {
       expect([res.status, await res.json()]).toEqual([200, { outfits: [] }]);
     }
     expect(s.state.fetches).toHaveLength(0);
-    expect(s.state.getSecret).toBe(0);
     expect(s.credits.log).toEqual([]);
     expect(s.appKeys.calls).toEqual([]);
     const real = await post(s.base);
@@ -557,7 +547,6 @@ describe("request guards", () => {
       expect([res.status, await err(res)]).toEqual([status, code]);
     }
     expect(s.state.fetches).toHaveLength(0);
-    expect(s.state.getSecret).toBe(0);
     expect(s.state.queries).toHaveLength(0);
     expect(s.credits.log).toEqual([]);
     // None of that used quota: 30 real calls still pass.

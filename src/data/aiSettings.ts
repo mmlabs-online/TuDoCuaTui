@@ -28,16 +28,12 @@ export function createHttpAiSettings(
   auth: AuthOptions = {},
 ): AiSettingsClient {
   const authedFetch = createAuthedFetch({ fetchFn, ...auth });
-  const call = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+  const call = async (method: string, path: string): Promise<unknown> => {
     let res: Response;
     try {
       res = await authedFetch(`${base}/ai-settings${path}`, {
         method,
-        headers: {
-          Accept: "application/json",
-          ...(body !== undefined && { "Content-Type": "application/json" }),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { Accept: "application/json" },
         cache: "no-store",
         credentials: "same-origin",
         redirect: "manual",
