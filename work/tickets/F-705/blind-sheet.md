@@ -1,5 +1,7 @@
 # F-705 blind sheet (Claude SVG, prompt spike-v1, 10 stickers)
 
+**Not scored (Ming closed without scoring, 2026-12-11).** The answers below stay empty; the 8/10 gate was not applied.
+
 Ming scores each sticker without the source photo (OQ-8). Codes are reshuffled for v1 (the v0 codes no longer apply); the key is held outside this file until scoring is done.
 
 | Code | Item (text name) | Recognizable (yes/no) | Note |

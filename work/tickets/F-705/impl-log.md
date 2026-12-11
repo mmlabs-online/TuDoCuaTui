@@ -109,3 +109,10 @@ Ming found the v0 stickers "chưa đẹp" (wrong shape/details; border and layou
 
 #### Composite (OQ-9), no paid calls
 Built `composite/composite.html` and `composite.png` in the scratchpad (headless Chrome, 2x; avatar with fixed anchors; 5 outfits, variants (a) with border and (b) with the first two SVG elements, shadow and white outline, removed). Findings are in `result.md` "Composite (OQ-9)": borders removable (first two elements), scale and sets and sheer outerwear are the main breaks. Files touched: `result.md`, this log. Nothing committed.
+
+### Phase 2 (close without scoring; Ming 2026-12-11)
+- No paid call by me. The orchestrator made 4 OpenAI try-on calls (`gpt-image-2.6-flare`); I read their usage from `tryon/*.json` and recorded settings, prompts, usage, cost (2026-12-08 rates, unverified today: about $0.172 total) and observations in `result.md`. The per-call garment instructions for A/B/C were not saved as files, so only the shared style block is verbatim; noted in result.md.
+- `result.md` rewritten into a final report: summary/decision (OpenAI 3D try-on, Ming's choice; gate not applied; no scores), Claude SVG v0/v1 (unscored), extra demo, composite, try-on, Gemini not run, spend about $1.75, F-708/F-709/F-710 and size limits, D54 note, "Needs Ming". `blind-sheet.md` marked not scored.
+- AC6: `git diff --name-only origin/main...HEAD` lists only `work/ming-todo.md` and files under `work/tickets/F-705/` (blind-sheet, consult, impl-log, plan, result, ticket); nothing under `server/`, `src/`, `db/`, no package or lockfile change, no binaries. Secret grep (`sk-`, `sk-ant-`, `AIza`, `x-api-key:`, `x-goog-api-key:`, `Authorization: Bearer`) over the branch diff and working tree: only two hits, both in `plan.md` prose that names the header (no values).
+- Repo checks (after `pnpm install --frozen-lockfile`, exit 0): `pnpm format:check` exit 0 ("All matched files use the correct format", 407 files); `pnpm typecheck` exit 0; `pnpm test` exit 0 (vitest 5.1.0); `pnpm build` exit 0 ("built in 399ms").
+- Files touched in phase 2: `result.md`, `blind-sheet.md`, this log. Out-of-plan files: none. Nothing committed.
