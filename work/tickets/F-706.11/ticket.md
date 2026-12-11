@@ -6,7 +6,7 @@
 | Priority | P3 |
 | Size | XS |
 | Areas | data |
-| Gate | none |
+| Gate | plan-approval |
 | Depends on | F-706.8 |
 | Needs Ming | — |
 | Attempts | 0 |
