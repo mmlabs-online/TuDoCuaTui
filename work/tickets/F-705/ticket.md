@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | IN_PROGRESS |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -10,10 +10,10 @@
 | Areas | architecture, security |
 | Gate | none |
 | Depends on | — |
-| Needs Ming | M-41, M-55 |
+| Needs Ming | M-41, M-55, M-56 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-11T09:30:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -72,3 +72,9 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Done: checked inputs. Gemini key is injected (free list call 200). `ANTHROPIC_API_KEY` is not set in the session. Plan, consult and impl-log from 2026-12-08 are on branch `claude/hopeful-hypatia-4rj79w` (plan still names OpenAI; re-plan for D58 on resume).
 - In progress / next: Ming adds `ANTHROPIC_API_KEY` (M-55), starts a new session on the TuDoCuaTui environment, re-attaches the 10 original item photos, then `/run F-705` (re-plan for Gemini + Claude SVG, then implement).
 - Gotchas: photos attached today were deleted from the scratchpad, never sent to a provider. No paid calls made.
+
+### 2026-12-11 — claude — BLOCKED
+- Agent calls: 2 (planner×1 default model ~56k tokens; implementer×1 default model ~76k tokens). Consult reused from 2026-12-08.
+- Done: re-planned for D58 (Gemini image + Claude SVG) on the new 10-photo set; inputs prepared (faces/text blurred, item 8 cropped); SVG validator and rasterizer self-tests passed; free list calls 200 for both providers; Claude model chosen `claude-opus-5-5` (live price $4/$20 per MTok). Gemini item 1 (first paid call, run alone) returned 429 free-tier quota limit 0 → hard stop. No Claude call made. Spend this run $0.00 (cumulative ~$0.05 from 2026-12-08).
+- In progress / next: Ming enables billing on the Gemini key's project or supplies a paid-project key (M-56); then `/run F-705` resumes phase 1 in the SAME session if possible (prepared inputs and spike code live only in this session's scratchpad `f705/`); delete `raw/gemini/1.json` first, then Gemini 1 alone, Gemini 2–10, Claude 1–10, blind sheet.
+- Gotchas: `ai.google.dev` is blocked by the proxy (403), so today's Gemini price is unverified (last verified $0.0336 per 1K image on 2026-12-08). feature-list F-705 and the ticket Goal still say OpenAI (D58 supersedes). Board row not updated on `main` (session may push only to its own branch).

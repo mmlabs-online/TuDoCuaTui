@@ -38,3 +38,44 @@ None.
 ### Scope self-check
 - Could the diff be smaller? no
 - Diff size: +1 file (this log)
+
+## Attempt 1 (phase 1, re-plan D58) — 2026-12-11 — STOPPED at hard stop 2 (Gemini 429, free tier)
+
+### Steps done
+- Scratchpad set up (`/tmp/claude-0/s/453437385070/scratchpad/f705/`), cairosvg in a scratchpad venv (no repo change). Playwright not used.
+- Pricing: Anthropic pages (docs.claude.com pricing, models overview, vision) read live today. Claude Fable 5.2 is the most capable ($8 in / $40 out per MTok); estimate for 6,000 output tokens is about $0.26 per sticker, above the $0.25 threshold, so the next model down was chosen: `claude-opus-5-5` ($4 in / $20 out per MTok, adaptive thinking, max output 128K). `max_tokens` 16000; pre-flight worst case about $3.7 including attempt 1's $0.05 (under $5).
+- Gemini pricing/models/deprecations/image-generation pages: `ai.google.dev` is blocked by the agent proxy (HTTP 403), so today's Gemini price is unverified. Model `gemini-nano-banana-2.1` is listed in the free `/v1beta/models` call with `generateContent`. Last verified price (attempt 1, 2026-12-08) $0.0336 per 1K image; pessimistic $0.04 used.
+- Free list calls: Gemini 200 (model listed), Anthropic `/v1/models` 200 (`claude-opus-5-5` listed). No key value or header printed or written.
+- 10 prepared inputs (faces, text and logos blurred; item 8 cropped to the girl on the right; no upscale; JPEG q85) written and viewed.
+- `svgcheck.py --self-test` OK (13 reject, 3 pass cases); rasterizer renders the valid fixture with four corners alpha 0; `--dry-run` item 1 both providers OK (key redacted).
+
+### Calls (1 paid-endpoint call, no charge)
+- Gemini item 1 (alone, hard stop 2): HTTP 429 RESOURCE_EXHAUSTED in 0.1 s: "Quota exceeded for metric ... generate_content_free_tier_requests, limit: 0, model: gemini-nano-banana-2.1 ... Free Tier". Never reached generation, no charge. The Gemini key's project is still on the free tier (same as attempt 1). Not resent. No Claude call made; Gemini items 2-10 not run.
+
+### Total estimated spend this attempt: $0.00 (cumulative with attempt 1: about $0.05)
+
+### Files touched
+| File | Required because |
+|---|---|
+| work/tickets/F-705/impl-log.md | Workflow log |
+
+`blind-sheet.md`, `result.md` skeleton and `blind/index.html` not produced: the run stopped before any sticker exists.
+
+### Tests added / changed
+- None in the repo (throwaway spike).
+
+### Checks (actual output summary)
+- Not run (markdown-only change).
+
+### Out-of-plan files
+None.
+
+### Follow-ups (noticed, not done)
+- Ming: enable billing on the Gemini project, or give a key from a paid project (second time the free tier answered). A paid 200 is needed before resuming.
+- Proxy blocks `ai.google.dev`; Gemini price stays unverified unless Ming allows the host or pastes the pricing row.
+- Resume plan (scratchpad ready): delete `raw/gemini/1.json` (the 429 body), then run Gemini item 1 alone; then Gemini 2-10, Claude 1-10 (model `claude-opus-5-5`), then build the blind sheet.
+- Feature-list F-705 wording still says OpenAI (D58 supersedes).
+
+### Scope self-check
+- Could the diff be smaller? no
+- Diff size: +1 section in this log
