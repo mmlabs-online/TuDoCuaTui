@@ -44,5 +44,6 @@ Remove the dead bring-your-own-key leftovers that reviews of F-706.7 and F-706.8
 - Manual: none.
 
 ## Notes / answers from Ming
+- 2026-12-11 — Ming: "duyệt hết, theo mặc định". Plan approved (2026-12-11, batch 2026-12-11-1). Q7: keep the `server/ai/cutover.test.ts` guard; its two `getSecret` lines are the only allowed hits.
 
 ## Handoff
