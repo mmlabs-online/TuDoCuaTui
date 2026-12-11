@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | PLANNING |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-11T09:30:00Z |
 | PR | — |
 
 ## Goal
@@ -62,6 +62,8 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - 2026-12-08 — Ming attached the 10 photos in chat (stored only in the session scratchpad `f705/inputs/`, never committed). Items (main item only, Ming's choice): 1 teal áo dài with Christmas print; 2 red lace robe; 3 red Fair Isle sweater; 4 cream sweater with a Christmas tree; 5 red Christmas pinafore dress with a bow; 6 pink flared-sleeve embroidered top; 7 black sleeveless midi dress; 8 olive blazer; 9 white fleece toggle coat; 10 black-and-white checkerboard cardigan. Photos show models and shop watermarks: blur faces in the copy sent to providers and prompt for the garment only (no person, no text or logo) — Ming's choice. Source sizes are 188–500 px on the long edge (below the 768 px input default; never upscale). OpenAI test key saved as a network secret for api.openai.com; the Gemini key needs the `x-goog-api-key` header, so Ming adds it in the environment settings (Network secrets).
 
 - 2026-12-11 — Ming: keep the 10 items recorded on 2026-12-08 (a different set of 10 photos attached this day was discarded, not used); wait for `ANTHROPIC_API_KEY` before running (no subagent-drawn SVG fallback).
+
+- 2026-12-11 (later, new session) — Ming: use the NEW set of 10 photos attached in this session (replaces the 2026-12-08 set; answered in chat). Stored only in the session scratchpad `/tmp/claude-0/s/453437385070/scratchpad/f705/inputs/1.webp`…`10.webp` (never committed). Sources are 132–292 px on the long edge (never upscale). Items (main item chosen by the orchestrator from the photo; Ming may correct): 1 dark teal flared A-line midi skirt; 2 green-and-white tropical-print long-sleeve blouse; 3 white T-shirt with black shoulder stripes + black shorts with white side stripes (sport set); 4 black high-waist tapered trousers (dark item); 5 red off-shoulder tulle mermaid gown with gold embroidered bodice and large fabric rose; 6 cream áo dài-style gown with long cape and gold embroidery; 7 lilac sequined mermaid gown with tulle train; 8 red crew-neck sweatshirt with white collar (girl on the right; ignore the green sweatshirt); 9 red velvet Santa dress with white fur trim and black belt; 10 white cartoon-print T-shirt + black joggers with white side stripes (set). Photos show models, brand logos and shop text/watermarks (items 3, 4, 5, 7, 8): blur faces and text in the copy sent to providers; prompt for the garment only (no person, no text or logo). Keys: Gemini injected as a network secret (free list call 200); Claude key in env var `F705_ANTHROPIC_KEY` (not `ANTHROPIC_API_KEY`; `/v1/models` 200).
 
 ## Handoff
 
