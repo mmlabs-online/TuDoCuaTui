@@ -5,7 +5,7 @@
 // fixed fields only (never the body, the hint or an error object).
 import { dbLogFields, mapDbError } from "../errors.js";
 import { readJson, sendError, sendJson } from "../http.js";
-import { AI_MODELS } from "./catalog.js";
+import { AI_MODELS, currentModelId } from "./catalog.js";
 import { maskHint } from "./mask.js";
 import {
   isAllowedModel,
@@ -20,12 +20,13 @@ import {
 /** @param {import("./store.js").AiSettingsRow} row @returns {import("./catalog.js").AiSettingsView} */
 function toView(row) {
   const provider = /** @type {import("./catalog.js").AiProvider} */ (row.provider);
+  const model = currentModelId(provider, row.model);
   return {
     provider,
-    model: row.model,
+    model,
     keyHint: maskHint(row.keyHint),
     hasKey: row.hasKey,
-    modelSupported: AI_MODELS[provider]?.some((m) => m.id === row.model) ?? false,
+    modelSupported: AI_MODELS[provider]?.some((m) => m.id === model) ?? false,
     updatedAt: row.updatedAt,
   };
 }
@@ -62,8 +63,9 @@ export async function handleAiSettings(req, res, { route, ai, userId, id, log })
     }
     const parsed = parseSettingsBody(body.value);
     if (!parsed.ok) return fail(400, parsed.code);
-    const { provider, model } = parsed.value;
+    const { provider } = parsed.value;
     if (!isAllowedProvider(provider)) return fail(400, "invalid_provider");
+    const model = currentModelId(provider, parsed.value.model);
     if (!isAllowedModel(provider, model)) return fail(400, "invalid_model");
     input = { provider, model };
   }

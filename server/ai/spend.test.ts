@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { SHARED_TEXT } from "./shared.js";
 import { cheapestEstimate, createSpendMeter, USER_KINDS, wouldRefuse } from "./spend.js";
 import { estimateMicroUsd, KIND_CEILINGS, MONTHLY_CAP_MICRO_USD } from "./spendPrices.js";
 
@@ -34,12 +35,12 @@ describe("spend meter (no database)", () => {
       meter.reserve({ provider: "gemini", model: 123 as never, kind: "suggest" }),
     ).rejects.toThrow("provider and model must be strings");
     await expect(
-      meter.reserve({ provider: "gemini", model: "gemini-2.5-flash", kind: "unknown" as never }),
+      meter.reserve({ provider: "gemini", model: SHARED_TEXT.model, kind: "unknown" as never }),
     ).rejects.toThrow("unknown kind");
     await expect(
       meter.reserve({
         provider: "gemini",
-        model: "gemini-2.5-flash",
+        model: SHARED_TEXT.model,
         kind: "suggest",
         owner: true,
       } as never),
@@ -47,11 +48,19 @@ describe("spend meter (no database)", () => {
     await expect(
       meter.reserve({
         provider: "gemini",
-        model: "gemini-2.5-flash",
+        model: SHARED_TEXT.model,
         kind: "suggest",
         userId: "11111111-1111-4111-8111-111111111111",
       } as never),
     ).rejects.toThrow("unexpected key in reserve options: userId");
+  });
+
+  it("reserve on a retired model id -> unpriced, pool untouched", async () => {
+    for (const model of ["gemini-2.5-flash", "gemini-2.5-pro"]) {
+      expect(await meter.reserve({ provider: "gemini", model, kind: "suggest" })).toEqual({
+        status: "unpriced",
+      });
+    }
   });
 
   it("reserve of an unpriced model / prototype-key model returns { status: 'unpriced' } without touching the pool", async () => {
@@ -66,7 +75,7 @@ describe("spend meter (no database)", () => {
       },
     );
     expect(
-      await meter.reserve({ provider: "gemini", model: "gemini-2.5-flash", kind: "sticker" }),
+      await meter.reserve({ provider: "gemini", model: SHARED_TEXT.model, kind: "sticker" }),
     ).toEqual({
       status: "unpriced",
     });
@@ -134,11 +143,11 @@ describe("cap helpers (F-706.9)", () => {
     expect(wouldRefuse(0, null)).toBe(true);
   });
 
-  it("cheapestEstimate: gemini/gemini-2.5-flash is the photo_fill estimate; unknown model is null; USER_KINDS", () => {
-    const photo = estimateMicroUsd("gemini", "gemini-2.5-flash", "photo_fill");
-    expect(photo).toBe(10240);
-    expect(estimateMicroUsd("gemini", "gemini-2.5-flash", "suggest")).toBeGreaterThan(photo!);
-    expect(cheapestEstimate("gemini", "gemini-2.5-flash")).toBe(photo);
+  it("cheapestEstimate: gemini shared model is the photo_fill estimate; unknown model is null; USER_KINDS", () => {
+    const photo = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill");
+    expect(photo).toBe(15040);
+    expect(estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest")).toBeGreaterThan(photo!);
+    expect(cheapestEstimate("gemini", SHARED_TEXT.model)).toBe(photo);
     expect(cheapestEstimate("gemini", "no-such-model")).toBeNull();
     expect([...USER_KINDS]).toEqual(["photo_fill", "suggest"]);
   });

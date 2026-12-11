@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { AI_MODELS, AI_ERROR_STATUS } from "./catalog.js";
+import { AI_MODELS, AI_ERROR_STATUS, defaultModelOf } from "./catalog.js";
 import {
   GEMINI_BASE,
   GEMINI_TAG_INSTRUCTION,
-  GEMINI_THINKING,
+  GEMINI_PARAMS,
   buildGeminiSchema,
   checkGeminiKey,
   suggestWithGemini,
@@ -16,7 +16,7 @@ import { TAG_FIELDS, buildTagSchema } from "./tagging.js";
 import { buildSuggestSchema } from "./outfitSuggest.js";
 
 const SENTINEL = "AIzaSENTINEL-0123456789abcdefghijkl";
-const MODEL = "gemini-2.5-flash";
+const MODEL = defaultModelOf("gemini")!;
 const INFO = "type.googleapis.com/google.rpc.ErrorInfo";
 const fetchOf = (f: (url: string, init: RequestInit) => Promise<unknown>) =>
   vi.fn(f) as unknown as typeof globalThis.fetch & ReturnType<typeof vi.fn>;
@@ -226,15 +226,22 @@ describe("buildGeminiSchema", () => {
     expect(GEMINI_TAG_INSTRUCTION).not.toContain("tool");
   });
 
-  it("thinking config exists for every catalog id", () => {
-    expect(Object.keys(GEMINI_THINKING).sort()).toEqual(AI_MODELS.gemini.map((m) => m.id).sort());
-    for (const v of Object.values(GEMINI_THINKING)) {
+  it("per-model params exist for every catalog id", () => {
+    expect(Object.keys(GEMINI_PARAMS).sort()).toEqual(AI_MODELS.gemini.map((m) => m.id).sort());
+    for (const [id, v] of Object.entries(GEMINI_PARAMS)) {
+      const keys = Object.keys(v.thinkingConfig);
       const ok =
-        (Object.keys(v).join() === "thinkingBudget" &&
-          Number.isInteger(v.thinkingBudget) &&
-          (v.thinkingBudget as number) >= 0) ||
-        (Object.keys(v).join() === "thinkingLevel" && typeof v.thinkingLevel === "string");
+        (keys.join() === "thinkingBudget" &&
+          Number.isInteger(v.thinkingConfig.thinkingBudget) &&
+          (v.thinkingConfig.thinkingBudget as number) >= 0) ||
+        (keys.join() === "thinkingLevel" && typeof v.thinkingConfig.thinkingLevel === "string");
       expect(ok).toBe(true);
+      expect(typeof v.allowTemperature).toBe("boolean");
+      expect(Number.isInteger(v.maxThinkingTokens) && v.maxThinkingTokens >= 0).toBe(true);
+      if (id.startsWith("gemini-3")) {
+        expect(keys).toEqual(["thinkingLevel"]);
+        expect(v.allowTemperature).toBe(false);
+      }
     }
   });
 });
@@ -268,7 +275,7 @@ describe("tagPhotoWithGemini", () => {
     expect(init.body as string).not.toContain(SENTINEL);
   });
 
-  it("tag: request body shape", async () => {
+  it("tag: request body shape (Gemini 3)", async () => {
     const f = fetchOf(async () => good());
     await run(f);
     const body = JSON.parse(callOf(f)[1].body as string);
@@ -286,11 +293,48 @@ describe("tagPhotoWithGemini", () => {
       responseMimeType: "application/json",
       responseSchema: JSON.parse(JSON.stringify(buildGeminiSchema())),
       maxOutputTokens: 2048,
-      temperature: 0,
-      thinkingConfig: GEMINI_THINKING[MODEL],
+      thinkingConfig: { thinkingLevel: "minimal" },
     });
     expect(body).not.toHaveProperty("systemInstruction");
     expect(body).not.toHaveProperty("tools");
+  });
+
+  it("tag on gemini-2.5-flash-lite keeps temperature 0 and thinkingBudget 0", async () => {
+    const f = fetchOf(async () => good());
+    await run(f, { model: "gemini-2.5-flash-lite" });
+    const body = JSON.parse(callOf(f)[1].body as string);
+    expect(body.generationConfig.temperature).toBe(0);
+    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+  });
+
+  it("retired or unknown ids are refused before any fetch", async () => {
+    for (const model of ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-x", "toString"]) {
+      const f = fetchOf(async () => good());
+      expect(await run(f, { model })).toEqual({ ok: false, code: "model_unavailable" });
+      const g = fetchOf(async () => good());
+      expect(
+        await suggestWithGemini({ fetch: g, key: SENTINEL, model, prompt: "p", schema: {} }),
+      ).toEqual({ ok: false, code: "model_unavailable" });
+      expect(f).not.toHaveBeenCalled();
+      expect(g).not.toHaveBeenCalled();
+    }
+  });
+
+  it("per-model params: every Gemini 3 body has no sampling params", async () => {
+    for (const { id } of AI_MODELS.gemini.filter((m) => m.id.startsWith("gemini-3"))) {
+      const f = fetchOf(async () => good());
+      await run(f, { model: id });
+      const g = fetchOf(async () => good());
+      await suggestWithGemini({ fetch: g, key: SENTINEL, model: id, prompt: "p", schema: {} });
+      for (const call of [f, g]) {
+        const cfg = JSON.parse(callOf(call)[1].body as string).generationConfig;
+        for (const k of ["temperature", "topP", "topK", "candidateCount"]) {
+          expect(cfg).not.toHaveProperty(k);
+        }
+        expect(cfg.thinkingConfig).not.toHaveProperty("thinkingBudget");
+        expect(typeof cfg.thinkingConfig.thinkingLevel).toBe("string");
+      }
+    }
   });
 
   it("tag: success returns raw object", async () => {
@@ -398,7 +442,7 @@ describe("suggestWithGemini", () => {
   const run = (f: ReturnType<typeof fetchOf>, extra: object = {}) =>
     suggestWithGemini({ fetch: f, key: SENTINEL, model: MODEL, prompt, schema, ...extra });
 
-  it("suggest: key only in x-goog-api-key, one text part, no image, no temperature", async () => {
+  it("suggest: request body shape (Gemini 3): key only in header, one text part, no image, no temperature", async () => {
     const f = fetchOf(async () => answer([{ text: JSON.stringify(obj) }]));
     expect(await run(f)).toEqual({ ok: true, input: obj });
     const [url, init] = callOf(f);
@@ -416,7 +460,7 @@ describe("suggestWithGemini", () => {
       responseMimeType: "application/json",
       responseSchema: JSON.parse(JSON.stringify(toGeminiSchema(schema))),
       maxOutputTokens: 2048,
-      thinkingConfig: GEMINI_THINKING[MODEL],
+      thinkingConfig: { thinkingLevel: "minimal" },
     });
     expect(body.generationConfig).not.toHaveProperty("temperature");
   });

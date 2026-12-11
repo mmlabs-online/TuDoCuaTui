@@ -112,7 +112,7 @@ describe("price and timeout invariants", () => {
   it("kinds map to CREDIT_PRICES (D53: photo fill 1, suggest 1)", () => {
     expect(CREDIT_PRICES.photo_fill).toBe(1);
     expect(CREDIT_PRICES.suggest).toBe(1);
-    expect(SHARED_TEXT).toEqual({ provider: "gemini", model: "gemini-2.5-flash" });
+    expect(SHARED_TEXT).toEqual({ provider: "gemini", model: "gemini-3.5-flash-lite" });
   });
 
   it("body and provider timeouts are below RESERVATION_TTL_MS", () => {
@@ -184,7 +184,7 @@ describe("runPaidCall with fakes", () => {
     await t.run();
     expect(t.out).toMatchObject({
       status: 200,
-      body: { key: true, model: "gemini-2.5-flash" },
+      body: { key: true, model: SHARED_TEXT.model },
     });
     expect(t.credits.log).toEqual(["reserve:photo_fill", "commit"]);
     expect(t.spend.settles.map((s) => s.outcome)).toEqual(["ok"]);
@@ -287,7 +287,7 @@ describe("onCommitted hook (F-707.3)", () => {
       },
     });
     await t.run();
-    expect(seen).toEqual([{ key: true, model: "gemini-2.5-flash" }]);
+    expect(seen).toEqual([{ key: true, model: SHARED_TEXT.model }]);
     expect(statusAtHook).toBe(0);
     expect(t.out.status).toBe(200);
   });

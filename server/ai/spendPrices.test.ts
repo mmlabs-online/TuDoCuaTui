@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AI_MODELS, type AiProvider } from "./catalog.js";
-import { GEMINI_TAG_INSTRUCTION } from "./gemini.js";
+import { AI_MODELS, defaultModelOf, type AiProvider } from "./catalog.js";
+import { GEMINI_PARAMS, GEMINI_TAG_INSTRUCTION, MAX_OUTPUT_TOKENS } from "./gemini.js";
 import { buildSuggestPrompt, buildSuggestSchema } from "./outfitSuggest.js";
 import {
   estimateMicroUsd,
@@ -61,9 +61,9 @@ describe("spendPrices (pure)", () => {
     expect(estimateMicroUsd("gemini", "unknown-model", "photo_fill")).toBeNull();
     for (const bad of ["constructor", "toString", "__proto__", "valueOf"]) {
       expect(estimateMicroUsd("gemini", bad, "photo_fill")).toBeNull();
-      expect(estimateMicroUsd(bad, "gemini-2.5-flash", "photo_fill")).toBeNull();
+      expect(estimateMicroUsd(bad, defaultModelOf("gemini")!, "photo_fill")).toBeNull();
     }
-    expect(estimateMicroUsd("gemini", "gemini-2.5-flash", "sticker")).toBeNull();
+    expect(estimateMicroUsd("gemini", defaultModelOf("gemini")!, "sticker")).toBeNull();
   });
 
   it("an image entry ({ microUsdPerImage } fixture via an injected table) prices sticker and returns null for text kinds", () => {
@@ -87,30 +87,47 @@ describe("spendPrices (pure)", () => {
     expect(estimateMicroUsd("image-prov", "sticker-gen", "suggest", imageTable)).toBeNull();
   });
 
-  it("KIND_CEILINGS.*.outputTokens >= Gemini MAX_OUTPUT_TOKENS + largest GEMINI_THINKING budget, and >= Claude max_tokens", () => {
-    const geminiSrc = readFileSync(path.join(aiDir, "gemini.js"), "utf8");
+  it("KIND_CEILINGS output covers MAX_OUTPUT_TOKENS + largest thinking allowance, and >= Claude max_tokens", () => {
     const claudeSrc = readFileSync(path.join(aiDir, "claude.js"), "utf8");
-
-    const maxOutMatch = /const\s+MAX_OUTPUT_TOKENS\s*=\s*(\d+);/.exec(geminiSrc);
-    expect(maxOutMatch).not.toBeNull();
-    const geminiMaxOut = Number(maxOutMatch![1]);
-
-    const thinkingBudgets = [...geminiSrc.matchAll(/thinkingBudget:\s*(\d+)/g)].map((m) =>
-      Number(m[1]),
-    );
-    const maxThinking = Math.max(...thinkingBudgets);
+    const entries = Object.values(GEMINI_PARAMS);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const e of entries) expect(Number.isInteger(e.maxThinkingTokens)).toBe(true);
+    const geminiRequirement =
+      MAX_OUTPUT_TOKENS + Math.max(...entries.map((e) => e.maxThinkingTokens));
 
     const claudeMaxTokensMatch = /max_tokens:\s*(\d+)/.exec(claudeSrc);
     expect(claudeMaxTokensMatch).not.toBeNull();
     const claudeMaxTokens = Number(claudeMaxTokensMatch![1]);
-
-    const geminiRequirement = geminiMaxOut + maxThinking;
 
     for (const kind of ["photo_fill", "suggest"] as const) {
       const ceiling = KIND_CEILINGS[kind]!;
       expect(ceiling.outputTokens).toBeGreaterThanOrEqual(geminiRequirement);
       expect(ceiling.outputTokens).toBeGreaterThanOrEqual(claudeMaxTokens);
     }
+  });
+
+  it("every gemini price row is a catalog id (no stale rows)", () => {
+    const rows = Object.keys(PRICES).filter((k) => k.startsWith("gemini:"));
+    expect(rows.sort()).toEqual(AI_MODELS.gemini.map((m) => `gemini:${m.id}`).sort());
+  });
+
+  it("retired ids are unpriced", () => {
+    for (const id of ["gemini-2.5-flash", "gemini-2.5-pro"]) {
+      expect(estimateMicroUsd("gemini", id, "photo_fill")).toBeNull();
+      expect(estimateMicroUsd("gemini", id, "suggest")).toBeNull();
+    }
+  });
+
+  it("PRICE_VERSION is the T-033 price read", () => {
+    expect(PRICE_VERSION).toBe("2026-12-08");
+    expect(PRICE_VERSION > "2026-11-22").toBe(true);
+  });
+
+  it("gemini-3.8-flash is priced at the 2027 rate", () => {
+    expect(PRICES["gemini:gemini-3.8-flash"]).toEqual({
+      inMicroUsdPerMTok: 1_500_000,
+      outMicroUsdPerMTok: 7_500_000,
+    });
   });
 
   it("KIND_CEILINGS.suggest.inputTokens >= UTF-8 bytes of buildSuggestPrompt with 40 worst-case candidates + JSON.stringify(buildSuggestSchema(aliases)) + 1000", () => {

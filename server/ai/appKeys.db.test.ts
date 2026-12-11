@@ -8,6 +8,8 @@ import { OWNER_A } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
 import { createAppKeyStore } from "./appKeys.js";
 import { importKek, openAppKey } from "./crypto.js";
+import { GEMINI_BASE } from "./gemini.js";
+import { SHARED_TEXT } from "./shared.js";
 
 const b64 = (n: number) => randomBytes(n).toString("base64");
 const migrationsDir = path.resolve(__dirname, "../../db/migrations");
@@ -132,6 +134,19 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
       status: 422,
       code: "invalid_key",
     });
+  });
+
+  it("test(gemini) checks the shared default model", async () => {
+    const mockFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    const store = createAppKeyStore(pool, kek, {
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+    });
+    await store.put("gemini", "AIzaSy-test-gemini-key-0123456789");
+    expect(await store.test("gemini")).toEqual({ ok: true });
+    const [url, init] = mockFetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(GEMINI_BASE + encodeURIComponent(SHARED_TEXT.model));
+    expect(init.method).toBe("GET");
+    expect(url).not.toContain("2.5");
   });
 
   it("open returns the stored key; wrong KEK -> key_unreadable; missing -> not_configured", async () => {

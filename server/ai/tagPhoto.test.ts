@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { importKek } from "./crypto.js";
+import { SHARED_TEXT } from "./shared.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A } from "../test/auth.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
@@ -14,7 +15,7 @@ import type { UserId } from "../user.js";
 
 const URL_ = "/api/ai/tag-photo";
 const GEMINI_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 const servers: http.Server[] = [];
 afterAll(async () => {
   await Promise.all(
@@ -71,6 +72,7 @@ async function start(
     welcomePending?: boolean;
     cap?: boolean;
     unpriced?: boolean;
+    storedModel?: string;
     appKeys?: Parameters<typeof fakeAppKeys>[0];
   } = {},
 ) {
@@ -80,10 +82,20 @@ async function start(
   const store = {
     async getSecret() {
       state.getSecret++;
-      return { provider: "claude", model: "claude-haiku-5-5", ciphertext: "x" };
+      return opts.storedModel
+        ? { provider: "gemini", model: opts.storedModel, ciphertext: "x" }
+        : { provider: "claude", model: "claude-haiku-5-5", ciphertext: "x" };
     },
     async get() {
-      return null;
+      return opts.storedModel
+        ? {
+            provider: "gemini",
+            model: opts.storedModel,
+            keyHint: null,
+            hasKey: false,
+            updatedAt: "",
+          }
+        : null;
     },
   } as unknown as AiStore;
   const appKeys = fakeAppKeys(opts.appKeys);
@@ -139,7 +151,17 @@ const post = (
 const err = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
 
 describe("shared key and credits", () => {
-  it("shared key: uses appKeys.open(gemini) key and gemini-2.5-flash, reserves photo_fill and commits", async () => {
+  it("stored retired ai_settings.model does not change the shared call", async () => {
+    const s = await start({ storedModel: "gemini-2.5-pro" });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(s.state.fetches[0].url).toBe(GEMINI_URL);
+    expect(s.spend.reserves).toEqual([
+      { provider: "gemini", model: SHARED_TEXT.model, kind: "photo_fill" },
+    ]);
+  });
+
+  it("shared key: uses appKeys.open(gemini) key and gemini-3.5-flash-lite, reserves photo_fill and commits", async () => {
     const dirty = {
       name: "x".repeat(121),
       category: "bag",
@@ -173,7 +195,7 @@ describe("shared key and credits", () => {
     expect(s.credits.log).toEqual(["reserve:photo_fill", "commit"]);
     expect(s.credits.state.balance).toBe(999);
     expect(s.spend.reserves).toEqual([
-      { provider: "gemini", model: "gemini-2.5-flash", kind: "photo_fill" },
+      { provider: "gemini", model: SHARED_TEXT.model, kind: "photo_fill" },
     ]);
     expect(s.spend.settles.map((x) => x.outcome)).toEqual(["ok"]);
   });

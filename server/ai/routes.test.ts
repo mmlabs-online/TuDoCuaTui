@@ -4,6 +4,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
+import { defaultModelOf } from "./catalog.js";
 import { importKek } from "./crypto.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A } from "../test/auth.js";
@@ -91,7 +92,7 @@ async function start(opts: {
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, logs, kek };
 }
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = defaultModelOf("gemini")!;
 
 const put = (base: string, body: unknown, headers: Record<string, string> = JSON_H) =>
   fetch(`${base}/api/ai-settings`, {
@@ -136,6 +137,33 @@ describe("GET", () => {
       settings: Record<string, unknown>;
     };
     expect(settings).toMatchObject({ modelSupported: false, keyHint: null, hasKey: false });
+  });
+});
+
+describe("retired gemini ids", () => {
+  it("GET: stored retired gemini id is shown as its replacement with modelSupported:true", async () => {
+    for (const [old, now] of [
+      ["gemini-2.5-flash", "gemini-3.5-flash-lite"],
+      ["gemini-2.5-pro", "gemini-3.8-flash"],
+    ]) {
+      const { base } = await start({
+        store: fakeStore({ ...aRow, provider: "gemini", model: old }).store,
+      });
+      const { settings } = (await (await fetch(`${base}/api/ai-settings`)).json()) as {
+        settings: Record<string, unknown>;
+      };
+      expect(settings).toMatchObject({ model: now, modelSupported: true });
+    }
+  });
+
+  it("PUT: a retired id is saved as its replacement", async () => {
+    const { store, saved } = fakeStore();
+    const { base } = await start({ store });
+    const res = await put(base, { provider: "gemini", model: "gemini-2.5-pro" });
+    expect(res.status).toBe(200);
+    expect(saved).toEqual([{ provider: "gemini", model: "gemini-3.8-flash" }]);
+    const bad = await put(base, { provider: "gemini", model: "gemini-unknown" });
+    expect([bad.status, await code(bad)]).toEqual([400, "invalid_model"]);
   });
 });
 
