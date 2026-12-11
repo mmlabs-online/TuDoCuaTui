@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-11T12:30:00Z |
 | PR | — |
 
 ## Goal
@@ -76,6 +76,8 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - 2026-12-11 (try-on, 3 outfits) — Ming: try 3 outfits with a stronger 3D prompt. 3 paid calls, `gpt-image-2.6-flare` /v1/images/edits, 1024×1536, quality medium, all HTTP 200 (6.9–8.5 s): A = E4 red satin dress (garment photo only); B = character ref A + item 2 blouse + item 1 skirt; C = character ref A + item 8 sweatshirt + item 4 trousers. Usage A 208+200 in / 1132 out, B 1770+253 / 1132, C 1798+255 / 1132 → ≈ $0.136 total ($0.039–0.049 each; 2026-12-08 rates, unverified today). Result (scratchpad `f705/tryon/tryon-3.png`): stylised 3D look achieved; same face, hair and body across the 3 renders when the first render is passed as the character reference; garments faithful (halter bow and satin; leaf print, collar, teal A-line midi; white collar under red sweatshirt, ribbed cuffs, tapered black trousers). Misses: footwear ignored in A and B (heels instead of the requested white sneakers); leaf print is simplified. Cumulative spike spend ≈ $1.75.
 
 - 2026-12-11 — Ming: **choose the 3D character try-on direction with OpenAI** (full-body stylised 3D character wearing the items, generated per outfit, shared character reference) over Claude SVG stickers + layered compositor. Reverses D58's provider choice and changes F-708/F-709 (sticker storage, avatar presets, compositor): needs a new decision in `work/decisions.md` (Ming) and a re-plan of those tickets.
+
+- 2026-12-11 — Ming: close F-705 now without blind scoring ("Chốt luôn, không chấm"). The 8/10 gate is not applied; Ming decides directly from the 3 try-on renders. Result: recommended direction = OpenAI 3D character try-on. Phase 2 completes result.md accordingly; the v1 sticker blind sheet stays unscored.
 
 ## Handoff
 
