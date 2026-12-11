@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-08 |
-| Claimed by | claude@2026-12-11T05:13:18Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/131 |
 
 ## Goal
 Remove the dead bring-your-own-key leftovers that reviews of F-706.7 and F-706.8 listed, so the code no longer suggests a user key can be sent or read.
@@ -47,3 +47,9 @@ Remove the dead bring-your-own-key leftovers that reviews of F-706.7 and F-706.8
 - 2026-12-11 — Ming: "duyệt hết, theo mặc định". Plan approved (2026-12-11, batch 2026-12-11-1). Q7: keep the `server/ai/cutover.test.ts` guard; its two `getSecret` lines are the only allowed hits.
 
 ## Handoff
+
+### 2026-12-11 — claude — DONE
+- Agent calls: 4, tokens ~133k total (planner×1 sonnet 35k, implementer×1 29k, reviewer×1 30k, security-ai-generated-code-auditor×1 39k).
+- Done: plan (fast lane, Gate → plan-approval for `server/**`; approved by Ming 2026-12-11, batch 2026-12-11-1), implement attempt 1, review PASS, PR https://github.com/mmlabs-online/TuDoCuaTui/pull/131.
+- In progress / next: Ming merges (High). Trivial rebase may be needed against #130 (same test files, different hunks).
+- Gotchas: the ticket's claim that `parity.test.ts` uses `parseRequest` was wrong; only `src/shared/ai/validate.test.ts` does.
