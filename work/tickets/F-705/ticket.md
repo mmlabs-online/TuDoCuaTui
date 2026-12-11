@@ -13,8 +13,8 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 1 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-11T12:30:00Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/132 |
 
 ## Goal
 Find out, before any production work, whether Gemini or OpenAI can draw a recognizable sticker of a real wardrobe item, so Ming can lock the image provider (pass) or switch to the real-photo collage (fail).
@@ -104,3 +104,9 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Done: v0 stickers kept in the scratchpad; 10 stickers redrawn with prompt spike-v1 (`claude-opus-5-5`), all 200 / valid; $0.79 this run ($0.060–0.118 per sticker), cumulative spike ≈ $1.14. Blind page rebuilt from v1 (new shuffle) and delivered with a v0/v1 comparison sheet.
 - In progress / next: Ming scores v1 on the blind page and pastes the Export text; then phase 2 → review → PR, in this session (scratchpad holds the only copies).
 - Gotchas: implementer flags items 1 (reads mermaid, photo is A-line), 6 (paler, cape less distinct) and 9 (drawn sleeveless, photo has short sleeves) as at risk.
+
+### 2026-12-11 — claude — DONE
+- Agent calls (whole run today): 8 — planner×2 (~56k, ~70k), implementer×4 incl. resumed continuations (~76k, ~95k, ~64k→108k across v1/extra/composite/phase 2), reviewer×1 (~74k), security-ai-generated-code-auditor×1 (~61k); default models. Orchestrator made the 4 OpenAI try-on calls directly at Ming's request.
+- Done: spike closed per Ming — direction OpenAI 3D character try-on; gate not applied; result.md final; review PASS; security PASS (no 🔴). PR https://github.com/mmlabs-online/TuDoCuaTui/pull/132.
+- In progress / next: Ming merges; M-57 (new decision replacing D58, terms + spend cap, face handling, cache key, credit price, notice), M-58 (rotate spike keys); then re-plan F-708/F-709.
+- Gotchas: board row on `main` not updated (session pushes only to its branch). Scratchpad artifacts (renders, stickers, photos) live only in this session.
