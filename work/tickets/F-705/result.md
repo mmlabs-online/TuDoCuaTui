@@ -1,17 +1,15 @@
 # F-705 result (skeleton, phase 1) - Claude SVG only
 
-Status: PHASE 1 DONE, waiting for Ming's blind scores. Sections marked "pending" are completed in phase 2.
+Status: PHASE 1 DONE (v1 redraw), waiting for Ming's blind scores on the v1 set. Sections marked "pending" are completed in phase 2.
 
 ## Scope note
 Ming (2026-12-11, later) chose Claude SVG only: Gemini image models answer 429 "free tier, limit 0", so Gemini was not run and no photo was sent to it (the only Gemini request that carried an item photo was item 1, rejected with 429 before generation). OpenAI was dropped (D58). The feature list and D58 still say Gemini/OpenAI; Ming records the amendment.
 
 ## Settings
-- Model `claude-opus-5-5`, endpoint `POST https://api.anthropic.com/v1/messages`, `max_tokens` 16000, no extended-thinking parameter (adaptive default), default temperature, one call per item, no retry, skip-if-exists guard (the API offers no idempotency key for this call).
+Two prompt versions were run. **v1 (`spike-v1`) is the scored set**; v0 (`spike-v0`) is kept as a note only (Ming: "chưa đẹp", wrong shape/details and border/layout) and was not scored.
+- Model `claude-opus-5-5`, endpoint `POST https://api.anthropic.com/v1/messages`, no extended-thinking parameter (the model still reported some adaptive thinking tokens on v1: see impl-log), default temperature, one call per item, no retry, skip-if-exists guard. v0 `max_tokens` 16000; v1 `max_tokens` 12000.
 - Input: `prepared/{n}.jpg`, JPEG q85, long edge = min(768, source), never upscaled; faces, text and logos blurred; item 8 cropped to the girl on the right.
-- System prompt: `You are an illustrator who draws clothing stickers as clean, detailed vector SVG artwork.`
-- User prompt `spike-v1-svg` = shared text + per-item hint + output rule. Shared text: `Draw a die-cut sticker of the clothing item shown in the photo. Show only the garment (item), front view, upright and laid out as if worn by an invisible body: no person, no face, no hands, no mannequin, no hanger, no text, no logo, no watermark. Keep the exact colours, print motifs, lace, embroidery, sequins, buttons and trims, and the silhouette of the garment. The whole garment is centred and fully inside the picture with some margin, with a thick white die-cut sticker border around it.`
-- Output rule: `Output exactly one self-contained SVG and nothing else (no explanation, no code fence): <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">. Transparent background (no full-canvas background shape). Use only vector shapes, paths, gradients and filters defined inline; no <image>, no <text>, no <script>, no <foreignObject>, no external references, no event attributes, no CSS @import.`
-- Per-item hints:
+- Per-item hints (same in v0 and v1; v1 puts the hint first in the user text, v0 put it after the shared text):
   - 1: The item is a dark teal flared A-line midi skirt (ignore the white top).
   - 2: The item is a green-and-white tropical-print long-sleeve blouse (ignore the shorts, hat and bag).
   - 3: The item is a sport set shown together: a white T-shirt with black shoulder stripes and black shorts with white side stripes.
@@ -22,6 +20,24 @@ Ming (2026-12-11, later) chose Claude SVG only: Gemini image models answer 429 "
   - 8: The item is the red crew-neck sweatshirt with a white collar worn by the person (ignore the green sweatshirt, the bag and the plant).
   - 9: The item is a red velvet Santa dress with white fur trim and a black belt (ignore the hat and the cape if they are separate).
   - 10: The item is a set shown together: a white cartoon-print T-shirt and black joggers with white side stripes.
+
+### Prompt spike-v1 (scored), verbatim
+System prompt: `You are an expert vector illustrator who draws faithful, detailed clothing stickers as clean SVG. You study the reference photo carefully before drawing and match the real garment's shape, proportions and print exactly.`
+
+User text = per-item hint + line break + this text:
+```
+Task: redraw the clothing item in the photo as a die-cut sticker in SVG.
+STEP 1 (analysis, written as a short plain-text preamble BEFORE the <svg>, max 12 lines): study the photo and list the garment's silhouette, proportions (length vs width, where the hem falls, sleeve length and shape, neckline/collar, waist position, flare/taper/train), closures and the exact pattern, print, lace, embroidery, sequins and trim colours. Ignore the person, face, hands, background, text and logos.
+STEP 2: draw ONE faithful front view of the garment only, flat-lay / ghost-mannequin style, upright, symmetrical unless the garment is not, as if worn by an invisible body. Copy the photo's proportions precisely (do not simplify the shape into a generic icon); keep every distinctive detail (collar, sleeves, belt, rose, fur trim, side stripes, print motifs). Show patterns with <pattern> fills and many small shapes, folds, seams and subtle shading (gradients) rather than flat single colours.
+LAYOUT: garment centred on the 512x512 canvas, upright, no distortion or rotation, filling about 80-85% of the canvas (roughly 410-435 px on its longest side, with the longest side not passing the 40 px margin), equal margins left/right and top/bottom.
+BORDER: one consistent white die-cut outline about 9 px wide all around the whole garment. Build it like this: first draw a single silhouette path of the entire garment (the union outline), fill white, stroke white with stroke-width 18, stroke-linejoin round, stroke-linecap round, painted BEHIND the garment (so only about 9 px of white shows outside it). Optionally put a copy of that silhouette behind it, offset by (3,4) px, fill black with opacity 0.15, as a soft shadow (no filters). For a SET of two pieces, arrange both pieces as one balanced composition, close enough (gap under 14 px) that they share ONE single white outline that wraps both; never give each piece a separate border.
+RULES: Output the short preamble, then exactly one self-contained SVG: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">. Transparent background (no full-canvas background shape). Use only inline vector shapes, paths, <pattern>, gradients and clipPaths referenced by #id; no raster <image>, no <text>, no scripts, no foreignObject, no external references, no event attributes, no CSS imports (do not write these words in comments either). Nothing after </svg>.
+```
+
+### Prompt spike-v0 (not scored), verbatim
+System prompt: `You are an illustrator who draws clothing stickers as clean, detailed vector SVG artwork.`
+
+User text = shared text + per-item hint + output rule. Shared text: `Draw a die-cut sticker of the clothing item shown in the photo. Show only the garment (item), front view, upright and laid out as if worn by an invisible body: no person, no face, no hands, no mannequin, no hanger, no text, no logo, no watermark. Keep the exact colours, print motifs, lace, embroidery, sequins, buttons and trims, and the silhouette of the garment. The whole garment is centred and fully inside the picture with some margin, with a thick white die-cut sticker border around it.` Output rule: `Output exactly one self-contained SVG and nothing else (no explanation, no code fence): <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">. Transparent background (no full-canvas background shape). Use only vector shapes, paths, gradients and filters defined inline; no <image>, no <text>, no <script>, no <foreignObject>, no external references, no event attributes, no CSS @import.`
 
 ## Pricing
 - Source: https://docs.claude.com/en/docs/about-claude/pricing and .../models/overview, fetched 2026-12-11. Row: Claude Opus 5.5 $4 / MTok input, $20 / MTok output (Fable 5.2 $8 / $40 was the most capable; its estimated cost of about $0.26 per sticker exceeded the $0.25 threshold, so the next model down was used). Haiku 5.5 (reference, no call): from $0.10 in / $0.50 out per MTok.
@@ -42,7 +58,22 @@ Ming (2026-12-11, later) chose Claude SVG only: Gemini image models answer 429 "
 | 9 | 132x180 | 132x180 | 9744 | cca35ab3a99eb770... |
 | 10 | 214x214 | 214x214 | 10097 | b9d0c34ca9346194... |
 
-## Calls (10 paid calls)
+## Calls
+### spike-v1 (scored set, 10 paid calls)
+| Item | Model | HTTP | Latency s | In tok | Out tok | stop_reason | Validation | SVG B | SVG gzip B | PNG512 B | Corner alpha 0 | Elements | Cost $ |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | claude-opus-5-5 | 200 | 27.8 | 1017 | 3325 | end_turn | ok | 4395 | 1172 | 51101 | yes | 57 | 0.0706 |
+| 2 | claude-opus-5-5 | 200 | 34.8 | 1029 | 4060 | end_turn | ok | 4679 | 1216 | 81919 | yes | 54 | 0.0853 |
+| 3 | claude-opus-5-5 | 200 | 32.8 | 1054 | 3621 | end_turn | ok | 3878 | 1100 | 36817 | yes | 68 | 0.0766 |
+| 4 | claude-opus-5-5 | 200 | 26.7 | 1049 | 2811 | end_turn | ok | 3810 | 1096 | 26703 | yes | 47 | 0.0604 |
+| 5 | claude-opus-5-5 | 200 | 49.6 | 1072 | 5671 | end_turn | ok | 6907 | 2134 | 62951 | yes | 107 | 0.1177 |
+| 6 | claude-opus-5-5 | 200 | 31.9 | 1055 | 3619 | end_turn | ok | 4425 | 1317 | 52773 | yes | 67 | 0.0766 |
+| 7 | claude-opus-5-5 | 200 | 25.6 | 1030 | 2868 | end_turn | ok | 3549 | 1078 | 45256 | yes | 62 | 0.0615 |
+| 8 | claude-opus-5-5 | 200 | 26.0 | 1019 | 2941 | end_turn | ok | 3438 | 974 | 38539 | yes | 40 | 0.0629 |
+| 9 | claude-opus-5-5 | 200 | 36.4 | 1027 | 4123 | end_turn | ok | 4827 | 1266 | 43235 | yes | 60 | 0.0866 |
+| 10 | claude-opus-5-5 | 200 | 37.9 | 1049 | 4408 | end_turn | ok | 5671 | 1520 | 49923 | yes | 71 | 0.0924 |
+
+### spike-v0 (not scored, 10 paid calls)
 | Item | Model | HTTP | Latency s | In tok | Out tok | stop_reason | Validation | SVG B | SVG gzip B | PNG512 B | Corner alpha 0 | Elements | Cost $ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | claude-opus-5-5 | 200 | 8.4 | 431 | 870 | end_turn | ok | 1530 | 605 | 30007 | yes | 29 | 0.0191 |
@@ -57,17 +88,17 @@ Ming (2026-12-11, later) chose Claude SVG only: Gemini image models answer 429 "
 | 10 | claude-opus-5-5 | 200 | 16.5 | 463 | 2011 | end_turn | ok | 3424 | 1120 | 24865 | yes | 50 | 0.0421 |
 
 ## Cost
-- Total this run $0.3039; average $0.0304 per sticker; maximum $0.0421. Pessimistic at max_tokens 16000: about $0.32. Earlier OpenAI call (2026-12-08) about $0.05. Cumulative about $0.35.
-- Comparison with the D53 ~$0.04 assumption: pending (phase 2).
+- spike-v1 total $0.7906, average $0.0791 per sticker, maximum $0.1177 (longer prompt, analysis preamble and richer SVG: about 2.6x v0). spike-v0 total $0.3039. Earlier OpenAI call (2026-12-08) about $0.05. Cumulative spike spend about $1.14.
+- Comparison with the D53 ~$0.04 assumption: pending (phase 2); v1 averages about double it.
 
 ## Scores
-Pending Ming (blind sheet `blind-sheet.md`, page delivered separately). Unblinding key table: pending (code to item mapping lives in `blind/key.json` in the scratchpad until phase 2).
+Pending Ming (blind sheet `blind-sheet.md`, rebuilt from the spike-v1 stickers with new codes; v0 was not scored). Unblinding key table: pending (code to item mapping lives in `blind/key.json` in the scratchpad until phase 2).
 
 ## Gate
 Pending: X/10 recognizable for Claude SVG; PASS (>= 8/10) unlocks F-708/F-709, FAIL cancels them and activates F-710.
 
 ## Transparency
-Claude SVG is natively transparent. All 10 rasters have alpha 0 at the four corners (see Calls). Soft flags: none on any item. Pending: clean yes/no per sticker after inspection.
+Claude SVG is natively transparent. All 10 rasters have alpha 0 at the four corners (see Calls). Soft flags: none on any item (v1 checked with the same validator). Pending: clean yes/no per sticker after inspection.
 
 ## Sizes
 SVG bytes (raw and gzip) and 512 PNG bytes are in Calls. F-708.4 consequence: planned serving accepts PNG/WebP magic bytes and no SVG, so a Claude-SVG choice needs raster conversion (browser before upload, or a new server dependency, Ming's decision under D48) or a sanitised-SVG serving rule (new decision). Recommended stored form: pending.

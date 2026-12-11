@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | IN_PROGRESS |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -13,7 +13,7 @@
 | Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | claude@2026-12-11T11:00:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -88,3 +88,9 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - Done: Ming kept Gemini on the free tier (no image quota on any model; text-only probe, no photos sent) and chose Claude SVG only. Plan amended. Phase 1 done: 10 Claude calls (`claude-opus-5-5`), all 200 / valid SVG, $0.304 total ($0.019–0.042 per sticker; cumulative spike ~$0.35). Blind page (10 stickers S01–S10) delivered to Ming via SendUserFile; blind-sheet.md and result.md skeleton committed.
 - In progress / next: Ming answers yes/no per sticker on the blind page and pastes the Export text back in chat; then phase 2 (unblind with key.json, composite, finish result.md) → review → PR. Must stay in this session: the stickers, key.json and spike files live only in this session's scratchpad.
 - Gotchas: prompt asked for a thick white die-cut border; sticker 1 has none (others show it). feature-list F-705, D58 and the ticket Goal/AC1 still name two providers: Ming records the Claude-only amendment as a decision. Board row on `main` not updated (session pushes only to its own branch).
+
+### 2026-12-11 — claude — BLOCKED (waiting for Ming: blind scores on v1)
+- Agent calls: 1 (implementer×1 default model ~64k tokens).
+- Done: v0 stickers kept in the scratchpad; 10 stickers redrawn with prompt spike-v1 (`claude-opus-5-5`), all 200 / valid; $0.79 this run ($0.060–0.118 per sticker), cumulative spike ≈ $1.14. Blind page rebuilt from v1 (new shuffle) and delivered with a v0/v1 comparison sheet.
+- In progress / next: Ming scores v1 on the blind page and pastes the Export text; then phase 2 → review → PR, in this session (scratchpad holds the only copies).
+- Gotchas: implementer flags items 1 (reads mermaid, photo is A-line), 6 (paler, cape less distinct) and 9 (drawn sleeveless, photo has short sleeves) as at risk.
