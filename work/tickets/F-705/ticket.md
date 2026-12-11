@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Milestone | M4 |
@@ -10,7 +10,7 @@
 | Areas | architecture, security |
 | Gate | none |
 | Depends on | — |
-| Needs Ming | M-41 |
+| Needs Ming | M-41, M-55 |
 | Attempts | 0 |
 | Created | 2026-11-22 |
 | Claimed by | — |
@@ -61,4 +61,12 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 - 2026-12-08 — Ming: run the spike now with both Gemini and OpenAI (test keys ready, entered through the secure credential form at spike start); the 10 item photos will be attached in chat and kept only in the session scratchpad (never committed). M-41 stays open until the photos arrive.
 - 2026-12-08 — Ming attached the 10 photos in chat (stored only in the session scratchpad `f705/inputs/`, never committed). Items (main item only, Ming's choice): 1 teal áo dài with Christmas print; 2 red lace robe; 3 red Fair Isle sweater; 4 cream sweater with a Christmas tree; 5 red Christmas pinafore dress with a bow; 6 pink flared-sleeve embroidered top; 7 black sleeveless midi dress; 8 olive blazer; 9 white fleece toggle coat; 10 black-and-white checkerboard cardigan. Photos show models and shop watermarks: blur faces in the copy sent to providers and prompt for the garment only (no person, no text or logo) — Ming's choice. Source sizes are 188–500 px on the long edge (below the 768 px input default; never upscale). OpenAI test key saved as a network secret for api.openai.com; the Gemini key needs the `x-goog-api-key` header, so Ming adds it in the environment settings (Network secrets).
 
+- 2026-12-11 — Ming: keep the 10 items recorded on 2026-12-08 (a different set of 10 photos attached this day was discarded, not used); wait for `ANTHROPIC_API_KEY` before running (no subagent-drawn SVG fallback).
+
 ## Handoff
+
+### 2026-12-11 — claude — BLOCKED
+- Agent calls: 0.
+- Done: checked inputs. Gemini key is injected (free list call 200). `ANTHROPIC_API_KEY` is not set in the session. Plan, consult and impl-log from 2026-12-08 are on branch `claude/hopeful-hypatia-4rj79w` (plan still names OpenAI; re-plan for D58 on resume).
+- In progress / next: Ming adds `ANTHROPIC_API_KEY` (M-55), starts a new session on the TuDoCuaTui environment, re-attaches the 10 original item photos, then `/run F-705` (re-plan for Gemini + Claude SVG, then implement).
+- Gotchas: photos attached today were deleted from the scratchpad, never sent to a provider. No paid calls made.
