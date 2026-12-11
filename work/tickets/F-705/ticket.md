@@ -71,6 +71,8 @@ Find out, before any production work, whether Gemini or OpenAI can draw a recogn
 
 - 2026-12-11 (after v1) — Ming: also try drawing 5 extra items from an app screenshot (stored only in the scratchpad `f705/inputs-extra/`): E1 navy two-piece cami top + shorts set; E2 brown halter V-neck flared mini dress; E3 sheer black chiffon cardigan; E4 red satin halter flared mini dress; E5 light blue off-shoulder midi party dress. Same prompt spike-v1 and model; extra demo only, not part of the scored 10 and not in the gate.
 
+- 2026-12-11 (try-on test) — Ming wants full-body 3D character renders wearing the item (reference: an animated-film style character sheet) instead of flat stickers. Gemini free tier has no image quota, so Ming supplied an OpenAI key (saved as a network secret for api.openai.com; free list call 200, 8 `gpt-image-*` models). Ming approved ONE test call: `gpt-image-2.6-flare` /v1/images/edits, extra item E4 (red satin halter dress, face-blurred crop), 1024×1536, quality medium → HTTP 200 in 6.6 s, usage 208 image + 121 text in / 1132 image out ≈ $0.036 at the 2026-12-08 rates ($8 / $5 in, $30 out per MTok; unverified today). Result (scratchpad `f705/tryon/E4.png`): dress faithful (halter bow, satin, flared mini), character polished but closer to semi-realistic illustration than stylised 3D; background grey, not the requested light blue. Using OpenAI again reverses D58: Ming's decision. Cumulative spike spend ≈ $1.61.
+
 ## Handoff
 
 ### 2026-12-11 — claude — BLOCKED
