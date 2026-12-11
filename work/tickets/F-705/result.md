@@ -108,3 +108,8 @@ Not run (free tier, 429 limit 0 on image models, Ming's choice; M-56 cancelled).
 
 ## Recommendation, composite note, D54 notes, AC6 check
 Pending (phase 2).
+
+## Extra demo (Ming, 5 items, not scored)
+Ming asked (2026-12-11, after v1) for 5 extra items drawn from an app screenshot as a demo. They are not part of the scored 10, not on the blind sheet and not in the gate. Same model `claude-opus-5-5` and prompt `spike-v1` (only the per-item hint differs), one call per item, no retry; photos cropped from the screenshot (about 204x249 px, never upscaled; faces blurred; the bottom ~25 px were cut to drop the "0x chua mac" pill, so some hems are cropped).
+- 5 paid calls, all HTTP 200, `end_turn`, valid SVG, corner alpha 0. Cost $0.0584-$0.1054 per sticker, total $0.4255 (ledger entries tagged `extra`). Cumulative spike spend about $1.57.
+- Observations: E1 navy set is recognizable (camisole + shorts, shorts slightly squat, top hem flare exaggerated); E2 brown halter dress has the right V neckline and gathered bust but a very narrow top (neck straps merge into a notch); E3 sheer black cardigan is weak: drawn as a dark boxy opaque jacket, the sheerness and the draped batwing sleeves are lost; E4 red satin halter dress is good (bow at the neck, sheen, flared skirt); E5 light blue off-shoulder dress is good but plainer than the photo (pleated skirt, no visible waist seam detail). Scratchpad: `extra-sheet.png`.

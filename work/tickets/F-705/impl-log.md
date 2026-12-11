@@ -102,3 +102,7 @@ Ming found the v0 stickers "chưa đẹp" (wrong shape/details; border and layou
 - Files touched: `work/tickets/F-705/blind-sheet.md`, `result.md`, this log. Out-of-plan files: none. Checks not run (markdown only). Nothing committed. No key or header printed or written.
 - Correction to the earlier follow-up: v0 sticker 1 did have a border; the v0 border width and shape varied between items.
 - Follow-ups: v1 weaknesses (see report): item 9 drawn sleeveless/pinafore instead of short-sleeved; item 10 T-shirt small; item 1 skirt mermaid-like; item 6 loses the cape-sleeve shape.
+
+#### Extra demo (Ming, 2026-12-11 after v1): 5 items from a screenshot, not scored
+- Cropped 5 photos from `inputs-extra/screenshot.png` into `prepared-extra/E1..E5.jpg` (inside the card border, pill cut off, faces blurred; viewed; E5 blur redone after the first box missed the face). Ran `spike/run_extra.py` (copy of `run.py` with extra paths and hints; same model, prompt `spike-v1`, `max_tokens` 12000), one call per item, no retry; outputs in `stickers/extra/`, `raw/extra/`, ledger entries tagged `extra`. Not on the blind sheet or in the gate.
+- Paid calls 5, spend $0.4255 ($0.058-$0.105 each); cumulative about $1.57. Per-item notes are in `result.md` "Extra demo". Weakest: E3 sheer cardigan (loses translucency and sleeve drape). Sheet: `extra-sheet.png` (scratchpad). Files touched: `result.md`, this log. Nothing committed.
