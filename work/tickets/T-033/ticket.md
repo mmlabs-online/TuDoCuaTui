@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | architecture, security, data |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-08 |
 | Claimed by | claude@2026-12-11T04:52:00Z |
 | PR | — |
@@ -57,5 +57,6 @@ Facts from the live Gemini pages (read 2026-12-08, `ai.google.dev/gemini-api/doc
 
 ## Notes / answers from Ming
 - 2026-12-08 — Ming: AI photo fill and AI suggestions still work on production since 2026-12-01; create this ticket and do it before the release; default shared-key model `gemini-3.5-flash-lite` (recommended option).
+- 2026-12-11 — Ming: "duyệt hết, theo mặc định". Plan approved (2026-12-11, batch 2026-12-11-1). Q1–Q6 take the plan defaults.
 
 ## Handoff
