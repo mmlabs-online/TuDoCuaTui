@@ -105,7 +105,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | BUG-010 | Chrome autofills the saved account password into the AI "API key" field | MERGED | P0 | XS | ui, security | — | none | 1 | 2026-11-21 |
 | BUG-008 | Stale "Tiếp tục với" list after a retry, and no re-list after a join-lookup sign-out | MERGED | P2 | XS | ui, security | — | plan-approval | 1 | 2026-11-23 |
 | BUG-009 | Editor test "a result for a replaced photo is ignored" fails intermittently | MERGED | P2 | XS | architecture | — | none | 2 | 2026-11-19 |
-| T-033 | Move AI calls off the retired Gemini 2.5 models | DONE | P1 | M | architecture, security, data | — | plan-approval | 1 | 2026-12-11 |
+| T-033 | Move AI calls off the retired Gemini 2.5 models | MERGED | P1 | M | architecture, security, data | — | plan-approval | 1 | 2026-12-11 |
 | F-705 | Sticker spike on 10 hard items | BLOCKED | P1 | M | architecture, security | — | none | 0 | 2026-12-08 |
 | F-706.6 | Owner admin screen for the shared key, grants and approvals | MERGED | P1 | M | ui, ux, security | F-706.3, F-706.5 | plan-approval | 1 | 2026-12-01 |
 | F-706.6.2 | Owner admin screen — grant settings, welcome approvals and manual credits | MERGED | P1 | M | ui, ux, security | F-706.6 | none | 1 | 2026-12-01 |
