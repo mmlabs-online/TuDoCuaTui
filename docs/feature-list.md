@@ -57,7 +57,7 @@
 | **M1 — Usable MVP** | I can put my real wardrobe into the app and use it daily on my phone browser | Real Supabase project live; CRUD with photos works; real CSV/photo import; deployed URL; CI green |
 | **M2 — Daily use** | Fast, pleasant daily logging from the phone | PWA installable; camera capture; back-dated wear; locations management; better search |
 | **M3 — Smart wardrobe** | The app helps decide what to wear and what to let go of | AI auto-tagging; outfits; insights and declutter flow |
-| **M4 — AI stylist** (milestone, not Ming step `M-4`) | Pick an occasion, get 3 outfits, and see one on a chibi avatar at a bounded AI cost | Sticker spike decided (F-705); shared key, credits and $20 cap live (F-706); occasion suggestions live (F-707); then either chibi viewing (F-708, F-709) or the real-photo collage (F-710) |
+| **M4 — AI stylist** (milestone, not Ming step `M-4`) | Pick an occasion, get 3 outfits, and see one worn by a stylised 3D character at a bounded AI cost | Spike closed (F-705, direction chosen 2026-12-11); shared key, credits and $20 cap live (F-706); occasion suggestions live (F-707); try-on renders live (F-711) once the decision replacing D58 is recorded and its preconditions are met |
 
 ---
 
@@ -253,48 +253,51 @@ Set up the real Supabase project and verify PR #1.
 - "Hôm nay mặc gì?": suggests 3 outfits from active items using season, weather (optional) and stale items first.
 - Status: F-704.1 to F-704.5 are MERGED and T-032 is an open tidy-up. F-707 extends this flow and does not re-spec it.
 
-#### AI stylist (F-705 to F-710) · overview
+#### AI stylist (F-705 to F-711) · overview
 
-Locked by Ming on 2026-11-21; open questions answered on 2026-11-22 and recorded as D52 (shared key, amends D33), D53 (credits and cap) and D54 (sticker data handling) in `work/decisions.md`. The spike has not been run.
+Locked by Ming on 2026-11-21; open questions answered on 2026-11-22 and recorded as D52 (shared key, amends D33), D53 (credits and cap) and D54 (sticker data handling) in `work/decisions.md`. D58 (2026-12-11) switched the spike to Gemini + Claude SVG.
 
-**Flow:** the user picks an occasion (fixed enum, no free text) → rules prefilter the wardrobe → a cheap text model picks 3 outfits from metadata only → the outfits are shown immediately → the user taps "Xem trên chibi" → only missing item stickers are generated → the app composites stickers on a preset avatar in layer order main → outer → shoes → accessory.
+**Direction change (Ming, 2026-12-11):** Ming closed F-705 without blind scoring ("Chốt luôn, không chấm") and chose **full-body stylised 3D character try-on renders, generated per outfit with OpenAI `gpt-image-2.6-flare` (`/v1/images/edits`)**, passing a shared character reference render plus the outfit's garment photos, instead of Claude SVG stickers on a layered avatar compositor. Evidence: `work/tickets/F-705/result.md` (3 try-on renders, about $0.036–$0.050 each at unverified 2026-12-08 rates) and `work/tickets/F-705/security-review.md`. This reverses D58's provider choice. **It is not yet a recorded decision:** the text replacing D58 (Ming step M-57) is pending, and F-711 does not start until it is recorded. The sticker features F-708 and F-709 are retired; F-710 is deferred.
 
-**Problem and outcome:** AI suggestions today need each user's own API key, so a user without a key cannot use them, and a suggestion gives no picture of the outfit on a body. No user research or usage data backs this yet; the spike and the metrics below are the first evidence. The outcome is that any signed-in user can see a suggested outfit without an API key, while total AI spend stays bounded.
+**Flow:** the user picks an occasion (fixed enum, no free text) → rules prefilter the wardrobe → a cheap text model picks 3 outfits from metadata only → the outfits are shown immediately → the user taps "Xem trên nhân vật" on one outfit → if a render for the same garment photos, character, style version and model exists it is shown at 0 credits; otherwise one image call sends the character reference plus the outfit's garment photos to OpenAI and returns one full-body render.
+
+**Problem and outcome:** AI suggestions today need each user's own API key, so a user without a key cannot use them, and a suggestion gives no picture of the outfit on a body. No user research or usage data backs this yet; the spike (3 renders, judged by Ming without a blind score) and the metrics below are the first evidence. The outcome is that any signed-in user can see a suggested outfit worn by a consistent character without an API key, while total AI spend stays bounded.
 
 **Success metrics** (no baseline yet; targets need Ming, see OQ-14):
-- Share of suggestion sessions that open a chibi view.
-- Sticker cache hit rate on chibi views.
+- Share of suggestion sessions that open a try-on render.
+- Render cache hit rate on try-on views.
+- Render failure rate (provider error, refused or timed out).
 - Monthly provider spend against the $20 cap.
 
-**Locked decisions (Ming, 2026-11-21):**
-- Avatar: preset, choose hair, skin and body. No face photos.
-- Stickers: generated on user tap, once per item. The item photo is sent to the provider only then. Cache by photo hash + style version + model.
-- Provider: default Gemini; compare with OpenAI on the same 10 items before locking.
+**Locked decisions (Ming, 2026-11-21; items marked *superseded* were replaced by the 2026-12-11 direction):**
+- *Superseded:* Avatar: preset, choose hair, skin and body. No face photos. (The "no face photos" intent carries over: the character is generated, never a user self-photo, see F-711.)
+- *Superseded:* Stickers: generated on user tap, once per item. The tap-only rule carries over to renders: a garment photo is sent to the provider only after the user taps.
+- *Superseded:* Provider: default Gemini; compare with OpenAI on the same 10 items before locking. (D58 then chose Gemini + Claude SVG; Ming chose OpenAI on 2026-12-11.)
 - Shared key: the admin (existing `owner` role for v1, D50) manages one shared AI key; all users use it, limited by credits. **Amends D33 (BYOK); recorded as D52.** High tier; Ming approves the plan.
 - Credits: a Postgres ledger (reserve, commit on success, refund on failure). The in-memory rate limiter is not sufficient.
 - App-wide spend cap: $20/month. At the cap AI features turn off and the rest of the app works. A provider console cap is also set (Ming step).
 - Legacy BYOK: stop using immediately; keep ciphertext until the admin key works; delete only after Ming confirms (irreversible).
-- Sticker storage: Google Drive, not counted in the user's photo quota.
+- Sticker storage: Google Drive, not counted in the user's photo quota. (Carries over to renders.)
 
 | Action | Credits |
 |---|---|
-| Cached suggestion, or viewing an existing chibi | 0 |
+| Cached suggestion, or viewing an existing render | 0 |
 | AI photo fill | 1 |
 | New AI suggestion | 1 |
-| Draw or redraw a sticker | 10 |
+| Draw or redraw a try-on render | **open, OQ-17** (D53 priced a sticker at 10; proposed default 13) |
 | Welcome grant | +300 |
 | Monthly grant (no rollover) | +60 |
 
 The admin can adjust the grant numbers and add credits manually.
 
-**Known limit:** the $20 cap covers about 16 new users spending all welcome credits in a month (30 stickers, $1.20 each), or about 83 existing users spending monthly credits (6 stickers, $0.24 each), at the highest sticker price of about $0.04 and excluding text cost. Prices come from search snapshots and must be rechecked against live pricing pages before F-706.2 ships.
+**Known limit:** at D53's rate (300 credits = $1.20, so 1 credit ≈ $0.004) a render at about $0.05 is worth about 12.5 credits. The $20 cap covers about 400 renders a month app-wide. At the proposed 13 credits per render, a welcome grant buys 23 renders (about $1.15) and a monthly grant 4 renders, so about 17 new users spending their whole welcome grant in one month reach the cap. At 10 credits per render the app absorbs about 25% per render above the credit value; the cap still bounds spend because the meter counts the model's pessimistic estimate, not credits. The rates are from a 2026-12-08 read and were **not** re-verified; the live OpenAI price must be checked and entered in the F-706.2 price table before F-711.2 ships (D53: unpriced models are refused).
 
-**Non-goals (v1):** face photos or personal likeness; free-text occasions; per-user API keys; paid credit purchase; prompt caching (not prioritized); Batch outside the explicit "prepare whole wardrobe" action; saving outfits (F-801 to F-803).
+**Non-goals (v1):** user self-photos, face photos or personal likeness as the character; free-text occasions or free-text render prompts; per-user API keys; paid credit purchase; prompt caching (not prioritized); whole-wardrobe pre-rendering or Batch; transparent stickers or a layered compositor; sharing renders between users; multiple poses, angles or video; saving outfits (F-801 to F-803).
 
-#### F-705 · Sticker spike on 10 hard items · P1 · M4 · M
-- Run on the same 10 hard items (including patterned, ao dai and dark items) with Gemini and OpenAI. Spike code stays out of `server/` and production.
-- **AC:** each output is scored without the source photo in view; the result records score per provider, cost per image from the live pricing page, and the recommended provider.
-- **Gate:** pass if at least 8/10 are recognizable without the source photo. Pass unlocks F-708 and F-709. Fail cancels them and activates F-710.
+#### F-705 · Sticker spike on 10 hard items · P1 · M4 · M · DONE
+- Original scope: the same 10 hard items with Gemini and OpenAI, then (D58) Gemini and Claude SVG. Spike code stays out of `server/` and production.
+- **Outcome (Ming, 2026-12-11):** closed **without blind scoring**; the 8/10 gate was **not applied**. Gemini was not run (free tier, 429 "limit 0" on image models). Claude SVG stickers (v0, v1) were produced but not scored; the composite test showed that sets, sheer fabric, scale and layering break on a layered avatar. Three OpenAI `gpt-image-2.6-flare` try-on renders achieved the requested stylised 3D look, the same character across outfits when the first render is passed back as a reference, and faithful garments. Misses: footwear was ignored (heels instead of the requested sneakers) and a leaf print was simplified. Total spike spend about $1.75.
+- **Consequence:** Ming chose the OpenAI 3D character try-on direction. F-708 and F-709 are retired, F-710 is deferred and F-711 replaces them, pending the decision that replaces D58 (M-57). Details: `work/tickets/F-705/result.md`.
 
 #### F-706 · Shared AI key, credit ledger and spend cap · P1 · M4 · L (split) · High · depends on D52, D53
 - **F-706.1 Ledger:** Postgres ledger with reserve, commit and refund; welcome and monthly grants applied lazily on first AI use (there is no users table, D50).
@@ -332,38 +335,44 @@ The admin can adjust the grant numbers and add credits manually.
   - Changing weather or place never triggers a paid call by itself. Today the modal calls the AI automatically on these changes; this must be removed.
   - A client disconnect after dispatch does not waste the call: the result is stored and committed, and a retry with the same idempotency key gets it.
 
-#### F-708 · Sticker generation and storage pipeline · P1 · M4 · L (split) · High · depends on F-705 pass, F-706.4
-- **F-708.1 Storage:** sticker table and Drive storage.
-- **F-708.2 Provider adapter:** image generation for the provider chosen in F-705, with input and output downscaling.
-- **F-708.3 Generate route:** cache lookup, credits, idempotency, per-item result.
-- **F-708.4 Serving and lifecycle:** authenticated sticker read; cleanup when an item or its photo is removed.
-- **F-708.5 Batch job (P2):** explicit "prepare whole wardrobe" action on the server, using the provider Batch API.
-- **F-708.6 Batch UI (P2):** cost preview, confirmation and progress.
-- **AC:**
-  - A cache hit (photo hash + style version + model, inside the caller's own scope) makes no provider call and costs 0. Stickers are never shared across users.
-  - The source is the item's primary photo (`is_primary`). An item with no photo is skipped with no charge.
-  - The photo is sent to the provider only after a user tap; no background, import or suggestion flow sends it (Batch only through F-708.5).
-  - No automatic image retry: one provider call per attempt, verified by test. Failure refunds the 10 credits.
-  - Input and output images are downscaled to limits fixed by the spike; a test asserts the outgoing size.
-  - Redraw is explicit and costs 10. The old sticker stays until the new one succeeds.
-  - Sticker files do not count in `item_photos` quotas.
-  - **`server/photo-sweep.js` must not delete stickers.** It deletes files tagged `app=tudo` with no `item_photos` row, so stickers need their own Drive tag and a test proving the sweep leaves them alone.
+#### F-708 · Sticker generation and storage pipeline · RETIRED (2026-12-11)
+- Retired by Ming's 2026-12-11 try-on direction (F-705 outcome). F-708.1 to F-708.6 are not built; their board rows close as retired once the decision replacing D58 is recorded. No code was written for them.
+- Carried over into F-711: tap-only sending, per-user cache, no automatic image retry, Drive storage outside `item_photos` quotas, and the rule that `server/photo-sweep.js` must not delete AI-generated files.
+- Dropped: per-item stickers, transparency and background removal, and the whole-wardrobe Batch job (F-708.5, F-708.6). Renders are per outfit, so there is no finite set to pre-render.
 
-#### F-709 · Avatar and chibi viewing screen · P1 · M4 · L (split) · depends on F-705 pass, F-708.4
-- **F-709.1 Avatar presets:** hair, skin and body picker, and the preset art.
-- **F-709.2 Compositor:** pure layer-order logic and rendering.
-- **F-709.3 Chibi screen:** "Xem trên chibi" flow from a suggested outfit.
+#### F-709 · Avatar and chibi viewing screen · RETIRED (2026-12-11)
+- Retired by the same direction. F-709.1 (avatar presets), F-709.2 (layered compositor) and F-709.3 ("Xem trên chibi") are not built. The F-705 composite showed that per-garment stickers on a layered avatar break on sets, sheer fabric, scale and layer seams. The viewing screen is re-specified as F-711.6.
+
+#### F-710 · Real-photo outfit collage · P2 · M4 · M · DEFERRED
+- Shows a suggested outfit as a collage of the user's existing item photos. No provider call, 0 credits.
+- It was the fallback if F-705 failed. The spike was closed without a gate result, so F-710 is neither activated nor cancelled. It stays deferred and unscheduled.
+- **Revisit when:** F-711 is blocked for long (for example, the OpenAI terms are not acceptable or the face-handling decision stalls), or after launch, data shows that many users hit "out of credits" or "AI off" on the try-on button and need a free view.
+- **AC (unchanged):** uses the existing authenticated photo path; an item with no photo shows a placeholder; works at 390px and in dark mode.
+
+#### F-711 · Outfit try-on render (stylised 3D character) · P1 · M4 · L (split) · High · depends on the decision replacing D58 (M-57), F-706.4, F-707.4
+Direction chosen by Ming on 2026-12-11 (see F-705). **Preconditions before any user photo reaches OpenAI** (Ming steps, from the security review): Ming verifies OpenAI's data-use and retention terms for `/v1/images/edits` on the shared account, including abuse-monitoring retention; Ming sets an OpenAI console spend cap; Ming confirms the live price; Ming revokes or rotates the F-705 spike keys (M-58), unless one is promoted under M-57. F-711 tickets may be built and merged before then, but the OpenAI shared key stays unset, so no render route can call the provider.
+- **F-711.1 Render storage:** per-user render table (D32 RLS, owner only) with the cache key, plus Drive storage under its own tag (for example `app=tudo-render`), outside `item_photos` quotas. High (migration).
+- **F-711.2 OpenAI image adapter:** `/v1/images/edits` with `gpt-image-2.6-flare`; inputs are the character reference and the garment photos; output is 1024x1536 at medium quality; a compressed output format comes from the provider (WebP or JPEG), with no server re-encode (D48). Adds a priced row to the F-706.2 price table. No automatic retry.
+- **F-711.3 Character reference:** owner-only creation of the generated character reference render (no user photo), stored app-wide with an id and a style version. Scope depends on OQ-19.
+- **F-711.4 Render route:** builds the cache key, then does a cache lookup, a credit reserve, an in-flight dedupe, one provider call, storage and a commit; refund on failure; idempotency key via the existing `credit_ops` replay.
+- **F-711.5 Serving and lifecycle:** authenticated render read; a render is deleted when any item or photo in its key is removed; account deletion (F-104) covers renders; a photo-sweep exclusion test.
+- **F-711.6 Try-on screen:** "Xem trên nhân vật" from a suggested outfit, with the cost shown before the tap; the AI notice naming OpenAI before the first render; states for generating, failed (retry only by tap), out of credits, waiting for approval, and AI off or at the cap.
+- **F-711.7 Face handling (conditional):** only if Ming picks a browser crop or blur option in OQ-18.
 - **AC:**
-  - Layer order is main → outer → shoes → accessory (unit test).
-  - Only missing stickers are requested; a fully cached outfit opens at 0 credits with no provider call.
-  - The credit cost is visible before the tap.
-  - If one sticker fails, the others still show, the failed item can be retried by tap, and only successes are charged.
-  - No face photo input exists anywhere in the flow.
+  - A render is generated only after an explicit tap. No background, import, suggestion or batch flow sends a garment photo or calls the image model (test on the code paths).
+  - Cache key = the sorted set of server-computed garment photo hashes + the character reference id + the style version + the model, scoped to the caller. A hit makes no provider call and costs 0. Renders are never shared across users.
+  - Each garment source is the item's primary photo (`is_primary`). Items with no photo are left out, the screen lists them as not shown, and if no garment photo remains there is no call and no charge. At most N garment photos per call (N from OQ-20).
+  - No automatic retry: one provider call per attempt (test). A failed call refunds the user's credits; its estimate stays in the spend meter unless the provider confirms no charge (D53).
+  - Dedupe without provider idempotency keys: the same idempotency key replays the stored result, and two concurrent requests with the same cache key from the same user produce exactly one provider call (DB test). If OpenAI supports an idempotency header on this endpoint, the plan may add it, but the server guard stays.
+  - The outgoing request contains only the character reference, the garment photos (at most the downscale size fixed in the plan; a test asserts it) and the fixed prompt. There is no free text from the user.
+  - Redraw is explicit and charged. The old render stays until the new one succeeds.
+  - A style-version or character change does not regenerate existing renders (OQ-12 rule carried over); a new draw happens only on tap.
+  - Stored render size is bounded (target at most about 400 KB, versus about 1.7 MB PNG in the spike), with no server-side re-encode.
+  - Render files do not count in `item_photos` quotas, and **`server/photo-sweep.js` leaves them alone** (test).
+  - The one-time AI notice (D54, D56) names OpenAI and the outfit-render flow and must be accepted before the first render. Wording is set in the decision replacing D58.
+  - No user self-photo or face photo is ever used as the character reference; no upload path for one exists.
   - Works at 390px and in dark mode (R9); Vietnamese copy stays in one place (R6).
-
-#### F-710 · Real-photo outfit collage (fallback) · P2 · M4 · M · only if F-705 fails
-- Shows a suggested outfit as a collage of the user's existing item photos, in the same layer order. No provider call, 0 credits.
-- **AC:** uses the existing authenticated photo path; an item with no photo shows a placeholder; works at 390px and in dark mode.
+- **Technical notes:** the character reference is app-wide, which does not fit the `owner_only` policy (same issue as F-706), so the plan must propose a narrow access path. The existing shared-key table already allows `openai` (F-706.3), and `server/ai/openai.js` exists; the plan must check what it covers. Pure logic (cache-key builder, eligibility, garment cap) gets unit tests (R8).
 
 #### Open questions — AI stylist
 
@@ -381,17 +390,25 @@ Each has a proposed default. None of these defaults is a decision until Ming con
 *Before F-707 starts*
 - **OQ-7 Occasion list.** The enum values are not decided, and items have no occasion field. Default: Ming supplies 4 to 6 occasions; the rules map them from category and existing tags only, with no schema change. Proposed list: "Đi làm", "Đi chơi", "Hẹn hò", "Dự tiệc", "Du lịch". **Answered (Ming 2026-11-22):** the proposed list, mapped from category and tags.
 
-*Before F-708 and F-709 start*
-- **OQ-8 Spike judge.** Who scores "recognizable"? Default: Ming, blind, viewing stickers only. **Answered (Ming 2026-11-22):** default.
-- **OQ-9 Fit on the avatar.** The 8/10 gate tests recognizability, not whether stickers align on a body. Default: record a composite on one preset in the spike as a non-gating note. **Answered (Ming 2026-11-22):** default.
-- **OQ-10 Mixed providers.** If OpenAI wins for images, the app has no OpenAI text adapter and "one shared key" no longer covers both steps. Default: keep Gemini for text and allow one key per provider. **Answered (D52):** default.
-- **OQ-11 Not enough credits for all missing stickers.** Default: generate nothing, show the shortfall, and let the user pick items.
-- **OQ-12 Style version bump.** Do existing stickers regenerate? Default: no; keep showing them, and a new draw happens only on a redraw tap. **Answered (D54):** default.
-- **OQ-13 Avatar art and persistence.** Who supplies the preset art and its license, how many options, and where is the choice saved? Default: one commissioned or hand-made layered set, saved per device, so no migration is needed.
+*Before F-708 and F-709 start (historical; F-708 and F-709 were retired on 2026-12-11)*
+- **OQ-8 Spike judge.** Who scores "recognizable"? Default: Ming, blind, viewing stickers only. **Answered (Ming 2026-11-22):** default. **Moot:** Ming closed F-705 without scoring (2026-12-11).
+- **OQ-9 Fit on the avatar.** The 8/10 gate tests recognizability, not whether stickers align on a body. Default: record a composite on one preset in the spike as a non-gating note. **Answered (Ming 2026-11-22):** default. Done in F-705; it showed the compositor's limits.
+- **OQ-10 Mixed providers.** If OpenAI wins for images, the app has no OpenAI text adapter and "one shared key" no longer covers both steps. Default: keep Gemini for text and allow one key per provider. **Answered (D52):** default. Applies to F-711: the OpenAI key is a second shared key (F-706.3 already allows `openai`).
+- **OQ-11 Not enough credits for all missing stickers.** **Moot** (one render per outfit). Replacement for F-711: with too few credits, nothing is sent and the screen shows the shortfall (proposed default, part of OQ-17).
+- **OQ-12 Style version bump.** Do existing stickers regenerate? Default: no; keep showing them, and a new draw happens only on a redraw tap. **Answered (D54):** default. Proposed to carry over to renders and to character changes in the decision replacing D58.
+- **OQ-13 Avatar art and persistence.** **Moot:** no preset art or compositor. Replaced by OQ-19.
+
+*Before F-711 starts (the try-on direction, Ming 2026-12-11). Each needs an answer in the decision replacing D58 (M-57) or a recorded answer from Ming.*
+- **OQ-17 Credit price per render.** A render costs about $0.036–$0.050 (2026-12-08 rates, not re-verified); D53 priced a sticker at 10 credits (about $0.04). Options: (a) 13 credits, which covers $0.05 at $0.004 per credit; (b) keep 10 and absorb about 25%, with the cap still bounding spend; (c) a price that depends on the number of garments. Proposed default: (a) 13, flat, with redraw at the same price and nothing sent when the balance is short.
+- **OQ-18 Faces in garment photos.** Production has no blur step (the spike blurred faces by hand), and many item photos show a person wearing the item. Options: (a) a manual crop step in the browser before the first send of each item photo, saved and reused, so the hash covers the crop; (b) automatic face blur in the browser, which needs a face-detection dependency (a stack decision); (c) a garment-only rule (flat-lay or hanger photos only), which the app cannot enforce; (d) an explicit notice that the whole photo, including any face, goes to OpenAI, while the prompt tells the model to ignore the person. Proposed default: (d) for v1, with (a) as F-711.7 if Ming wants it before launch. Not a decision.
+- **OQ-19 Character.** One app-wide generated character, or a choice? The spike validated one character (a young Vietnamese woman with a bob haircut), so a single character does not fit every user. Options: (a) one character in v1; (b) a small generated set (for example 2 to 4, covering at least women and men), with the choice saved per device and the id in the cache key; (c) per-user generated characters from presets (more provider calls and storage). Proposed default: (b) with 2 characters, created once by the owner. Not a decision.
+- **OQ-20 Garments per render and footwear.** How many garment photos go into one call, and which categories? In the spike footwear was ignored (heels instead of the requested sneakers). Options: send main, outer and shoes photos and drop accessories; or send shoes too and accept misses. Proposed default: at most 4 photos (main pieces, outer, shoes), with accessories left out and listed as not shown.
+- **OQ-21 Input size.** The server does not re-encode (D48), and the stored photos are larger than the spike's 292 px inputs. Options: (a) send the stored photo as it is (more image tokens, about +$0.002–$0.006 per garment, to be confirmed); (b) the browser keeps a small try-on copy at upload; (c) add a server image dependency (stack decision). Proposed default: (a), with the outgoing size capped by a test.
+- **OQ-22 Character changes and old renders.** If the owner regenerates the character reference, do users keep seeing renders of the old character? Proposed default: yes, until a redraw tap (consistent with OQ-12).
 
 *Before launch*
 - **OQ-14 Targets.** Set numeric targets and an owner for the success metrics. Default: review after 30 days of data.
-- **OQ-15 Bulk fill cost.** A 300-photo AI import uses the whole welcome grant, leaving nothing for stickers. Default: show the credit cost in the import modal before starting.
+- **OQ-15 Bulk fill cost.** A 300-photo AI import uses the whole welcome grant, leaving nothing for try-on renders. Default: show the credit cost in the import modal before starting.
 
 ---
 
@@ -462,10 +479,10 @@ F-801 → F-802 → F-803
 D52, D53 → F-706.1, F-706.2, F-706.3 → F-706.4 + F-706.7 (same release) → F-706.8 (Ming confirms)
 F-706.1 → F-706.5 → F-706.6; F-706.3 → F-706.6
 BUG-012, BUG-013 → F-707.1 → F-707.2 → F-707.3 → F-707.4 (F-707 can run in parallel with F-706)
-F-705 pass + F-706.4 → F-708.1, F-708.2 → F-708.3 → F-708.4 → F-709.3
-F-708.3 → F-708.5 → F-708.6
-F-705 pass → F-709.1, F-709.2 → F-709.3
-F-705 fail → F-710 (F-708 and F-709 cancelled)
+F-705 (DONE 2026-12-11) → F-708, F-709 retired; F-710 deferred
+Decision replacing D58 (M-57) + F-706.4 + F-707.4 → F-711.1, F-711.2, F-711.3 → F-711.4 → F-711.5 → F-711.6
+OQ-18 = crop/blur → F-711.7 → F-711.6
+Ming verifies OpenAI terms + sets console cap + confirms price → OpenAI shared key set (first real render)
 ```
 
 ## 6. Suggested order inside M1
