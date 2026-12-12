@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture |
 | Gate | plan-approval |
 | Depends on | — |
-| Needs Ming | M-57 |
+| Needs Ming | M-57, M-61 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-12T13:00:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -48,5 +48,11 @@ Call OpenAI `gpt-image-2.6-flare` `/v1/images/edits` once per request with the c
 - Regression: text kinds unchanged.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) — M-61.
 
 ## Handoff
+### 2026-12-12 — claude — BLOCKED (plan approval)
+- Agent calls: 3 (software-architect×1 ~83k, web-fetch×1 ~10k, planner×1); default models.
+- Done: consult saved; OpenAI docs fetch failed (platform.openai.com not allowed in this session). Plan READY: KIND_TARGET runner, adapter in `server/ai/openai.js`, `server/ai/imageHeader.js`, `mapOpenAiError`, price row, `CREDIT_PRICES.outfit_render = 13`, migration `20261212130000_outfit_render_kind.sql` (A2).
+- In progress / next: Ming approves the plan and assumptions A1–A8 (M-61); then `/run F-711.2` implements.
+- Gotchas: output format (WebP/JPEG) unverified (A1): Ming checks the live docs before setting the OpenAI key. F-711.1 PR #133 is open on the same branch; F-711.2 commits ride on it.
