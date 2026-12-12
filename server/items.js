@@ -1,5 +1,6 @@
 // @ts-check
 // All SQL for the /api endpoints. Values only ever travel as $n parameters.
+import { deleteRendersForPhotosOn } from "./ai/renders.js";
 import { withUser } from "./db.js";
 
 /** @typedef {import("./user.js").UserId} UserId */
@@ -141,9 +142,11 @@ export function getItem(pool, userId, id) {
 
 /**
  * Locks the item row first (items -> item_photos, the order every photo writer uses, T-005.2), then deletes it.
- * Returns the photo rows the cascade removed, so the caller can delete their Drive files.
- * Another user's id deletes nothing and returns [].
- * @param {Pool} pool @param {UserId} userId @param {string} id @returns {Promise<{ id: string, drive_file_id: string | null }[]>}
+ * Returns the photo rows the cascade removed and the renders that used them (deleted in the same transaction, after
+ * the photos: item_photos -> tryon_renders), so the caller can delete their Drive files.
+ * Another user's id deletes nothing and returns empty lists.
+ * @param {Pool} pool @param {UserId} userId @param {string} id
+ * @returns {Promise<{ photos: { id: string, drive_file_id: string | null }[], renders: { id: string, drive_file_id: string | null }[] }>}
  */
 export function removeItem(pool, userId, id) {
   return withUser(pool, userId, async (client) => {
@@ -158,7 +161,12 @@ export function removeItem(pool, userId, id) {
       )
     ).rows;
     await client.query("delete from items where id = $1 and user_id = $2", [id, userId]);
-    return photos;
+    const renders = await deleteRendersForPhotosOn(
+      client,
+      userId,
+      photos.map((/** @type {{ id: string }} */ p) => p.id),
+    );
+    return { photos, renders };
   });
 }
 

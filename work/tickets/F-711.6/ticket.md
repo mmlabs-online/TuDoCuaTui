@@ -7,7 +7,7 @@
 | Size | M |
 | Areas | ui, ux, data |
 | Gate | none |
-| Depends on | F-711.5 |
+| Depends on | F-711.5, F-711.5.1 |
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
