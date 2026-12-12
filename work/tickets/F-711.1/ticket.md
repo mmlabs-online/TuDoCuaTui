@@ -11,8 +11,8 @@
 | Needs Ming | M-57, M-59 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-12T12:00:00Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/133 |
 
 ## Goal
 Store each user's try-on renders with their cache key, so a repeated view costs nothing and renders never mix between users.
@@ -56,3 +56,8 @@ Waiting for Ming: plan approval (High tier) — M-59.
 - Done: PR #132 had already merged (F-705 only); rebased the 5 later commits (idea spec, OQ defaults, F-711 tickets, D59, claim) onto main. Consults saved; plan READY (migration `tryon_renders` with RLS, `server/ai/renderFiles.js`, `server/ai/renders.js`, 400 KiB code cap + 1 MiB DB backstop, 5-min pending lease).
 - In progress / next: Ming approves the plan (M-59) and picks A1 (photo hashes vs ids, M-60, needed before F-711.4); then `/run F-711.1` implements.
 - Gotchas: High paths throughout. Follow-ups: F-711.4 adds `render` to `credit_ops.kind`; F-711.5 needs an orphan `tudo-render` cleanup; CLAUDE.md R2–R4 still describe Supabase.
+### 2026-12-12 — claude — DONE
+- Agent calls: 3 (implementer×1 ~79k, reviewer×1 ~61k, security-ai-generated-code-auditor×1 ~39k); default models. Attempts: 1.
+- Done: plan approved (M-59), A1 answered (photo ids, M-60; D59(4) amended). Migration `tryon_renders` + RLS, `server/ai/renderFiles.js`, `server/ai/renders.js`, tests; review PASS, security PASS. PR #133.
+- In progress / next: Ming merges PR #133 (deploy applies the migration). Next runnable: F-711.2.
+- Gotchas: DB tests need a Postgres with scram auth (`TEST_DATABASE_URL`). Follow-ups for F-711.4 / F-711.5 listed in the PR and security-review.md.
