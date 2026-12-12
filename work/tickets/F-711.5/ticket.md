@@ -11,8 +11,8 @@
 | Needs Ming | M-57, M-64 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-13T00:00:00Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/137 |
 
 ## Goal
 Show a user their own renders and remove renders that point to deleted items or photos, so nothing outlives its source.
@@ -53,3 +53,9 @@ Waiting for Ming: plan approval (High tier) — M-64.
 - Done: PR #136 merged; new branch `claude/f711-5-179707295715255` from main; board F-711.4 MERGED. Consult saved. Plan READY: `GET /api/renders/:id` (`renderServe.js`), cascade on item delete, photo delete and photo replace, `completeRender` photo fence, `deleteAllRendersOn`, photo-sweep exclusion test; no migration.
 - In progress / next: Ming approves the plan, A1–A7 and the split (M-64): new F-711.5.1 (render cost lookup + credit flags) and F-711.5.2 (render orphan sweep + policy migration); F-711.6 then depends on F-711.5 and F-711.5.1.
 - Gotchas: scope conflicts flagged (AC3 at helper level because F-104 does not exist on the server; photo replace added under D59(4); lookup moved to F-711.5.1). renders.db.test.ts needs seeded photos for the new fence.
+
+### 2026-12-12 — claude — DONE
+- Agent calls: implementer×1 opus, reviewer×1 opus, security-ai-generated-code-auditor×1 opus (61k tokens); exact token counts for the first two were lost in a container restart.
+- Done: attempt 1 PASS (review.md); security: no blockers, four 🟢 notes. The container restarted before review.md was committed, so it was restored verbatim from the reviewer's transcript. PR #137 opened.
+- In progress / next: Ming merges PR #137. Then F-711.5.2 (render orphan sweep). F-711.5.1 runs in parallel and needs a rebase on `server/api.js` after this merges.
+- Gotchas: "redraw replay" flake in `renderRoute.db.test.ts` (from F-711.4: the slot is released after the post-response cleanup). Listed as a follow-up.
