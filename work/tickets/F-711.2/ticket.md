@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture |
@@ -11,8 +11,8 @@
 | Needs Ming | M-57, M-61 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-12T15:00:00Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/133 |
 
 ## Goal
 Call OpenAI `gpt-image-2.6-flare` `/v1/images/edits` once per request with the character reference and garment photos, and return a compressed image within a size bound.
@@ -57,3 +57,8 @@ Waiting for Ming: plan approval (High tier) — M-61.
 - Done: consult saved; OpenAI docs fetch failed (platform.openai.com not allowed in this session). Plan READY: KIND_TARGET runner, adapter in `server/ai/openai.js`, `server/ai/imageHeader.js`, `mapOpenAiError`, price row, `CREDIT_PRICES.outfit_render = 13`, migration `20261212130000_outfit_render_kind.sql` (A2).
 - In progress / next: Ming approves the plan and assumptions A1–A8 (M-61); then `/run F-711.2` implements.
 - Gotchas: output format (WebP/JPEG) unverified (A1): Ming checks the live docs before setting the OpenAI key. F-711.1 PR #133 is open on the same branch; F-711.2 commits ride on it.
+### 2026-12-12 — claude — DONE
+- Agent calls: 3 (implementer×1 ~109k, reviewer×1 ~80k, security-ai-generated-code-auditor×1 ~51k); default models. Attempts: 1.
+- Done: plan approved (M-61, A1–A8). Migration `20261212130000_outfit_render_kind.sql`, `KIND_TARGET` runner (no abort on disconnect for renders), adapter `openAiRenderCall` in `server/ai/openai.js`, `server/ai/imageHeader.js`, `mapOpenAiError`, OpenAI price row (133,000 micro-USD per render), `CREDIT_PRICES.outfit_render = 13`. Review PASS, security PASS. Added to the open PR #133 (same session branch).
+- In progress / next: Ming merges PR #133; before setting the OpenAI key Ming does the pre-key checks (verification item 1). Next: F-711.3 after merge.
+- Gotchas: review nits: the response-cap tests use invalid JSON; the prompt always mentions shoes; `mimeType` is typed `string` in the JSDoc. Any prompt change must bump `RENDER_STYLE_VERSION`.
