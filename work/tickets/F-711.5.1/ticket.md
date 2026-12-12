@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture, data |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-13T00:30:00Z |
 | PR | — |
 
 ## Goal
