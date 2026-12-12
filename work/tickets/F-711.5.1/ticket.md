@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture, data |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | |
+| Claimed by | claude@2026-12-12T13:00:00Z |
 | PR | — |
 
 ## Goal
@@ -43,7 +43,7 @@ Let the try-on screen show, before the tap, whether a render costs 13 credits or
 - As listed in the acceptance criteria.
 
 ## Notes / answers from Ming
-Waiting for Ming: plan approval (High tier), M-66.
+Plan approved 2026-12-12 (Ming, M-66): defaults A1–A6.
 
 ## Handoff
 
