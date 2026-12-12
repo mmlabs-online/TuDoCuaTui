@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture |
@@ -30,11 +30,11 @@ Show a user their own renders and remove renders that point to deleted items or 
 - Per-user render cap / LRU (not decided; note as follow-up if needed).
 
 ## Acceptance criteria
-- [ ] A user cannot read another user's render (test).
-- [ ] Deleting an item or a photo deletes the renders that used it (test).
-- [ ] Account deletion removes render rows and files (test).
-- [ ] `server/photo-sweep.js` does not delete render-tagged files (test).
-- [ ] Responses carry a fixed image content type and `X-Content-Type-Options: nosniff`.
+- [x] A user cannot read another user's render (test).
+- [x] Deleting an item or a photo deletes the renders that used it (test).
+- [x] Account deletion removes render rows and files (test).
+- [x] `server/photo-sweep.js` does not delete render-tagged files (test).
+- [x] Responses carry a fixed image content type and `X-Content-Type-Options: nosniff`.
 
 ## Technical notes
 - High path: `server/**` → plan approval. Hotspots: photo delete path, account deletion (F-104), `server/photo-sweep.js`, `server/drive.js`.
