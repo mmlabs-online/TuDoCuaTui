@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | db, security, architecture |
 | Gate | plan-approval |
 | Depends on | — |
-| Needs Ming | M-57 |
+| Needs Ming | M-57, M-59 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-12T09:00:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -47,5 +47,11 @@ Store each user's try-on renders with their cache key, so a repeated view costs 
 - Unit: tag/quota helpers.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) — M-59.
 
 ## Handoff
+### 2026-12-12 — claude — BLOCKED (plan approval)
+- Agent calls: 3 (database-optimizer×1 ~47k, software-architect×1 ~48k, planner×1 default model); default models.
+- Done: PR #132 had already merged (F-705 only); rebased the 5 later commits (idea spec, OQ defaults, F-711 tickets, D59, claim) onto main. Consults saved; plan READY (migration `tryon_renders` with RLS, `server/ai/renderFiles.js`, `server/ai/renders.js`, 400 KiB code cap + 1 MiB DB backstop, 5-min pending lease).
+- In progress / next: Ming approves the plan (M-59) and picks A1 (photo hashes vs ids, M-60, needed before F-711.4); then `/run F-711.1` implements.
+- Gotchas: High paths throughout. Follow-ups: F-711.4 adds `render` to `credit_ops.kind`; F-711.5 needs an orphan `tudo-render` cleanup; CLAUDE.md R2–R4 still describe Supabase.
