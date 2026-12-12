@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture, data |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57, M-63 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-12T22:00:00Z |
 | PR | — |
 
 ## Goal
@@ -48,6 +48,7 @@ Let a signed-in user tap once to get a render of an outfit, charged 13 credits o
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) — M-63.
+- 2026-12-12 — Ming: Plan approved (M-63), with defaults A1–A14.
 
 ## Handoff
 ### 2026-12-12 — claude — BLOCKED (plan approval)
