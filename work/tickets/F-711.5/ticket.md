@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57, M-64 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-13T00:00:00Z |
 | PR | — |
 
 ## Goal
@@ -45,6 +45,7 @@ Show a user their own renders and remove renders that point to deleted items or 
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) — M-64.
+- 2026-12-12 — Ming: Plan approved (M-64), with defaults A1–A7, including the split: F-711.5.1 and F-711.5.2 created; F-711.6 now depends on F-711.5 and F-711.5.1.
 
 ## Handoff
 ### 2026-12-12 — claude — BLOCKED (plan approval)
