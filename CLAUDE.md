@@ -54,7 +54,7 @@ Do not change the stack without Ming's explicit decision.
 
 ## Workflow
 
-<!-- spaceM project-kit 1.1.2 — inserted by /apply-kit. Settings: `.claude/loop.config.md`. Kit files: `.claude/kit.lock`. -->
+<!-- spaceM project-kit 1.2.0 — inserted by /apply-kit. Settings: `.claude/loop.config.md`. Kit files: `.claude/kit.lock`. -->
 
 One orchestrated loop per ticket. **The main session is the orchestrator** (subagents cannot dispatch other subagents), driven by `/run`.
 
