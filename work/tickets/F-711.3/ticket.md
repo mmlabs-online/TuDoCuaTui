@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57, M-62 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-12T19:00:00Z |
 | PR | — |
 
 ## Goal
@@ -46,6 +46,7 @@ Provide two app-wide generated characters (OQ-19) that every render uses as its 
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) — M-62.
+- 2026-12-12 — Ming: Plan approved (M-62), with defaults A1–A10 (including the A4 character text).
 
 ## Handoff
 ### 2026-12-12 — claude — BLOCKED (plan approval)
