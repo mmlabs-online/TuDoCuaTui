@@ -1,6 +1,21 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { checkOpenAiKey, OPENAI_MODELS_URL } from "./openai.js";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { MAX_BYTES } from "../photos.js";
+import {
+  buildRenderPrompt,
+  checkOpenAiKey,
+  GARMENT_MAX_BYTES,
+  GARMENT_SLOTS,
+  MAX_IMAGE_RESPONSE_BYTES,
+  OPENAI_EDITS_URL,
+  OPENAI_MODELS_URL,
+  openAiRenderCall,
+  RENDER_PROMPT_BASE,
+  SLOT_LABELS,
+} from "./openai.js";
+import { RENDER_MAX_BYTES } from "./renderFiles.js";
 
 describe("checkOpenAiKey", () => {
   it("200 -> ok: true, sends Authorization Bearer header to pinned host", async () => {
@@ -58,5 +73,297 @@ describe("checkOpenAiKey", () => {
       key: "sk-test-throw",
     });
     expect(res).toEqual({ ok: false, code: "provider_unavailable" });
+  });
+});
+
+// --- openAiRenderCall (F-711.2) ---
+
+const le32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+const u24 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255];
+/** A WebP header (VP8X) of the given size; only the header is read. */
+function webp(w: number, h: number, total = 64): Uint8Array {
+  const head = [
+    ..."RIFF".split("").map((c) => c.charCodeAt(0)),
+    ...le32(total - 8),
+    ..."WEBPVP8X".split("").map((c) => c.charCodeAt(0)),
+    ...le32(10),
+    0,
+    0,
+    0,
+    0,
+    ...u24(w - 1),
+    ...u24(h - 1),
+  ];
+  const out = new Uint8Array(Math.max(total, head.length));
+  out.set(head);
+  return out;
+}
+const jpeg = (size = 100) => {
+  const b = new Uint8Array(size);
+  b.set([0xff, 0xd8, 0xff, 0xe0]);
+  return b;
+};
+const B64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+const GOOD = webp(1024, 1536);
+const okBody = (b64: unknown = B64(GOOD)) => JSON.stringify({ data: [{ b64_json: b64 }] });
+const input = (n = 2) => ({
+  reference: { bytes: webp(1024, 1536), mimeType: "image/webp" },
+  garments: Array.from({ length: n }, (_, i) => ({
+    bytes: jpeg(),
+    slot: GARMENT_SLOTS[i % GARMENT_SLOTS.length] as string,
+  })),
+});
+const KEY = "sk-test-render-key-0123456789";
+function run(
+  respond: (url: string, init: RequestInit) => Promise<Response> | Response,
+  over: Record<string, unknown> = {},
+) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => respond(url, init!));
+  const p = openAiRenderCall({
+    fetch: fetchMock as unknown as typeof globalThis.fetch,
+    key: KEY,
+    model: "gpt-image-2.6-flare",
+    ...input(),
+    ...over,
+  } as never);
+  return { fetchMock, p };
+}
+
+describe("openAiRenderCall request", () => {
+  it("POSTs to the pinned URL with redirect 'error' and only the Bearer header", async () => {
+    const { fetchMock, p } = run(() => new Response(okBody()));
+    expect(await p).toMatchObject({ ok: true, mimeType: "image/webp" });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(OPENAI_EDITS_URL);
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("error");
+    expect(init.headers).toEqual({ Authorization: `Bearer ${KEY}` });
+    const form = init.body as FormData;
+    for (const banned of ["user", "stream", "input_fidelity", "response_format"]) {
+      expect(form.has(banned), banned).toBe(false);
+    }
+  });
+
+  it("multipart: fields in order model, prompt, image[] (reference first, then garments), size, quality, n, output_format, output_compression", async () => {
+    const { fetchMock, p } = run(() => new Response(okBody()), input(3) as never);
+    await p;
+    const form = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData;
+    expect([...form.keys()]).toEqual([
+      "model",
+      "prompt",
+      "image[]",
+      "image[]",
+      "image[]",
+      "image[]",
+      "size",
+      "quality",
+      "n",
+      "output_format",
+      "output_compression",
+    ]);
+    expect(form.get("model")).toBe("gpt-image-2.6-flare");
+    expect(form.get("size")).toBe("1024x1536");
+    expect(form.get("quality")).toBe("medium");
+    expect(form.get("n")).toBe("1");
+    expect(form.get("output_format")).toBe("webp");
+    expect(form.get("output_compression")).toBe("75");
+    const images = form.getAll("image[]") as File[];
+    expect(images.map((f) => [f.name, f.type])).toEqual([
+      ["reference.webp", "image/webp"],
+      ["garment-1.jpg", "image/jpeg"],
+      ["garment-2.jpg", "image/jpeg"],
+      ["garment-3.jpg", "image/jpeg"],
+    ]);
+    expect(form.get("prompt")).toBe(buildRenderPrompt(["main", "outer", "shoes"]));
+  });
+
+  it("every possible prompt is built only from module constants and tells the model to ignore the person", () => {
+    const labels = Object.values(SLOT_LABELS);
+    expect(Object.keys(SLOT_LABELS).sort()).toEqual([...GARMENT_SLOTS].sort());
+    expect(RENDER_PROMPT_BASE).toMatch(/ignore any person/);
+    let count = 0;
+    const walk = (slots: ("main" | "outer" | "shoes")[]) => {
+      if (slots.length >= 1) {
+        count++;
+        const lines = buildRenderPrompt(slots).split("\n");
+        expect(lines[0]).toBe(RENDER_PROMPT_BASE);
+        expect(lines[1]).toBe("Image 1 is the character reference.");
+        slots.forEach((slot, i) =>
+          expect(lines[2 + i]).toBe(`Image ${i + 2} shows ${SLOT_LABELS[slot]}.`),
+        );
+        expect(lines).toHaveLength(2 + slots.length);
+        expect(labels.length).toBe(3);
+      }
+      if (slots.length < 4) for (const s of GARMENT_SLOTS) walk([...slots, s]);
+    };
+    walk([]);
+    expect(count).toBe(3 + 9 + 27 + 81);
+  });
+
+  it("the outgoing image size is capped: RENDER_MAX_BYTES + 4 x GARMENT_MAX_BYTES; GARMENT_MAX_BYTES equals photos.js MAX_BYTES", () => {
+    expect(GARMENT_MAX_BYTES).toBe(MAX_BYTES);
+    expect(RENDER_MAX_BYTES + 4 * GARMENT_MAX_BYTES).toBe(400 * 1024 + 8 * 1024 * 1024);
+  });
+
+  it("input checks -> bad_request with zero fetches", async () => {
+    const big = jpeg(GARMENT_MAX_BYTES + 1);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(30).fill(0)]);
+    const cases: Record<string, Record<string, unknown>> = {
+      "0 garments": { garments: [] },
+      "5 garments": input(5),
+      "non-JPEG garment": { garments: [{ bytes: png, slot: "main" }] },
+      "oversize garment": { garments: [{ bytes: big, slot: "main" }] },
+      "empty garment": { garments: [{ bytes: new Uint8Array(), slot: "main" }] },
+      "unknown slot": { garments: [{ bytes: jpeg(), slot: "hat" }] },
+      "reference PNG": { reference: { bytes: png, mimeType: "image/webp" } },
+      "reference wrong mime": { reference: { bytes: GOOD, mimeType: "image/png" } },
+      "reference too large": {
+        reference: { bytes: webp(1024, 1536, RENDER_MAX_BYTES + 1), mimeType: "image/webp" },
+      },
+      "reference missing": { reference: undefined },
+      "empty model": { model: "" },
+    };
+    for (const [name, over] of Object.entries(cases)) {
+      const { fetchMock, p } = run(() => new Response(okBody()), over);
+      expect(await p, name).toEqual({ ok: false, code: "bad_request" });
+      expect(fetchMock, name).not.toHaveBeenCalled();
+    }
+  });
+
+  it("accepts a JPEG reference", async () => {
+    const { fetchMock, p } = run(() => new Response(okBody()), {
+      reference: { bytes: jpeg(), mimeType: "image/jpeg" },
+    });
+    await p;
+    const form = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData;
+    expect((form.getAll("image[]")[0] as File).name).toBe("reference.jpg");
+  });
+});
+
+describe("openAiRenderCall response", () => {
+  it("200 with a valid 1024x1536 WebP -> ok, bytes equal the decoded fixture", async () => {
+    const out = await run(() => new Response(okBody())).p;
+    expect(out.ok).toBe(true);
+    if (out.ok) {
+      expect(Buffer.compare(out.bytes, Buffer.from(GOOD))).toBe(0);
+      expect(out.mimeType).toBe("image/webp");
+    }
+  });
+
+  it("MAX_IMAGE_RESPONSE_BYTES holds the base64 of RENDER_MAX_BYTES plus an envelope and is at most 1 MiB", () => {
+    expect(MAX_IMAGE_RESPONSE_BYTES).toBeGreaterThanOrEqual(
+      Math.ceil(RENDER_MAX_BYTES / 3) * 4 + 1024,
+    );
+    expect(MAX_IMAGE_RESPONSE_BYTES).toBeLessThanOrEqual(1024 * 1024);
+  });
+
+  it("invalid 200 bodies -> provider_bad_response", async () => {
+    const png = new Uint8Array([
+      0x89,
+      0x50,
+      0x4e,
+      0x47,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      ...new Array(40).fill(0),
+    ]);
+    const tooBig = webp(1024, 1536, RENDER_MAX_BYTES + 3);
+    const bodies: Record<string, string> = {
+      "over the response cap": "x".repeat(MAX_IMAGE_RESPONSE_BYTES + 1),
+      "non-JSON": "not json",
+      "data empty": JSON.stringify({ data: [] }),
+      "data two": JSON.stringify({ data: [{ b64_json: B64(GOOD) }, { b64_json: B64(GOOD) }] }),
+      "data not an array": JSON.stringify({ data: { b64_json: B64(GOOD) } }),
+      "missing b64_json": JSON.stringify({ data: [{ url: "https://x" }] }),
+      "b64_json not a string": okBody(123),
+      "base64 junk": okBody("!!!!" + B64(GOOD).slice(4)),
+      "base64 length % 4": okBody(B64(GOOD).replace(/=+$/, "") + "A"),
+      "decoded over RENDER_MAX_BYTES": okBody(B64(tooBig)),
+      PNG: okBody(B64(png)),
+      "JPEG when WebP was asked": okBody(B64(jpeg())),
+      "1024x1024": okBody(B64(webp(1024, 1024))),
+      "unreadable header": okBody(B64(new Uint8Array([...GOOD.slice(0, 20), 1, 2]))),
+    };
+    for (const [name, body] of Object.entries(bodies)) {
+      const out = await run(() => new Response(body)).p;
+      expect(out, name).toEqual({ ok: false, code: "provider_bad_response" });
+    }
+  });
+
+  it("error status -> mapOpenAiError (429 insufficient_quota is key_forbidden), message never read", async () => {
+    const table: [number, unknown, string][] = [
+      [401, {}, "invalid_key"],
+      [403, {}, "key_forbidden"],
+      [404, {}, "model_unavailable"],
+      [429, {}, "provider_rate_limited"],
+      [429, { error: { code: "insufficient_quota", message: "SECRET" } }, "key_forbidden"],
+      [400, { error: { code: "moderation_blocked" } }, "provider_unavailable"],
+      [500, {}, "provider_unavailable"],
+    ];
+    for (const [status, body, code] of table) {
+      const out = await run(() => new Response(JSON.stringify(body), { status })).p;
+      expect(out, `${status}`).toEqual({ ok: false, code });
+    }
+  });
+});
+
+describe("openAiRenderCall makes exactly one fetch", () => {
+  it("on 200, 400, 401, 429, 500, a network throw, a timeout and an oversize body", async () => {
+    const cases: [string, () => Response | Promise<Response>, Record<string, unknown>?][] = [
+      ["200", () => new Response(okBody())],
+      ["400", () => new Response("{}", { status: 400 })],
+      ["401", () => new Response("{}", { status: 401 })],
+      ["429", () => new Response("{}", { status: 429 })],
+      ["500", () => new Response("{}", { status: 500 })],
+      [
+        "throw",
+        () => {
+          throw new Error("network down");
+        },
+      ],
+      ["oversize", () => new Response("x".repeat(MAX_IMAGE_RESPONSE_BYTES + 1))],
+    ];
+    for (const [name, respond, over] of cases) {
+      const { fetchMock, p } = run(respond, over);
+      await p;
+      expect(fetchMock, name).toHaveBeenCalledTimes(1);
+    }
+    const t = run(
+      (_u, init) =>
+        new Promise<Response>((_res, rej) =>
+          init.signal!.addEventListener("abort", () => rej(init.signal!.reason)),
+        ),
+      { timeoutMs: 10 },
+    );
+    expect(await t.p).toEqual({ ok: false, code: "provider_unavailable" });
+    expect(t.fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("an aborted caller signal -> provider_unavailable", async () => {
+    const ctl = new AbortController();
+    const t = run(
+      (_u, init) =>
+        new Promise<Response>((_res, rej) =>
+          init.signal!.addEventListener("abort", () => rej(init.signal!.reason)),
+        ),
+      { signal: ctl.signal },
+    );
+    ctl.abort();
+    expect(await t.p).toEqual({ ok: false, code: "provider_unavailable" });
+  });
+
+  it("static: openai.js imports no drive, renders, store or db module and has no loop", () => {
+    const src = readFileSync(path.join(import.meta.dirname, "openai.js"), "utf8");
+    const imports = [...src.matchAll(/^import .* from "(.*)";$/gm)].map((m) => m[1]);
+    expect(imports.sort()).toEqual(
+      ["./imageHeader.js", "./providerErrors.js", "./readCapped.js", "./renderFiles.js"].sort(),
+    );
+    // The only loop is the garment input check; the one fetch of the edits URL is not inside a loop.
+    expect(src).not.toMatch(/\bwhile\s*\(/);
+    expect(src.match(/\bfor\s*\(/g)).toHaveLength(1);
+    expect(src.match(/await fetch\(OPENAI_EDITS_URL/g)).toHaveLength(1);
+    expect(src).not.toMatch(/console\./);
   });
 });

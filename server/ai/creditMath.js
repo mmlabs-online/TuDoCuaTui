@@ -3,7 +3,12 @@
 import { vnToday } from "../validate.js";
 
 /** D53 prices. Price-0 actions (cached result, existing chibi) never reserve. */
-export const CREDIT_PRICES = Object.freeze({ photo_fill: 1, suggest: 1, sticker: 10 });
+export const CREDIT_PRICES = Object.freeze({
+  photo_fill: 1,
+  suggest: 1,
+  sticker: 10,
+  outfit_render: 13,
+});
 
 /** How long a reserved op counts before it is treated as abandoned. */
 export const RESERVATION_TTL_MS = 10 * 60_000;

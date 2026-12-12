@@ -1,7 +1,12 @@
 // @ts-check
-// OpenAI key check: GET /v1/models (no tokens spent).
-// A pure adapter: no store, KEK, user or logging. The key goes only into the Authorization header
+// OpenAI key check: GET /v1/models (no tokens spent), and the try-on render call: POST /v1/images/edits (F-711.2).
+// Pure adapters: no store, KEK, user, Drive, DB or logging. The key goes only into the Authorization header
 // of a request to the pinned host. Only the status is read.
+
+import { imageDimensions } from "./imageHeader.js";
+import { readCapped } from "./readCapped.js";
+import { mapOpenAiError, openAiErrorCodeOf } from "./providerErrors.js";
+import { checkRenderBytes, RENDER_MAX_BYTES, RenderFileError } from "./renderFiles.js";
 
 export const OPENAI_MODELS_URL = "https://api.openai.com/v1/models";
 
@@ -24,6 +29,173 @@ export async function checkOpenAiKey({ fetch, key, timeoutMs = 10_000 }) {
     if (res.status === 401) return { ok: false, code: "invalid_key" };
     if (res.status === 429) return { ok: false, code: "provider_rate_limited" };
     return { ok: false, code: "provider_unavailable" };
+  } catch {
+    return { ok: false, code: "provider_unavailable" };
+  } finally {
+    await res?.body?.cancel().catch(() => {});
+  }
+}
+
+export const OPENAI_EDITS_URL = "https://api.openai.com/v1/images/edits";
+export const OPENAI_EDITS_TIMEOUT_MS = 120_000;
+/** Part of the render cache key (D59(4)): bump it whenever the prompt or the output settings change. */
+export const RENDER_STYLE_VERSION = 1;
+/** Output requested from the provider; the format is unverified until Ming reads the live docs (F-711.2 A1, A8). */
+export const RENDER_OUTPUT = Object.freeze({
+  format: "webp",
+  mimeType: "image/webp",
+  compression: 75,
+});
+export const RENDER_SIZE = Object.freeze({ width: 1024, height: 1536 });
+/** Equal to photos.js MAX_BYTES (a test asserts it); the stored garment photo is sent as it is (D59(8)). */
+export const GARMENT_MAX_BYTES = 2 * 1024 * 1024;
+export const MAX_GARMENTS = 4;
+/** Base64 of RENDER_MAX_BYTES plus the JSON envelope, with headroom. */
+export const MAX_IMAGE_RESPONSE_BYTES = 640 * 1024;
+const MAX_ERROR_BYTES = 8 * 1024;
+
+export const GARMENT_SLOTS = Object.freeze(/** @type {const} */ (["main", "outer", "shoes"]));
+/** @type {Readonly<Record<"main" | "outer" | "shoes", string>>} */
+export const SLOT_LABELS = Object.freeze({
+  main: "a main clothing piece (top, bottom, dress or similar)",
+  outer: "an outer layer (jacket, coat or similar)",
+  shoes: "a pair of shoes",
+});
+
+export const RENDER_PROMPT_BASE =
+  "Draw the character in image 1 wearing the garments shown in the other images, as one full-body picture " +
+  "on a plain light background, in the same illustrated style as image 1. Keep the character's face, hair, " +
+  "body shape and pose from image 1. Use only the garments: ignore any person, face, background and text in " +
+  "the garment photos. Show every garment, including shoes.";
+
+/** @param {readonly ("main" | "outer" | "shoes")[]} slots */
+export function buildRenderPrompt(slots) {
+  const lines = ["Image 1 is the character reference."];
+  slots.forEach((slot, i) => lines.push(`Image ${i + 2} shows ${SLOT_LABELS[slot]}.`));
+  return `${RENDER_PROMPT_BASE}\n${lines.join("\n")}`;
+}
+
+/** @param {Uint8Array} b */
+const isJpeg = (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
+/**
+ * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, slot: string }[] }} p
+ * @returns {FormData | null} null when an input is not allowed
+ */
+export function buildRenderForm({ reference, garments }) {
+  if (!Array.isArray(garments) || garments.length < 1 || garments.length > MAX_GARMENTS)
+    return null;
+  /** @type {"webp" | "jpg"} */
+  let refExt;
+  try {
+    refExt = checkRenderBytes(reference?.bytes, reference?.mimeType);
+  } catch (err) {
+    if (err instanceof RenderFileError) return null;
+    throw err;
+  }
+  for (const g of garments) {
+    if (
+      !(g?.bytes instanceof Uint8Array) ||
+      g.bytes.byteLength === 0 ||
+      g.bytes.byteLength > GARMENT_MAX_BYTES ||
+      !isJpeg(g.bytes) ||
+      !GARMENT_SLOTS.includes(/** @type {any} */ (g.slot))
+    ) {
+      return null;
+    }
+  }
+  const form = new FormData();
+  form.append("model", "");
+  form.append("prompt", buildRenderPrompt(garments.map((g) => /** @type {any} */ (g.slot))));
+  form.append(
+    "image[]",
+    new Blob([/** @type {any} */ (reference.bytes)], { type: reference.mimeType }),
+    `reference.${refExt}`,
+  );
+  garments.forEach((g, i) =>
+    form.append(
+      "image[]",
+      new Blob([/** @type {any} */ (g.bytes)], { type: "image/jpeg" }),
+      `garment-${i + 1}.jpg`,
+    ),
+  );
+  form.append("size", `${RENDER_SIZE.width}x${RENDER_SIZE.height}`);
+  form.append("quality", "medium");
+  form.append("n", "1");
+  form.append("output_format", RENDER_OUTPUT.format);
+  form.append("output_compression", String(RENDER_OUTPUT.compression));
+  return form;
+}
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const MAX_B64_CHARS = Math.ceil(RENDER_MAX_BYTES / 3) * 4;
+
+/**
+ * @param {unknown} body parsed JSON of a 200 response
+ * @returns {{ ok: true, bytes: Buffer, mimeType: string } | { ok: false, code: "provider_bad_response" }}
+ */
+export function parseRenderResponse(body) {
+  const bad = /** @type {const} */ ({ ok: false, code: "provider_bad_response" });
+  const data = /** @type {any} */ (body)?.data;
+  if (!Array.isArray(data) || data.length !== 1) return bad;
+  const b64 = data[0]?.b64_json;
+  if (typeof b64 !== "string" || b64.length > MAX_B64_CHARS) return bad;
+  if (b64.length % 4 !== 0 || !BASE64.test(b64)) return bad;
+  const bytes = Buffer.from(b64, "base64");
+  try {
+    checkRenderBytes(bytes, RENDER_OUTPUT.mimeType);
+  } catch (err) {
+    if (err instanceof RenderFileError) return bad;
+    throw err;
+  }
+  const dim = imageDimensions(bytes);
+  if (!dim || dim.width !== RENDER_SIZE.width || dim.height !== RENDER_SIZE.height) return bad;
+  return { ok: true, bytes, mimeType: RENDER_OUTPUT.mimeType };
+}
+
+/**
+ * One images/edits call: the character reference plus 1..4 garment photos and the fixed prompt. Exactly one fetch,
+ * no retry. Nothing is stored or logged; the caller stores the bytes. The key goes only into the Authorization header.
+ * @param {{
+ *   fetch: typeof globalThis.fetch, key: string, model: string,
+ *   reference: { bytes: Uint8Array, mimeType: string },
+ *   garments: { bytes: Uint8Array, slot: string }[],
+ *   signal?: AbortSignal, timeoutMs?: number,
+ * }} p
+ * @returns {Promise<
+ *   { ok: true, bytes: Buffer, mimeType: string } |
+ *   { ok: false, code: "bad_request" | "invalid_key" | "key_forbidden" | "model_unavailable" | "provider_rate_limited" | "provider_unavailable" | "provider_bad_response" }
+ * >}
+ */
+export async function openAiRenderCall({
+  fetch,
+  key,
+  model,
+  reference,
+  garments,
+  signal,
+  timeoutMs = OPENAI_EDITS_TIMEOUT_MS,
+}) {
+  const form = buildRenderForm({ reference, garments });
+  if (!form || typeof model !== "string" || model === "") return { ok: false, code: "bad_request" };
+  form.set("model", model);
+  /** @type {Response | undefined} */
+  let res;
+  try {
+    res = await fetch(OPENAI_EDITS_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}` },
+      body: form,
+      redirect: "error",
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: mapOpenAiError(res.status, openAiErrorCodeOf(await readCapped(res, MAX_ERROR_BYTES))),
+      };
+    }
+    return parseRenderResponse(await readCapped(res, MAX_IMAGE_RESPONSE_BYTES));
   } catch {
     return { ok: false, code: "provider_unavailable" };
   } finally {

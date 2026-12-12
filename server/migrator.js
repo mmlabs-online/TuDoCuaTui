@@ -114,6 +114,7 @@ const CREDIT_LEDGER_VERSION = "20261122120000";
 const SPEND_METER_VERSION = "20261122140000";
 const APP_KEYS_VERSION = "20261122160000";
 const SUGGEST_CACHE_VERSION = "20261201120000";
+const TRYON_RENDERS_VERSION = "20261212120000";
 /** Table -> the first migration version from which the guard applies to it. */
 const RLS_TABLES = Object.freeze({
   locations: RLS_VERSION,
@@ -127,6 +128,7 @@ const RLS_TABLES = Object.freeze({
   ai_spend_ops: SPEND_METER_VERSION,
   ai_app_keys: APP_KEYS_VERSION,
   suggest_cache: SUGGEST_CACHE_VERSION,
+  tryon_renders: TRYON_RENDERS_VERSION,
 });
 
 /**

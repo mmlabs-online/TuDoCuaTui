@@ -252,7 +252,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     try {
       await runMigrations({ connectionString: other.url, dir: realDir, ownerSub: OWNER });
       for (const url of [db.url, other.url]) {
-        expect((await query(url, "select version from schema_migrations")).length).toBe(15);
+        expect((await query(url, "select version from schema_migrations")).length).toBe(17);
         expect(
           (
             await query(
@@ -620,6 +620,8 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     const CREDIT_ADMIN = "20261123120000_credit_admin.sql";
     const SUGGEST_CACHE = "20261201120000_suggest_cache.sql";
     const PURGE_BYOK = "20261207120000_ai_settings_purge_byok.sql";
+    const TRYON = "20261212120000_tryon_renders.sql";
+    const RENDER_KIND = "20261212130000_outfit_render_kind.sql";
     const CREDIT_TABLES = ["credit_grants", "credit_ops", "credit_settings"];
     const uid = (n: number) => `0190a6f2-7c3e-7b8a-9d4e-${String(n).padStart(12, "0")}`;
     const [U1, U2, U3, U4, NEW_USER] = [uid(1), uid(2), uid(3), uid(4), uid(5)];
@@ -637,6 +639,8 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await unlink(path.join(dir, CREDIT_ADMIN)).catch(() => {});
       await unlink(path.join(dir, SUGGEST_CACHE)).catch(() => {});
       await unlink(path.join(dir, PURGE_BYOK)).catch(() => {});
+      await unlink(path.join(dir, TRYON)).catch(() => {});
+      await unlink(path.join(dir, RENDER_KIND)).catch(() => {});
       if (extra) await writeFile(path.join(dir, extra[0]), extra[1]);
       return dir;
     }
@@ -697,9 +701,17 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
           "ai_spend_ops",
           "ai_app_keys",
           "suggest_cache",
+          "tryon_renders",
         ]),
       ).toEqual(
-        [...TABLES, ...CREDIT_TABLES, "ai_spend_ops", "ai_app_keys", "suggest_cache"]
+        [
+          ...TABLES,
+          ...CREDIT_TABLES,
+          "ai_spend_ops",
+          "ai_app_keys",
+          "suggest_cache",
+          "tryon_renders",
+        ]
           .sort()
           .map((t) => `${t}:true:true`),
       );
@@ -730,6 +742,8 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await cp(path.join(realDir, CREDIT_ADMIN), path.join(dir, CREDIT_ADMIN));
       await cp(path.join(realDir, SUGGEST_CACHE), path.join(dir, SUGGEST_CACHE));
       await cp(path.join(realDir, PURGE_BYOK), path.join(dir, PURGE_BYOK));
+      await cp(path.join(realDir, TRYON), path.join(dir, TRYON));
+      await cp(path.join(realDir, RENDER_KIND), path.join(dir, RENDER_KIND));
       const err = await run(dir).catch((e) => e);
       expect(err).toBeInstanceOf(MigrationError);
       expect(err.message).toMatch(/row level security not forced on credit_ops/);
@@ -783,6 +797,22 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       expect(err.message).toMatch(/row level security not forced on suggest_cache/);
       expect(await versions()).not.toContain("29991231235959");
       expect(await forced(db.url, ["suggest_cache"])).toEqual(["suggest_cache:true:true"]);
+    });
+
+    it("a later file that leaves tryon_renders unforced fails the guard and rolls back", async () => {
+      await run(realDir);
+      const dir = await mkdtemp(path.join(tmpdir(), "tudo-mig-"));
+      tmpDirs.push(dir);
+      await cp(realDir, dir, { recursive: true });
+      await writeFile(
+        path.join(dir, "29991231235959_extra.sql"),
+        "alter table tryon_renders no force row level security;",
+      );
+      const err = await run(dir).catch((e) => e);
+      expect(err).toBeInstanceOf(MigrationError);
+      expect(err.message).toMatch(/row level security not forced on tryon_renders/);
+      expect(await versions()).not.toContain("29991231235959");
+      expect(await forced(db.url, ["tryon_renders"])).toEqual(["tryon_renders:true:true"]);
     });
   });
 });

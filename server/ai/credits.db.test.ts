@@ -209,6 +209,16 @@ describe.skipIf(!dbAvailable)("credit ledger (real Postgres, owner role)", () =>
       ]);
     });
 
+    it("reserve with kind outfit_render succeeds and debits 13 (F-711.2 migration)", async () => {
+      await grant(OWNER_A, "monthly", 20, { period: PERIOD });
+      expect(await ledger().reserve(OWNER_A, "r1", "outfit_render")).toMatchObject({
+        status: "reserved",
+      });
+      expect(await rows("select kind, credits from credit_ops")).toEqual([
+        { kind: "outfit_render", credits: 13 },
+      ]);
+    });
+
     it("6 parallel reserves with the same opKey -> one row; one 'reserved', five 'replay' of that op", async () => {
       const res = await Promise.all(
         Array.from({ length: 6 }, () => ledger().reserve(OWNER_A, "same", "photo_fill")),

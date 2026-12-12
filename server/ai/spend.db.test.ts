@@ -76,6 +76,18 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     });
   });
 
+  it("reserve with kind outfit_render inserts a reserved row (F-711.2 migration)", async () => {
+    const res = await meter().reserve({
+      provider: "openai",
+      model: "gpt-image-2.6-flare",
+      kind: "outfit_render",
+    });
+    expect(res.status).toBe("reserved");
+    expect(await rows("select kind, provider, state from ai_spend_ops")).toEqual([
+      { kind: "outfit_render", provider: "openai", state: "reserved" },
+    ]);
+  });
+
   it("8 parallel reserves (pool max 5) with room for exactly 3 estimates -> exactly 3 reserved, 5 cap_reached", async () => {
     const est = estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest")!;
     const preloaded = MONTHLY_CAP_MICRO_USD - 3 * est;

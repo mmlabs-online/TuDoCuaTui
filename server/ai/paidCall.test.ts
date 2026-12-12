@@ -4,6 +4,7 @@ import { BODY_TIMEOUTS } from "../photos.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
+import { OPENAI_EDITS_TIMEOUT_MS } from "./openai.js";
 import {
   hashBytes,
   hashJson,
@@ -13,7 +14,7 @@ import {
   runPaidCall,
   settleOutcome,
 } from "./paidCall.js";
-import { SHARED_TEXT } from "./shared.js";
+import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 
 describe("mapReserve", () => {
   it("insufficient->402 credits_exhausted, welcome_pending->402 welcome_pending, op_key_mismatch->400 bad_request", () => {
@@ -115,6 +116,15 @@ describe("price and timeout invariants", () => {
     expect(SHARED_TEXT).toEqual({ provider: "gemini", model: "gemini-3.5-flash-lite" });
   });
 
+  it("outfit_render costs 13 credits (D59(5))", () => {
+    expect(CREDIT_PRICES.outfit_render).toBe(13);
+    expect(SHARED_IMAGE).toEqual({ provider: "openai", model: "gpt-image-2.6-flare" });
+  });
+
+  it("the render call timeout plus the body read is below RESERVATION_TTL_MS", () => {
+    expect(OPENAI_EDITS_TIMEOUT_MS + BODY_TIMEOUTS.totalMs).toBeLessThan(RESERVATION_TTL_MS);
+  });
+
   it("body and provider timeouts are below RESERVATION_TTL_MS", () => {
     // gemini.js defaults: 45 s photo fill, 30 s suggest; the body read comes first for a photo fill.
     expect(BODY_TIMEOUTS.totalMs + 45_000 + 30_000).toBeLessThan(RESERVATION_TTL_MS);
@@ -125,7 +135,13 @@ function fakeRes() {
   const out = { status: 0, body: null as unknown, headers: {} as Record<string, string> };
   const res = {
     destroyed: false,
-    once() {},
+    listeners: [] as (() => void)[],
+    once(_event: string, fn: () => void) {
+      this.listeners.push(fn);
+    },
+    emitClose() {
+      this.listeners.forEach((fn) => fn());
+    },
     writeHead(status: number, headers: Record<string, string>) {
       out.status = status;
       out.headers = headers;
@@ -141,15 +157,21 @@ function setup(
   o: {
     credits?: ReturnType<typeof fakeCredits>;
     spend?: ReturnType<typeof fakeSpend>;
-    call?: () => Promise<{ ok: true; result: unknown } | { ok: false; code: string }>;
+    call?: (p: {
+      key: string;
+      model: string;
+      signal: AbortSignal;
+    }) => Promise<{ ok: true; result: unknown } | { ok: false; code: string }>;
     input?: () => Promise<any>;
     commitStatus?: string;
+    kind?: "photo_fill" | "suggest" | "outfit_render";
+    appKeys?: ReturnType<typeof fakeAppKeys>;
     onCommitted?: (result: unknown) => Promise<void>;
   } = {},
 ) {
   const credits = o.credits ?? fakeCredits({ balance: 5 });
   const spend = o.spend ?? fakeSpend();
-  const appKeys = fakeAppKeys();
+  const appKeys = o.appKeys ?? fakeAppKeys();
   const { res, out } = fakeRes();
   const logs: Record<string, unknown>[] = [];
   const answers: [string, number, string][] = [];
@@ -161,7 +183,7 @@ function setup(
       ai: { credits, spend, appKeys } as never,
       userId: "u1",
       opKey,
-      kind: "photo_fill",
+      kind: o.kind ?? "photo_fill",
       res: res as never,
       log: (e) => logs.push(e),
       id: "req",
@@ -322,5 +344,106 @@ describe("onCommitted hook (F-707.3)", () => {
       code: "08006",
     });
     expect(JSON.stringify(t.logs)).not.toContain("secret-result-text");
+  });
+});
+
+describe("per-kind provider target (F-711.2)", () => {
+  it("photo_fill and suggest: open gemini, reserve spend on SHARED_TEXT, call with SHARED_TEXT.model", async () => {
+    for (const kind of ["photo_fill", "suggest"] as const) {
+      let model = "";
+      const t = setup({
+        kind,
+        call: async (p) => {
+          model = p.model;
+          return { ok: true, result: {} };
+        },
+      });
+      await t.run();
+      expect(t.appKeys.calls).toEqual(["gemini"]);
+      expect(t.spend.reserves).toEqual([{ provider: "gemini", model: SHARED_TEXT.model, kind }]);
+      expect(model).toBe(SHARED_TEXT.model);
+      expect(t.credits.log).toEqual([`reserve:${kind}`, "commit"]);
+    }
+  });
+
+  it("outfit_render: open openai, reserve spend on SHARED_IMAGE, call with SHARED_IMAGE.model, 13 credits", async () => {
+    let model = "";
+    const t = setup({
+      kind: "outfit_render",
+      credits: fakeCredits({ balance: 20 }),
+      call: async (p) => {
+        model = p.model;
+        return { ok: true, result: { renderId: "r" } };
+      },
+    });
+    await t.run();
+    expect(t.appKeys.calls).toEqual(["openai"]);
+    expect(t.spend.reserves).toEqual([
+      { provider: "openai", model: SHARED_IMAGE.model, kind: "outfit_render" },
+    ]);
+    expect(model).toBe(SHARED_IMAGE.model);
+    expect(t.credits.log).toEqual(["reserve:outfit_render", "commit"]);
+    expect(t.credits.state.balance).toBe(7);
+  });
+
+  it("photo_fill: client close during the call aborts the signal; outfit_render: it does not, and the result is committed", async () => {
+    for (const [kind, aborted] of [
+      ["photo_fill", true],
+      ["outfit_render", false],
+    ] as const) {
+      let signal: AbortSignal | undefined;
+      const t = setup({
+        kind,
+        credits: fakeCredits({ balance: 20 }),
+        call: async (p) => {
+          signal = p.signal;
+          (t.res as any).emitClose();
+          return { ok: true, result: { done: true } };
+        },
+      });
+      await t.run();
+      expect(signal?.aborted, kind).toBe(aborted);
+      expect(t.credits.ops.get("u1:k1"), kind).toMatchObject({ state: "committed" });
+    }
+  });
+
+  it("outfit_render with spend reserve 'unpriced' -> 503 server_misconfigured, call never invoked, credits refunded", async () => {
+    let called = 0;
+    const t = setup({
+      kind: "outfit_render",
+      credits: fakeCredits({ balance: 20 }),
+      spend: fakeSpend({ unpriced: true }),
+      call: async () => {
+        called++;
+        return { ok: true, result: {} };
+      },
+    });
+    await t.run();
+    expect(called).toBe(0);
+    expect(t.answers).toEqual([["fail", 503, "server_misconfigured"]]);
+    expect(t.credits.state.balance).toBe(20);
+  });
+
+  it("outfit_render with the openai key not configured -> 409, no credit reserve, no call", async () => {
+    let called = 0;
+    const t = setup({
+      kind: "outfit_render",
+      appKeys: fakeAppKeys({ key: null }),
+      call: async () => {
+        called++;
+        return { ok: true, result: {} };
+      },
+    });
+    await t.run();
+    expect(t.answers).toEqual([["fail", 409, "not_configured"]]);
+    expect(t.credits.log).toEqual([]);
+    expect(called).toBe(0);
+  });
+
+  it("an unknown kind throws before the shared key is opened", async () => {
+    const t = setup({ kind: "toString" as never });
+    await expect(t.run()).rejects.toThrow("unknown kind");
+    expect(t.appKeys.calls).toEqual([]);
+    expect(t.credits.log).toEqual([]);
   });
 });

@@ -115,7 +115,7 @@ describe.skipIf(!dbAvailable)("photo quotas (real Postgres)", () => {
     await db?.drop();
   });
   beforeEach(async () => {
-    await pool.query("truncate wear_logs, item_photos, items, locations cascade");
+    await pool.query("truncate wear_logs, item_photos, items, locations, tryon_renders cascade");
     fake.files.clear();
     fake.requests.length = 0;
     statements = [];
@@ -138,6 +138,20 @@ describe.skipIf(!dbAvailable)("photo quotas (real Postgres)", () => {
     expect([r.status, await code(r)]).toEqual([409, "photo_quota_exceeded"]);
     expect(creates()).toEqual([]);
     expect(await rows("a")).toHaveLength(2);
+  });
+
+  it("render rows do not count toward the stored cap (F-711.1)", async () => {
+    for (const n of [1, 2, 3]) {
+      await pool.query(
+        `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model, drive_file_id, mime_type, bytes, ready_at)
+         values ($1, $2, 'ready', array[$3::uuid], 'char_1', 1, 'model-1', $4, 'image/webp', 1000, now())`,
+        [OWNER_A, String(n).repeat(64), uuid(900 + n), `renderFile${n}0000`],
+      );
+    }
+    const base = await start({ storedMax: 1, dailyMax: 100, windowMs: WINDOW });
+    await mkItem(base, "a", 1);
+    expect((await putPhoto(base, "a", 1)).status).toBe(200);
+    expect(await rows("a")).toHaveLength(1);
   });
 
   it("at the stored cap a replace on an item that has a photo -> 200, count unchanged, old Drive file deleted", async () => {

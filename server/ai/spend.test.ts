@@ -95,9 +95,16 @@ describe("spend meter (no database)", () => {
 
   it("migration kind check lists exactly Object.keys(KIND_CEILINGS)", () => {
     const dir = path.join(root, "db/migrations");
-    const file = readdirSync(dir).find((f) => f.endsWith("_ai_spend_meter.sql"));
+    // The effective list: the latest migration that re-adds the check, else the original table.
+    const files = readdirSync(dir).sort();
+    const file =
+      files
+        .filter((f) =>
+          /add constraint ai_spend_ops_kind_check/.test(readFileSync(path.join(dir, f), "utf8")),
+        )
+        .at(-1) ?? files.find((f) => f.endsWith("_ai_spend_meter.sql"));
     expect(file).toBeDefined();
-    const sql = readFileSync(path.join(dir, file as string), "utf8");
+    const sql = readFileSync(path.join(dir, file as string), "utf8").replace(/^--.*$/gm, "");
     const m = /check \(kind in \(([^)]*)\)\)/.exec(sql);
     expect(m).not.toBeNull();
     const kinds = (m as RegExpExecArray)[1].split(",").map((s) => s.trim().replace(/^'|'$/g, ""));

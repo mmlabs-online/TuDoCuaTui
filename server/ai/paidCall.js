@@ -1,5 +1,6 @@
 // @ts-check
-// The one paid-call runner for tag-photo and suggest-outfits (F-706.4, D52, D53, D54).
+// The one paid-call runner for tag-photo, suggest-outfits and outfit renders (F-706.4, F-711.2, D52, D53, D54).
+// Each kind has its provider and model in KIND_TARGET; a kind that is not there throws before any I/O.
 // Order: Idempotency-Key -> shared key -> credit reserve (replay answers here) -> spend reserve (the cap) ->
 // input -> provider call -> settle spend -> commit or refund. Every ledger and meter call is its own short
 // transaction, so no transaction spans the provider call. Credits are refunded on any failure; a failed call's
@@ -9,7 +10,17 @@ import { createHash } from "node:crypto";
 import { sendJson } from "../http.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { isValidOpKey } from "./credits.js";
-import { SHARED_TEXT } from "./shared.js";
+import { KIND_TARGET } from "./shared.js";
+
+/**
+ * Whether a client disconnect aborts the provider call. A render is paid and replayable once committed, so it runs
+ * to completion even when the client leaves (F-711.2); the text kinds keep aborting.
+ */
+const ABORT_ON_CLIENT_CLOSE = Object.freeze({
+  photo_fill: true,
+  suggest: true,
+  outfit_render: false,
+});
 
 /** @param {Buffer | Uint8Array} bytes @returns {string} sha256 as lowercase hex */
 export const hashBytes = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -68,7 +79,7 @@ export function settleOutcome(code) {
 /**
  * @typedef {{ ok: true, hash: string, input: any } | { ok: false, status: number, code: string, close?: boolean }} PaidInput
  * @typedef {{
- *   ai: import("./routes.js").AiContext, userId: string, opKey: string, kind: "photo_fill" | "suggest",
+ *   ai: import("./routes.js").AiContext, userId: string, opKey: string, kind: "photo_fill" | "suggest" | "outfit_render",
  *   res: import("node:http").ServerResponse,
  *   log: (entry: Record<string, unknown>) => void, id: string,
  *   unread: () => boolean,
@@ -89,12 +100,14 @@ export function settleOutcome(code) {
 export async function runPaidCall(s) {
   const { ai, userId, opKey, kind, res } = s;
   const { credits, spend, appKeys } = ai;
+  if (!Object.hasOwn(KIND_TARGET, kind)) throw new Error("unknown kind");
+  const target = KIND_TARGET[kind];
   /** @param {number} status @param {string} code @param {Record<string, string>} [headers] */
   const stop = (status, code, headers) =>
     s.unread() ? s.reject(status, code, headers) : s.fail(status, code, headers);
   if (!credits || !spend || !appKeys) return stop(503, "db_unavailable");
 
-  const k = await appKeys.open(SHARED_TEXT.provider);
+  const k = await appKeys.open(target.provider);
   if (!k.ok) return stop(k.status, k.code);
   const r = await credits.reserve(userId, opKey, kind);
   const bad = mapReserve(r);
@@ -131,8 +144,8 @@ export async function runPaidCall(s) {
   };
   try {
     const sp = await spend.reserve({
-      provider: SHARED_TEXT.provider,
-      model: SHARED_TEXT.model,
+      provider: target.provider,
+      model: target.model,
       kind,
     });
     if (sp.status !== "reserved") {
@@ -152,10 +165,10 @@ export async function runPaidCall(s) {
       return s.fail(408, "request_timeout");
     }
     const ctl = new AbortController();
-    res.once("close", () => ctl.abort());
+    if (ABORT_ON_CLIENT_CLOSE[kind]) res.once("close", () => ctl.abort());
     const out = await s.call({
       key: k.key,
-      model: SHARED_TEXT.model,
+      model: target.model,
       input: input.input,
       signal: ctl.signal,
     });
