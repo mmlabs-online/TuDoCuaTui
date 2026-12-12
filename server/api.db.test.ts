@@ -9,7 +9,7 @@ import { createPool } from "./db.js";
 import { createDriveClient, DriveError } from "./drive.js";
 import { saveItem } from "./items.js";
 import { runMigrations } from "./migrator.js";
-import { fakeConfig, startFakeDrive } from "./test/fake-drive.js";
+import { FAKE, fakeConfig, startFakeDrive } from "./test/fake-drive.js";
 import { createTestDb, dbAvailable, type TestDb } from "./test/pg.js";
 import { CATEGORIES, DEPRECATED_CATEGORIES, SEASONS, STATUSES } from "./validate.js";
 import { fixedAuth, headerAuth, OWNER_A, OWNER_B } from "./test/auth.js";
@@ -396,7 +396,7 @@ describe.skipIf(!dbAvailable)("/api photos with real Postgres and a fake Drive",
   });
   beforeEach(async () => {
     await pool.query("drop trigger if exists fail_photo_insert on item_photos");
-    await pool.query("truncate wear_logs, item_photos, items, locations cascade");
+    await pool.query("truncate wear_logs, item_photos, items, locations, tryon_renders cascade");
     fake.files.clear();
     fake.dirs.clear();
     fake.requests.length = 0;
@@ -788,6 +788,178 @@ describe.skipIf(!dbAvailable)("/api photos with real Postgres and a fake Drive",
     const photoId = await primaryId();
     fake.hang.add("media");
     expect((await getPhoto(photoId)).status).toBe(502);
+  });
+
+  let renderKey = 0;
+  /** A render row (and, when ready, its Drive file) as the admin pool would leave it; returns the render id. */
+  const seedRender = async (
+    photoIds: string[],
+    state: "ready" | "pending" = "ready",
+    mime = "image/webp",
+  ) => {
+    const n = ++renderKey;
+    const driveId = state === "ready" ? `fakerender${String(n).padStart(6, "0")}` : null;
+    const key = String(n).padStart(64, "0");
+    const { rows } = await pool.query(
+      `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model,
+         drive_file_id, mime_type, bytes, claim_expires_at, ready_at)
+       values ($1, $2, $3, $4::uuid[], 'char_1', 1, 'model-1', $5, $6, $7,
+         ${state === "pending" ? "now() + interval '5 minutes'" : "null"}, ${state === "ready" ? "now()" : "null"})
+       returning id`,
+      [OWNER_A, key, state, photoIds, driveId, driveId ? mime : null, driveId ? 6 : null],
+    );
+    if (driveId) {
+      fake.files.set(driveId, {
+        bytes: Buffer.from("render"),
+        meta: {
+          mimeType: "text/html",
+          parents: [FAKE.folderId],
+          appProperties: { app: "tudo-render", renderId: rows[0].id, userId: OWNER_A },
+        },
+      });
+    }
+    return { id: rows[0].id as string, driveId: driveId as string };
+  };
+  const renderIds = async () =>
+    (await pool.query("select id from tryon_renders")).rows.map((r) => r.id as string);
+  const getRender = (id: string, headers: Record<string, string> = {}): Promise<Res> =>
+    fetch(`${base}/api/renders/${id}`, { headers });
+
+  it("GET render streams the stored bytes with fixed headers (webp and jpeg)", async () => {
+    await mkItem(uuid(1));
+    await putPhoto(uuid(1));
+    const photoId = await primaryId();
+    for (const mime of ["image/webp", "image/jpeg"]) {
+      const r = await seedRender([photoId], "ready", mime);
+      logs = [];
+      const res = await getRender(r.id);
+      expect(res.status).toBe(200);
+      expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("render");
+      const h = Object.fromEntries(res.headers);
+      expect(h).toMatchObject({
+        "content-type": mime,
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "content-disposition": "inline",
+        "cache-control": "private, no-cache",
+        etag: `"${r.id}"`,
+        "cross-origin-resource-policy": "same-origin",
+        "content-length": "6",
+      });
+      const { etag, ...others } = h;
+      const wire = JSON.stringify(others) + JSON.stringify(logs);
+      for (const secret of [r.driveId, "googleapis", "fake-access-token", r.id]) {
+        expect(wire).not.toContain(secret);
+      }
+    }
+  });
+
+  it("GET render: pending row, unknown id and a deleted (replayed) id -> 404 not_found with the same body; no Drive media request", async () => {
+    await mkItem(uuid(1));
+    await putPhoto(uuid(1));
+    const photoId = await primaryId();
+    const pending = await seedRender([photoId], "pending");
+    const gone = await seedRender([photoId]);
+    await pool.query("delete from tryon_renders where id = $1", [gone.id]);
+    fake.requests.length = 0;
+    for (const id of [pending.id, uuid(9), gone.id]) {
+      const res = await getRender(id);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: { code: "not_found" } });
+    }
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("GET render: If-None-Match -> 304 for the owner, no Drive media request; Drive not found -> 404; Drive off -> 503 photos_unavailable; POST -> 405 Allow: GET; bad uuid -> 400", async () => {
+    await mkItem(uuid(1));
+    await putPhoto(uuid(1));
+    const photoId = await primaryId();
+    const r = await seedRender([photoId]);
+    fake.requests.length = 0;
+    const nm = await getRender(r.id, { "If-None-Match": `"${r.id}"` });
+    expect(nm.status).toBe(304);
+    expect(nm.headers.get("etag")).toBe(`"${r.id}"`);
+    expect(fake.requests).toEqual([]);
+    expect((await fetch(`${noDriveBase}/api/renders/${r.id}`)).status).toBe(503);
+    const post = await fetch(`${base}/api/renders/${r.id}`, { method: "POST" });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET");
+    const bad = await fetch(`${base}/api/renders/nope`);
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as any).error).toMatchObject({ code: "invalid_input", field: "id" });
+    fake.files.delete(r.driveId);
+    expect((await getRender(r.id)).status).toBe(404);
+  });
+
+  it("DELETE item deletes the renders that used its photo (row and Drive file); A's render of another outfit and B's render stay", async () => {
+    await mkItem(uuid(1));
+    await mkItem(uuid(2));
+    await putPhoto(uuid(1));
+    await putPhoto(uuid(2));
+    const [p1, p2] = (await rows()).map((r) => r.id as string);
+    const used = await seedRender([p1, p2]);
+    const other = await seedRender([p2]);
+    expect((await fetch(`${base}/api/items/${uuid(1)}`, { method: "DELETE" })).status).toBe(204);
+    expect(await renderIds()).toEqual([other.id]);
+    expect(fake.files.has(used.driveId)).toBe(false);
+    expect(fake.files.has(other.driveId)).toBe(true);
+  });
+
+  it("DELETE photo deletes the renders containing that photo id only; a stale photo id deletes no render", async () => {
+    await mkItem(uuid(1));
+    await mkItem(uuid(2));
+    await putPhoto(uuid(1));
+    await putPhoto(uuid(2));
+    const [p1, p2] = (await rows()).map((r) => r.id as string);
+    const used = await seedRender([p1, p2]);
+    const other = await seedRender([p2]);
+    expect((await delPhoto(uuid(1), base, uuid(77))).status).toBe(204);
+    expect((await renderIds()).sort()).toEqual([used.id, other.id].sort());
+    expect((await delPhoto(uuid(1), base, p1)).status).toBe(204);
+    expect(await renderIds()).toEqual([other.id]);
+    expect(fake.files.has(used.driveId)).toBe(false);
+    expect(fake.files.has(other.driveId)).toBe(true);
+  });
+
+  it("photo replace (PUT) deletes the renders of the replaced photo; the new photo id has none", async () => {
+    await mkItem(uuid(1));
+    await putPhoto(uuid(1));
+    const old = await primaryId();
+    const used = await seedRender([old]);
+    expect((await putPhoto(uuid(1), Buffer.concat([JPEG, Buffer.from("2")]))).status).toBe(200);
+    expect(await renderIds()).toEqual([]);
+    expect(fake.files.has(used.driveId)).toBe(false);
+    expect(await primaryId()).not.toBe(old);
+  });
+
+  it("render Drive delete fails -> DELETE still 204 (PUT still 200), row gone, logs render_orphan with the render id and code only", async () => {
+    await mkItem(uuid(1));
+    await putPhoto(uuid(1));
+    const first = await seedRender([await primaryId()]);
+    fake.fail.add("delete");
+    logs = [];
+    expect((await putPhoto(uuid(1), Buffer.concat([JPEG, Buffer.from("2")]))).status).toBe(200);
+    expect(await renderIds()).toEqual([]);
+    const orphans = logs.filter((l) => l.event === "render_orphan");
+    expect(orphans).toHaveLength(1);
+    expect(orphans[0].renderId).toBe(first.id);
+    expect(JSON.stringify(orphans)).not.toContain(first.driveId);
+    const second = await seedRender([await primaryId()]);
+    logs = [];
+    expect((await fetch(`${base}/api/items/${uuid(1)}`, { method: "DELETE" })).status).toBe(204);
+    expect(await renderIds()).toEqual([]);
+    expect(logs.filter((l) => l.event === "render_orphan").map((l) => l.renderId)).toEqual([
+      second.id,
+    ]);
+  });
+
+  it("a pending render row is removed by the cascade", async () => {
+    await mkItem(uuid(1));
+    await putPhoto(uuid(1));
+    const pid = await primaryId();
+    await seedRender([pid], "pending");
+    expect((await delPhoto(uuid(1), base, pid)).status).toBe(204);
+    expect(await renderIds()).toEqual([]);
   });
 
   describe("per-user subfolders (T-021)", () => {
