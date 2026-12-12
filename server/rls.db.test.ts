@@ -21,7 +21,13 @@ const ITEM_A = uuid(1);
 const ITEM_B = uuid(2);
 const TABLES = ["locations", "items", "item_photos", "wear_logs", "ai_settings"];
 const CREDIT_USER_TABLES = ["credit_grants", "credit_ops"];
-const READABLE = [...TABLES, ...CREDIT_USER_TABLES, "suggest_cache", "items_with_stats"];
+const READABLE = [
+  ...TABLES,
+  ...CREDIT_USER_TABLES,
+  "suggest_cache",
+  "tryon_renders",
+  "items_with_stats",
+];
 const CACHE_FP = "a".repeat(64);
 
 describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", () => {
@@ -49,7 +55,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
   });
   beforeEach(async () => {
     await admin.query(
-      "truncate wear_logs, item_photos, items, locations, ai_settings, credit_ops, credit_grants, ai_spend_ops, ai_app_keys, suggest_cache cascade",
+      "truncate wear_logs, item_photos, items, locations, ai_settings, credit_ops, credit_grants, ai_spend_ops, ai_app_keys, suggest_cache, tryon_renders cascade",
     );
     for (const [u, item, n] of [
       [OWNER_A, ITEM_A, "A"],
@@ -83,6 +89,11 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         `insert into suggest_cache (user_id, day, fingerprint, occasion, weather_bucket, result)
          values ($1, '2026-11-18', $2, 'none', 'c1h0r0:winter', '{"outfits":[]}')`,
         [u, CACHE_FP],
+      );
+      await admin.query(
+        `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model, claim_expires_at)
+         values ($1, $2, 'pending', array[$3::uuid], 'char_1', 1, 'model-1', now() + interval '5 minutes')`,
+        [u, CACHE_FP, n === "A" ? uuid(11) : uuid(12)],
       );
     }
     await admin.query(
@@ -293,6 +304,38 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       ).toEqual([{ result: { outfits: [] } }]);
     });
 
+    it("tryon renders (F-711.1): B cannot select A's row; insert for A -> 42501; update/delete of A's row touch 0 rows", async () => {
+      await withUser(pool, OWNER_B, async (c) => {
+        const own = await c.query("select user_id from tryon_renders where user_id = $1", [
+          OWNER_A,
+        ]);
+        expect(own.rowCount).toBe(0);
+      });
+      expect(
+        await sqlState(
+          withUser(pool, OWNER_B, (c) =>
+            c.query(
+              `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model, claim_expires_at)
+               values ($1, $2, 'pending', array[$3::uuid], 'char_1', 1, 'model-1', now() + interval '5 minutes')`,
+              [OWNER_A, "b".repeat(64), uuid(11)],
+            ),
+          ),
+        ),
+      ).toBe("42501");
+      await withUser(pool, OWNER_B, async (c) => {
+        expect(
+          (await c.query("update tryon_renders set model = 'x' where user_id = $1", [OWNER_A]))
+            .rowCount,
+        ).toBe(0);
+        expect(
+          (await c.query("delete from tryon_renders where user_id = $1", [OWNER_A])).rowCount,
+        ).toBe(0);
+      });
+      expect(
+        (await admin.query("select model from tryon_renders where user_id = $1", [OWNER_A])).rows,
+      ).toEqual([{ model: "model-1" }]);
+    });
+
     it("credit_settings: readable in any withUser transaction; insert -> 42501; update/delete touch 0 rows", async () => {
       await withUser(pool, OWNER_A, async (c) => {
         expect((await c.query("select 1 from credit_settings")).rowCount).toBe(1);
@@ -329,6 +372,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         "ai_spend_ops",
         "ai_app_keys",
         "suggest_cache",
+        "tryon_renders",
       ].sort(),
     );
     for (const x of r.rows) {
@@ -475,6 +519,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       row("items"),
       row("locations"),
       row("suggest_cache"),
+      row("tryon_renders"),
       row("wear_logs"),
     ]);
   });
@@ -485,7 +530,14 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         expect((await c.query("select 1 from item_photos")).rowCount).toBe(2);
         expect((await c.query("select 1 from credit_settings")).rowCount).toBe(1);
         expect((await c.query("select 1 from ai_spend_ops")).rowCount).toBe(0);
-        for (const t of ["items", "locations", "wear_logs", "ai_settings", ...CREDIT_USER_TABLES]) {
+        for (const t of [
+          "items",
+          "locations",
+          "wear_logs",
+          "ai_settings",
+          "tryon_renders",
+          ...CREDIT_USER_TABLES,
+        ]) {
           expect((await c.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
         }
       });
@@ -560,7 +612,14 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         expect(del.rowCount).toBe(0);
 
         // User tables read 0 rows
-        for (const t of ["items", "locations", "wear_logs", "ai_settings", ...CREDIT_USER_TABLES]) {
+        for (const t of [
+          "items",
+          "locations",
+          "wear_logs",
+          "ai_settings",
+          "tryon_renders",
+          ...CREDIT_USER_TABLES,
+        ]) {
           expect((await c.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
         }
       });
@@ -630,7 +689,14 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         expect(del.rowCount).toBe(1);
 
         // User tables read 0 rows
-        for (const t of ["items", "locations", "wear_logs", "ai_settings", ...CREDIT_USER_TABLES]) {
+        for (const t of [
+          "items",
+          "locations",
+          "wear_logs",
+          "ai_settings",
+          "tryon_renders",
+          ...CREDIT_USER_TABLES,
+        ]) {
           expect((await c.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
         }
       });

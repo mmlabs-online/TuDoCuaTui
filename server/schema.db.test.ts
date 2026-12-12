@@ -259,6 +259,7 @@ describe.skipIf(!dbAvailable)("schema (real Postgres)", () => {
         "items",
         "locations",
         "suggest_cache",
+        "tryon_renders",
         "wear_logs",
       ].map((relname) => ({ relname })),
     );
@@ -274,6 +275,7 @@ describe.skipIf(!dbAvailable)("schema (real Postgres)", () => {
         "items",
         "locations",
         "suggest_cache",
+        "tryon_renders",
         "wear_logs",
       ].map((table_name) => ({
         table_name,
