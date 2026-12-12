@@ -1,6 +1,6 @@
 # DRAFT — decision replacing D58 (for Ming, M-57)
 
-Drafted by the product-manager agent on 2026-12-11 (`/idea`). Not a decision until Ming records it in `work/decisions.md`. Bracketed parts were Ming's choices; Ming took the defaults for OQ-17 to OQ-22 on 2026-12-12 (filled in below).
+Drafted by the product-manager agent on 2026-12-11 (`/idea`). **Recorded as D59 in `work/decisions.md` on 2026-12-12**; D59 is authoritative. Bracketed parts were Ming's choices; Ming took the defaults for OQ-17 to OQ-22 on 2026-12-12 (filled in below).
 
 **AI stylist: OpenAI 3D character try-on per outfit** (replaces D58; amends D54, D56; prices under D53).
 
