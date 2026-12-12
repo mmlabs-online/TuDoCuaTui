@@ -7,7 +7,7 @@ import { createPool } from "../db.js";
 import { runMigrations } from "../migrator.js";
 import { OWNER_A } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
-import { SHARED_TEXT } from "./shared.js";
+import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 import { createSpendMeter } from "./spend.js";
 import {
   estimateMicroUsd,
@@ -202,6 +202,26 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     expect(await meter().capReached(target)).toBe(true);
     expect((await meter().reserve({ ...target, kind: "photo_fill" })).status).toBe("cap_reached");
     expect(await meter().capReached({ provider: "gemini", model: "no-such-model" })).toBe(true);
+    expect(await rows("select id from ai_spend_ops")).toHaveLength(1);
+  });
+
+  it("capReached with kind outfit_render: false at CAP - est, true at CAP - est + 1 for the openai row; matches reserve; inserts no row", async () => {
+    const est = estimateMicroUsd("openai", SHARED_IMAGE.model, "outfit_render")!;
+    const target = { provider: "openai", model: SHARED_IMAGE.model, kind: "outfit_render" };
+    const preload = async (spent: number) => {
+      await admin.query("truncate ai_spend_ops cascade");
+      await admin.query(
+        `insert into ai_spend_ops (period, provider, model, kind, price_version, estimate_micro_usd, state, settled_at)
+         values ($1, 'openai', $2, 'outfit_render', $3, $4, 'charged', now())`,
+        [PERIOD, SHARED_IMAGE.model, PRICE_VERSION, spent],
+      );
+    };
+    await preload(MONTHLY_CAP_MICRO_USD - est);
+    expect(await meter().capReached(target)).toBe(false);
+    expect((await meter().reserve(target)).status).toBe("reserved");
+    await preload(MONTHLY_CAP_MICRO_USD - est + 1);
+    expect(await meter().capReached(target)).toBe(true);
+    expect((await meter().reserve(target)).status).toBe("cap_reached");
     expect(await rows("select id from ai_spend_ops")).toHaveLength(1);
   });
 

@@ -53,7 +53,7 @@ describe("credit ledger (no database)", () => {
     expect([...kinds].sort()).toEqual(Object.keys(CREDIT_PRICES).sort());
   });
 
-  it("only app.js, creditsRoute.js and paidCall.js import credits.js (F-706.4, F-706.9), and only credits.js imports creditMath.js", () => {
+  it("only app.js, creditsRoute.js and paidCall.js import credits.js (F-706.4, F-706.9), and only credits.js and renderPlan.js import creditMath.js", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
@@ -66,7 +66,12 @@ describe("credit ledger (no database)", () => {
         .map((f) => path.basename(f))
         .sort(),
     ).toEqual(["app.js", "creditsRoute.js", "paidCall.js"]);
-    expect(importers("creditMath").map((f) => path.basename(f))).toEqual(["credits.js"]);
+    // renderPlan.js reads the render price from it (F-711.5.1) and nothing else.
+    expect(
+      importers("creditMath")
+        .map((f) => path.basename(f))
+        .sort(),
+    ).toEqual(["credits.js", "renderPlan.js"]);
   });
 
   it("backup.js never mentions credit_", () => {

@@ -9,7 +9,7 @@ import { fixedAuth, OWNER_A, OWNER_B } from "../test/auth.js";
 import { fakeAppKeys, fakeCredits, fakeSpend } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
 import { importKek } from "./crypto.js";
-import { SHARED_TEXT } from "./shared.js";
+import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 
 const URL_ = "/api/ai/credits";
 const servers: http.Server[] = [];
@@ -73,7 +73,7 @@ async function start(
 const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error;
 
 describe("GET /api/ai/credits", () => {
-  it("200 shape: exact keys; balance has only period/monthly/lasting/total even with an extra ledger field; costs exactly photo_fill and suggest; no spend numbers", async () => {
+  it("200 shape: exact keys; balance has only period/monthly/lasting/total even with an extra ledger field; costs exactly photo_fill, suggest and outfit_render (13); render {provider, capReached}; no spend numbers", async () => {
     const s = await start({ credits: { extra: { leak: 1, capMicroUsd: 5 } } });
     const res = await fetch(s.base + URL_);
     expect(res.status).toBe(200);
@@ -85,8 +85,9 @@ describe("GET /api/ai/credits", () => {
         balance: { period: "2026-11", monthly: 60, lasting: 300, total: 360 },
         welcome: "approved",
         capReached: false,
-        costs: { photo_fill: 1, suggest: 1 },
+        costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
         provider: "gemini",
+        render: { provider: "openai", capReached: false },
       },
     });
     expect(JSON.stringify(body)).not.toMatch(/capMicroUsd|spentMicroUsd|remainingMicroUsd|sticker/);
@@ -107,16 +108,46 @@ describe("GET /api/ai/credits", () => {
     expect(body.credits.balance.total).toBe(60);
   });
 
-  it("capReached comes from spend.capReached, called once with the shared provider and model", async () => {
+  it("capReached comes from spend.capReached for the text provider (no kind); the image check names SHARED_IMAGE and outfit_render; no reserve", async () => {
     for (const capReached of [true, false]) {
       const s = await start({ spend: { capReached } });
       const body = (await (await fetch(s.base + URL_)).json()) as {
-        credits: { capReached: boolean };
+        credits: { capReached: boolean; render: { capReached: boolean } };
       };
       expect(body.credits.capReached).toBe(capReached);
-      expect(s.spend.capChecks).toEqual([{ provider: "gemini", model: SHARED_TEXT.model }]);
+      expect(body.credits.render.capReached).toBe(capReached);
+      expect(s.spend.capChecks).toHaveLength(2);
+      expect(s.spend.capChecks).toContainEqual({ provider: "gemini", model: SHARED_TEXT.model });
+      expect(s.spend.capChecks).toContainEqual({
+        provider: SHARED_IMAGE.provider,
+        model: SHARED_IMAGE.model,
+        kind: "outfit_render",
+      });
       expect(s.spend.reserves).toEqual([]);
     }
+  });
+
+  it("render.capReached and capReached are independent (per provider)", async () => {
+    const image = await start({ spend: { capReached: { openai: true } } });
+    const text = await start({ spend: { capReached: { gemini: true } } });
+    const get = async (s: Awaited<ReturnType<typeof start>>) =>
+      ((await (await fetch(s.base + URL_)).json()) as any).credits;
+    expect(await get(image)).toMatchObject({ capReached: false, render: { capReached: true } });
+    expect(await get(text)).toMatchObject({ capReached: true, render: { capReached: false } });
+  });
+
+  it("render.provider is openai when has('openai') is true, null when false; independent of the text provider; appKeys.open is never called", async () => {
+    const both = await start();
+    const noImage = await start({ appKeys: { has: { gemini: true, openai: false } } });
+    const noText = await start({ appKeys: { has: { gemini: false, openai: true } } });
+    const get = async (s: Awaited<ReturnType<typeof start>>) =>
+      ((await (await fetch(s.base + URL_)).json()) as any).credits;
+    expect(await get(both)).toMatchObject({ provider: "gemini", render: { provider: "openai" } });
+    expect(await get(noImage)).toMatchObject({ provider: "gemini", render: { provider: null } });
+    expect(await get(noText)).toMatchObject({ provider: null, render: { provider: "openai" } });
+    expect([...both.appKeys.hasCalls].sort()).toEqual(["gemini", "openai"]);
+    expect(both.appKeys.calls).toEqual([]);
+    expect(noImage.appKeys.calls).toEqual([]);
   });
 
   it("provider is gemini when has() is true, null when false; appKeys.open is never called", async () => {
@@ -127,7 +158,7 @@ describe("GET /api/ai/credits", () => {
         .provider;
     expect(await get(on)).toBe("gemini");
     expect(await get(off)).toBeNull();
-    expect(on.appKeys.hasCalls).toEqual(["gemini"]);
+    expect([...on.appKeys.hasCalls].sort()).toEqual(["gemini", "openai"]);
     expect(on.appKeys.calls).toEqual([]);
     expect(off.appKeys.calls).toEqual([]);
   });

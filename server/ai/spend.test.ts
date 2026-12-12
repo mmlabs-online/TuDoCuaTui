@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHARED_TEXT } from "./shared.js";
+import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 import { cheapestEstimate, createSpendMeter, USER_KINDS, wouldRefuse } from "./spend.js";
 import { estimateMicroUsd, KIND_CEILINGS, MONTHLY_CAP_MICRO_USD } from "./spendPrices.js";
 
@@ -167,5 +167,25 @@ describe("cap helpers (F-706.9)", () => {
     expect(
       await createSpendMeter(pool).capReached({ provider: "gemini", model: "no-such-model" }),
     ).toBe(true);
+  });
+
+  it("capReached with kind: unpriced -> true without the pool; unknown kind throws; without kind openai is true (why kind is needed)", async () => {
+    const pool = {
+      query: () => Promise.reject(new Error("pool touched")),
+      connect: () => Promise.reject(new Error("pool touched")),
+    };
+    const meter = createSpendMeter(pool);
+    expect(
+      await meter.capReached({
+        provider: "gemini",
+        model: SHARED_TEXT.model,
+        kind: "outfit_render",
+      }),
+    ).toBe(true);
+    await expect(
+      meter.capReached({ provider: "openai", model: SHARED_IMAGE.model, kind: "nope" }),
+    ).rejects.toThrow("unknown kind");
+    expect(await meter.capReached({ provider: "openai", model: SHARED_IMAGE.model })).toBe(true);
+    expect(estimateMicroUsd("openai", SHARED_IMAGE.model, "outfit_render")).not.toBeNull();
   });
 });
