@@ -1,0 +1,52 @@
+# F-711.6: "Xem trên nhân vật" try-on screen
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P1 |
+| Size | M |
+| Areas | ui, ux, data |
+| Gate | none |
+| Depends on | F-711.5 |
+| Needs Ming | M-57 |
+| Attempts | 0 |
+| Created | 2026-12-12 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+From a suggested outfit, let the user see it worn by their chosen character, knowing the cost before tapping.
+
+## Scope reference
+`docs/feature-list.md` E7 → "AI stylist (F-705 to F-711)" overview and F-711 (split F-711.6); OQ-17 to OQ-22 (answered with defaults by Ming 2026-12-12). Draft decision replacing D58: `work/tickets/F-705/draft-decision-M57.md` (becomes binding once Ming records it, M-57). Applies: D32 (RLS), D48 (no server image dependency), D52 (shared key), D53 (credits, cap, price table), D54/D56 (AI data handling and notice). Evidence: `work/tickets/F-705/result.md`, `security-review.md`.
+
+## Scope
+- "Xem trên nhân vật" action on a suggested outfit (F-707.4 screen), with the 13-credit cost shown before the tap and 0 when a render already exists.
+- Character picker (2 characters, choice saved per device, OQ-19).
+- One-time AI notice naming OpenAI and the render flow, accepted before the first render (wording from the decision replacing D58; OQ-18 (d): faces in photos are sent).
+- States: generating, failed (retry only by tap, same idempotency key on reconnect), out of credits, waiting for welcome approval, AI off / at cap; items not shown are listed; explicit redraw.
+- All copy in Vietnamese through the feature's copy module (R6); data only through `WardrobeRepo` (R1).
+
+## Out of scope
+- Server changes (F-711.1–F-711.5).
+- Face crop/blur (F-711.7, not scheduled).
+
+## Acceptance criteria
+- [ ] No render request is sent without an explicit tap; viewing an outfit alone sends nothing (test).
+- [ ] The cost shown before the tap matches the server (13 new, 0 cached).
+- [ ] The notice is shown once and must be accepted before the first render; it names OpenAI.
+- [ ] Each state (generating, failed, out of credits, waiting for approval, AI off/cap) renders the right copy and action (component tests).
+- [ ] Works at 390px and in dark mode (R9); copy only in the feature's copy module (R6); no direct `fetch` in components (R1).
+
+## Technical notes
+- Hotspot: the suggestion screen from F-707.4.
+- If the notice acceptance needs a server flag, that is a High path: re-gate the ticket at PLAN.
+- No user photo reaches OpenAI until Ming meets the F-711 preconditions (terms and retention checked, console cap, live price, M-58). Tickets may merge before that; the OpenAI shared key stays unset.
+
+## Test plan
+- Component tests for states, notice and cost display.
+- Manual: 390px and dark mode.
+
+## Notes / answers from Ming
+
+## Handoff
