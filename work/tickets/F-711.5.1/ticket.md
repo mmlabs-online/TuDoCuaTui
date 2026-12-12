@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture, data |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-13T00:30:00Z |
+| Claimed by | |
 | PR | — |
 
 ## Goal
@@ -43,5 +43,12 @@ Let the try-on screen show, before the tap, whether a render costs 13 credits or
 - As listed in the acceptance criteria.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier), M-66.
 
 ## Handoff
+
+### 2026-12-12 — claude — BLOCKED
+- Agent calls: planner×1 opus (consult reused from F-711.5).
+- Done: plan READY in worktree branch `claude/f711-5-1-179707488721078`. New `server/ai/renderLookup.js` (shared `resolveRender` + `GET /api/ai/render`), `renderCost` in `renderPlan.js`, credits route adds `costs.outfit_render` + `render` object, `spend.capReached` kind fix.
+- In progress / next: Ming approves the plan (M-66), then implement.
+- Gotchas: rebase expected on `server/api.js` after F-711.5 (PR #137) merges; F-711.6 must relax the `cutover.test.ts` guard on `api/ai/render` in `src/`.
