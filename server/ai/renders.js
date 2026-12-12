@@ -1,11 +1,13 @@
 // @ts-check
 // Try-on render rows (F-711.1, D59(4)): one per user and cache key, owner-only under RLS (D32). No Drive calls
 // here (see renderFiles.js) and nothing logs cache keys, photo ids or Drive ids.
-// Intended F-711.4 order (not implemented here): findRender -> credit reserve -> claimRender -> provider ->
-// storeRenderFile -> completeRender (on null or a throw, deleteRenderFiles). On provider failure: abandonRender
-// plus a refund.
+// Order used by renderRoute.js (F-711.4): loadRenderSources -> findLatestRender (a hit ends here) -> claimRender ->
+// credit reserve -> provider -> storeRenderFile -> completeRender (on null or a throw, deleteRenderFiles). Every exit
+// without a ready row ends in abandonRender; a redraw then deletes the superseded renders.
 import { withUser } from "../db.js";
 import { isUuid } from "../validate.js";
+import { getCharacterRef } from "./characterStore.js";
+import { SUGGEST_CATEGORIES } from "./outfitSuggest.js";
 import { RENDER_MAX_BYTES, RENDER_MIME_TYPES, RenderFileError } from "./renderFiles.js";
 
 /** A pending claim blocks its key this long (a live request takes seconds; a crashed one frees the key after). */
@@ -152,4 +154,87 @@ export async function deleteRender(pool, userId, renderId) {
     ),
   );
   return r.rows[0] ?? null;
+}
+
+/**
+ * The items of a render request and the character, in one read-only transaction. Only the caller's own active
+ * outfit-category items come back, each with its primary photo (null when it has none). The Drive ids stay on the
+ * server.
+ * @param {import("../items.js").Pool} pool @param {string} userId @param {string[]} itemIds @param {string} characterId
+ */
+export async function loadRenderSources(pool, userId, itemIds, characterId) {
+  return withUser(
+    pool,
+    /** @type {any} */ (userId),
+    async (c) => {
+      const r = await c.query(
+        `select i.id as item_id, i.category, p.id as photo_id, p.drive_file_id
+           from items i
+           left join item_photos p on p.item_id = i.id and p.user_id = $1 and p.is_primary
+          where i.user_id = $1 and i.id = any($2::uuid[]) and i.status = 'active' and i.category = any($3)`,
+        [userId, itemIds, SUGGEST_CATEGORIES],
+      );
+      /** @type {Map<string, { itemId: string, category: string, photoId: string | null, driveFileId: string | null }>} */
+      const byId = new Map(
+        r.rows.map((/** @type {any} */ x) => [
+          x.item_id,
+          {
+            itemId: x.item_id,
+            category: x.category,
+            photoId: x.photo_id ?? null,
+            driveFileId: x.drive_file_id ?? null,
+          },
+        ]),
+      );
+      return {
+        rows: itemIds.flatMap((id) => {
+          const row = byId.get(id);
+          return row ? [row] : [];
+        }),
+        character: await getCharacterRef(c, characterId),
+      };
+    },
+    { readOnly: true },
+  );
+}
+
+/**
+ * The newest ready render of exactly this photo set and character at any version, style or model (OQ-22: old
+ * renders stay until a redraw tap). Never returns the Drive id.
+ * @param {import("../items.js").Pool} pool @param {string} userId @param {string[]} photoIds @param {string} slug
+ */
+export async function findLatestRender(pool, userId, photoIds, slug) {
+  const r = await withUser(
+    pool,
+    /** @type {any} */ (userId),
+    (c) =>
+      c.query(
+        `select id, character_ref_id, style_version, model from tryon_renders
+          where user_id = $1 and state = 'ready' and photo_ids @> $2::uuid[] and photo_ids <@ $2::uuid[]
+            and character_ref_id ~ ('^' || $3 || '-v[0-9]+$')
+          order by ready_at desc limit 1`,
+        [userId, photoIds, slug],
+      ),
+    { readOnly: true },
+  );
+  return r.rows[0] ?? null;
+}
+
+/**
+ * Deletes the ready renders of the same photo set and character that a redraw replaced; the Drive files go through
+ * deleteRenderFiles with the returned ids, which come only from these RLS-scoped rows.
+ * @param {import("../items.js").Pool} pool @param {string} userId @param {string[]} photoIds @param {string} slug @param {string} keepId
+ * @returns {Promise<{ id: string, drive_file_id: string | null }[]>}
+ */
+export async function deleteSupersededRenders(pool, userId, photoIds, slug, keepId) {
+  const r = await withUser(pool, /** @type {any} */ (userId), (c) =>
+    c.query(
+      `delete from tryon_renders
+        where user_id = $1 and state = 'ready' and id <> $4 and photo_ids @> $2::uuid[] and photo_ids <@ $2::uuid[]
+          and character_ref_id ~ ('^' || $3 || '-v[0-9]+$')
+        returning id, drive_file_id`,
+      [userId, photoIds, slug, keepId],
+    ),
+  );
+  return r.rows;
 }

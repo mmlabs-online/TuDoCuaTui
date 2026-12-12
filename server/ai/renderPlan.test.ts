@@ -1,0 +1,202 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { RESERVATION_TTL_MS } from "./creditMath.js";
+import { OPENAI_EDITS_TIMEOUT_MS } from "./openai.js";
+import {
+  GARMENT_READ_DEADLINE_MS,
+  isStaleRender,
+  parseRenderBody,
+  planGarments,
+  redrawClaimKey,
+  renderCacheKey,
+  renderRequestHash,
+  RENDER_STORE_BUDGET_MS,
+} from "./renderPlan.js";
+import { RENDER_LEASE_MS } from "./renders.js";
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const row = (n: number, category: string, withPhoto = true) => ({
+  itemId: ID(n),
+  category,
+  photoId: withPhoto ? ID(100 + n) : null,
+  driveFileId: withPhoto ? `drive${n}0000000000` : null,
+});
+
+describe("parseRenderBody", () => {
+  it("valid body; ids lowercased and deduped", () => {
+    expect(parseRenderBody({ itemIds: [ID(1), ID(2), ID(1)], characterId: "nu" })).toEqual({
+      itemIds: [ID(1), ID(2)],
+      characterId: "nu",
+      redraw: false,
+    });
+    expect(parseRenderBody({ itemIds: [ID(3)], characterId: "nam", redraw: true })).toEqual({
+      itemIds: [ID(3)],
+      characterId: "nam",
+      redraw: true,
+    });
+    expect(parseRenderBody({ itemIds: [ID(1).toUpperCase()], characterId: "nu" })?.itemIds).toEqual(
+      [ID(1)],
+    );
+  });
+
+  it("0 or 6 ids, non-uuid, extra key, unknown characterId, non-boolean redraw, non-object -> null", () => {
+    const ok = { itemIds: [ID(1)], characterId: "nu" };
+    const bad: unknown[] = [
+      { ...ok, itemIds: [] },
+      { ...ok, itemIds: [1, 2, 3, 4, 5, 6].map(ID) },
+      { ...ok, itemIds: ["nope"] },
+      { ...ok, itemIds: "x" },
+      { ...ok, photoIds: [ID(1)] },
+      { ...ok, driveFileId: "x" },
+      { ...ok, characterId: "robot" },
+      { ...ok, characterId: undefined },
+      { ...ok, redraw: "yes" },
+      { characterId: "nu" },
+      { itemIds: [ID(1)] },
+      null,
+      [],
+      "str",
+      7,
+    ];
+    for (const b of bad) expect(parseRenderBody(b), JSON.stringify(b)).toBeNull();
+  });
+});
+
+describe("planGarments", () => {
+  it("top+bottom+outer+shoes+accessory -> slots main,main,outer,shoes; accessory is not shown", () => {
+    const p = planGarments([
+      row(1, "accessory"),
+      row(2, "shoes"),
+      row(3, "top"),
+      row(4, "outer"),
+      row(5, "bottom"),
+    ])!;
+    expect(p.garments.map((g) => [g.itemId, g.slot])).toEqual([
+      [ID(3), "main"],
+      [ID(5), "main"],
+      [ID(4), "outer"],
+      [ID(2), "shoes"],
+    ]);
+    expect(p.notShown).toEqual([ID(1)]);
+  });
+
+  it("dress/set/ao_dai -> main; no primary photo or no drive id -> not shown; none left -> garments []", () => {
+    for (const c of ["dress", "set", "ao_dai"]) {
+      expect(planGarments([row(1, c)])!.garments.map((g) => g.slot)).toEqual(["main"]);
+    }
+    const p = planGarments([row(1, "top"), row(2, "bottom", false), row(3, "shoes")])!;
+    expect(p.garments.map((g) => g.itemId)).toEqual([ID(1), ID(3)]);
+    expect(p.notShown).toEqual([ID(2)]);
+    const noDrive = { ...row(1, "dress"), driveFileId: null };
+    expect(planGarments([noDrive])).toEqual({ garments: [], notShown: [ID(1)] });
+    expect(planGarments([row(1, "top", false), row(2, "bottom", false)])).toEqual({
+      garments: [],
+      notShown: [ID(1), ID(2)],
+    });
+  });
+
+  it("2 tops, top without bottom, dress+top, 2 shoes, 2 outer, unknown category -> null", () => {
+    expect(planGarments([row(1, "top"), row(2, "top")])).toBeNull();
+    expect(planGarments([row(1, "top")])).toBeNull();
+    expect(planGarments([row(1, "dress"), row(2, "top")])).toBeNull();
+    expect(planGarments([row(1, "dress"), row(2, "shoes"), row(3, "shoes")])).toBeNull();
+    expect(planGarments([row(1, "dress"), row(2, "outer"), row(3, "outer")])).toBeNull();
+    expect(planGarments([row(1, "dress"), row(2, "bikini")])).toBeNull();
+  });
+
+  it("no valid outfit gives more than 4 garments (all category combinations)", () => {
+    const cats = ["top", "bottom", "dress", "set", "ao_dai", "shoes", "outer", "accessory"];
+    let valid = 0;
+    const walk = (picked: string[], from: number) => {
+      if (picked.length >= 1) {
+        const p = planGarments(picked.map((c, i) => row(i + 1, c)));
+        if (p) {
+          valid++;
+          expect(p.garments.length).toBeLessThanOrEqual(4);
+        }
+      }
+      if (picked.length === 5) return;
+      for (let i = from; i < cats.length; i++) {
+        walk([...picked, cats[i]], i);
+        // The same category twice is allowed through `from = i`.
+      }
+    };
+    walk([], 0);
+    expect(valid).toBeGreaterThan(10);
+  });
+});
+
+describe("renderCacheKey", () => {
+  const base = {
+    photoIds: [ID(2), ID(1)],
+    characterRef: "nu-v1",
+    styleVersion: 1,
+    model: "gpt-image-2.6-flare",
+  };
+  it("64 hex; independent of photo order; changes with each part; no user input", () => {
+    const k = renderCacheKey(base);
+    expect(k).toMatch(/^[0-9a-f]{64}$/);
+    expect(renderCacheKey({ ...base, photoIds: [ID(1), ID(2)] })).toBe(k);
+    expect(renderCacheKey({ ...base, photoIds: [ID(1), ID(3)] })).not.toBe(k);
+    expect(renderCacheKey({ ...base, photoIds: [ID(1)] })).not.toBe(k);
+    expect(renderCacheKey({ ...base, characterRef: "nu-v2" })).not.toBe(k);
+    expect(renderCacheKey({ ...base, characterRef: "nam-v1" })).not.toBe(k);
+    expect(renderCacheKey({ ...base, styleVersion: 2 })).not.toBe(k);
+    expect(renderCacheKey({ ...base, model: "other" })).not.toBe(k);
+  });
+
+  it("a fixed known vector (a change here changes every cached render)", () => {
+    expect(renderCacheKey(base)).toBe(
+      "87f231371479009b700a39c741aa52c5f6bce5a4e49d56955449771a5edc5d20",
+    );
+  });
+});
+
+describe("redrawClaimKey", () => {
+  it("64 hex, differs from the base, deterministic, differs per row and base", () => {
+    const base = "a".repeat(64);
+    const k = redrawClaimKey(base, ID(1));
+    expect(k).toMatch(/^[0-9a-f]{64}$/);
+    expect(k).not.toBe(base);
+    expect(redrawClaimKey(base, ID(1))).toBe(k);
+    expect(redrawClaimKey(base, ID(2))).not.toBe(k);
+    expect(redrawClaimKey("b".repeat(64), ID(1))).not.toBe(k);
+  });
+});
+
+describe("renderRequestHash", () => {
+  it("independent of itemIds order; differs with characterId and redraw", () => {
+    const h = renderRequestHash({ itemIds: [ID(1), ID(2)], characterId: "nu", redraw: false });
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(renderRequestHash({ itemIds: [ID(2), ID(1)], characterId: "nu", redraw: false })).toBe(
+      h,
+    );
+    expect(
+      renderRequestHash({ itemIds: [ID(1), ID(2)], characterId: "nam", redraw: false }),
+    ).not.toBe(h);
+    expect(
+      renderRequestHash({ itemIds: [ID(1), ID(2)], characterId: "nu", redraw: true }),
+    ).not.toBe(h);
+    expect(renderRequestHash({ itemIds: [ID(1)], characterId: "nu", redraw: false })).not.toBe(h);
+  });
+});
+
+describe("isStaleRender", () => {
+  const cur = { characterRef: "nu-v1", styleVersion: 1, model: "m" };
+  const r = { character_ref_id: "nu-v1", style_version: 1, model: "m" };
+  it("false on equal ref/style/model; true when any one differs", () => {
+    expect(isStaleRender(r, cur)).toBe(false);
+    expect(isStaleRender({ ...r, character_ref_id: "nu-v2" }, cur)).toBe(true);
+    expect(isStaleRender({ ...r, style_version: 2 }, cur)).toBe(true);
+    expect(isStaleRender({ ...r, model: "x" }, cur)).toBe(true);
+  });
+});
+
+describe("render timing", () => {
+  it("GARMENT_READ_DEADLINE_MS + OPENAI_EDITS_TIMEOUT_MS + RENDER_STORE_BUDGET_MS < RENDER_LEASE_MS < RESERVATION_TTL_MS", () => {
+    expect(
+      GARMENT_READ_DEADLINE_MS + OPENAI_EDITS_TIMEOUT_MS + RENDER_STORE_BUDGET_MS,
+    ).toBeLessThan(RENDER_LEASE_MS);
+    expect(RENDER_LEASE_MS).toBeLessThan(RESERVATION_TTL_MS);
+  });
+});

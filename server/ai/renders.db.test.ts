@@ -12,8 +12,11 @@ import {
   claimRender,
   completeRender,
   deleteRender,
+  deleteSupersededRenders,
+  findLatestRender,
   findRender,
   listRendersByPhoto,
+  loadRenderSources,
   RENDER_DB_MAX_BYTES,
 } from "./renders.js";
 
@@ -234,5 +237,110 @@ describe.skipIf(!dbAvailable)("tryon renders store (real Postgres, owner role)",
       [OWNER_A, "d".repeat(64), ID(1)],
     );
     expect(await sqlState(nul)).toBe("23514");
+  });
+
+  describe("F-711.4 helpers", () => {
+    const itemId = (n: number) => `00000000-0000-4000-8000-${String(900 + n).padStart(12, "0")}`;
+    const photoId = (n: number) => ID(500 + n);
+    const addItem = (n: number, user: string, category: string, status = "active") =>
+      admin.query(
+        "insert into items (id, user_id, name, category, status) values ($1, $2, 'x', $3, $4)",
+        [itemId(n), user, category, status],
+      );
+    const addPhoto = (n: number, user: string, primary: boolean, itemN = n) =>
+      admin.query(
+        "insert into item_photos (id, user_id, item_id, drive_file_id, is_primary) values ($1, $2, $3, $4, $5)",
+        [photoId(n), user, itemId(itemN), `driveFilePhoto${n}00`, primary],
+      );
+    const addCharacter = () =>
+      admin.query(
+        `insert into character_refs (id, version, prompt_version, model, drive_file_id, mime_type, bytes)
+         values ('nu', 3, 1, 'm', 'driveFileChar0000001', 'image/webp', 1000)
+         on conflict (id) do nothing`,
+      );
+    const ready = async (
+      key: string,
+      photos: string[],
+      ref: string,
+      readyAt: string,
+      user = OWNER_A,
+    ) => {
+      const fileId = `driveFile${key.slice(0, 6)}00${photos.length}`;
+      const r = await admin.query(
+        `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model,
+           drive_file_id, mime_type, bytes, ready_at)
+         values ($1, $2, 'ready', $3::uuid[], $4, 1, 'model-1', $5, 'image/webp', 100, $6::timestamptz) returning id`,
+        [user, key.repeat(64).slice(0, 64), photos, ref, fileId, readyAt],
+      );
+      return r.rows[0].id as string;
+    };
+
+    beforeEach(async () => {
+      await admin.query("truncate items cascade");
+      await admin.query("truncate character_refs");
+    });
+
+    it("loadRenderSources: own active outfit-category items with the primary photo only; character in the same read", async () => {
+      await addCharacter();
+      await addItem(1, OWNER_A, "top");
+      await addPhoto(1, OWNER_A, true);
+      await addItem(2, OWNER_A, "bottom"); // no photo
+      await addItem(3, OWNER_A, "shoes");
+      await addPhoto(3, OWNER_A, false); // a non-primary photo is ignored
+      await addItem(4, OWNER_B, "top"); // foreign
+      await addPhoto(4, OWNER_B, true);
+      await addItem(5, OWNER_A, "top", "stored");
+      await addItem(6, OWNER_A, "bikini");
+      const ids = [1, 2, 3, 4, 5, 6, 7].map(itemId);
+      const out = await loadRenderSources(pool, OWNER_A, ids, "nu");
+      expect(out.rows.map((r: any) => r.itemId)).toEqual([itemId(1), itemId(2), itemId(3)]);
+      expect(out.rows[0]).toEqual({
+        itemId: itemId(1),
+        category: "top",
+        photoId: photoId(1),
+        driveFileId: "driveFilePhoto100",
+      });
+      expect(out.rows[1]).toMatchObject({ photoId: null, driveFileId: null });
+      expect(out.rows[2]).toMatchObject({ photoId: null, driveFileId: null });
+      expect(out.character).toMatchObject({ id: "nu", version: 3, cacheRef: "nu-v3" });
+      expect((await loadRenderSources(pool, OWNER_A, ids, "nam")).character).toBeNull();
+      const b = await loadRenderSources(pool, OWNER_B, ids, "nu");
+      expect(b.rows.map((r: any) => r.itemId)).toEqual([itemId(4)]);
+    });
+
+    it("findLatestRender: exact photo set, slug prefix only, newest ready_at, pending ignored, other user never returned", async () => {
+      const a = await ready("a", [ID(1), ID(2)], "nu-v1", "2026-12-01T00:00:00Z");
+      const b = await ready("b", [ID(2), ID(1)], "nu-v2", "2026-12-02T00:00:00Z");
+      await ready("c", [ID(1)], "nu-v9", "2026-12-09T00:00:00Z"); // subset
+      await ready("d", [ID(1), ID(2), ID(3)], "nu-v9", "2026-12-09T00:00:00Z"); // superset
+      await ready("e", [ID(1), ID(2)], "nam-v9", "2026-12-09T00:00:00Z"); // other character
+      await ready("f", [ID(1), ID(2)], "nu-v9", "2026-12-09T00:00:00Z", OWNER_B);
+      await rawInsert({ key: "9".repeat(64), photos: [ID(1), ID(2)] }); // pending, character char_1
+      const latest = await findLatestRender(pool, OWNER_A, [ID(1), ID(2)], "nu");
+      expect(latest).toEqual({
+        id: b,
+        character_ref_id: "nu-v2",
+        style_version: 1,
+        model: "model-1",
+      });
+      expect(latest).not.toHaveProperty("drive_file_id");
+      expect((await findLatestRender(pool, OWNER_A, [ID(2), ID(1)], "nu"))?.id).toBe(b);
+      expect((await findLatestRender(pool, OWNER_A, [ID(1), ID(2)], "nam"))?.id).not.toBe(a);
+      expect(await findLatestRender(pool, OWNER_A, [ID(7)], "nu")).toBeNull();
+    });
+
+    it("deleteSupersededRenders: same user, photo set and slug except keepId; leaves other slug, user and pending rows", async () => {
+      const old1 = await ready("a", [ID(1), ID(2)], "nu-v1", "2026-12-01T00:00:00Z");
+      const keep = await ready("b", [ID(1), ID(2)], "nu-v1", "2026-12-02T00:00:00Z");
+      const other = await ready("e", [ID(1), ID(2)], "nam-v1", "2026-12-02T00:00:00Z");
+      const foreign = await ready("f", [ID(1), ID(2)], "nu-v1", "2026-12-02T00:00:00Z", OWNER_B);
+      const subset = await ready("c", [ID(1)], "nu-v1", "2026-12-02T00:00:00Z");
+      await rawInsert({ key: "9".repeat(64), photos: [ID(1), ID(2)] });
+      const gone = await deleteSupersededRenders(pool, OWNER_A, [ID(1), ID(2)], "nu", keep);
+      expect(gone).toEqual([{ id: old1, drive_file_id: expect.stringMatching(/^driveFile/) }]);
+      const left = (await admin.query("select id from tryon_renders")).rows.map((r) => r.id);
+      expect(left).toEqual(expect.arrayContaining([keep, other, foreign, subset]));
+      expect(left).toHaveLength(5);
+    });
   });
 });

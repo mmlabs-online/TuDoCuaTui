@@ -80,10 +80,12 @@ export function buildRenderPrompt(slots) {
 const isJpeg = (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 /**
+ * The input check of buildRenderForm, usable before any provider call (F-711.4): 1..4 garments, an allowed reference
+ * and JPEG garments of at most GARMENT_MAX_BYTES with a known slot.
  * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, slot: string }[] }} p
- * @returns {FormData | null} null when an input is not allowed
+ * @returns {{ refExt: "webp" | "jpg" } | null} null when an input is not allowed
  */
-export function buildRenderForm({ reference, garments }) {
+export function checkRenderInputs({ reference, garments }) {
   if (!Array.isArray(garments) || garments.length < 1 || garments.length > MAX_GARMENTS)
     return null;
   /** @type {"webp" | "jpg"} */
@@ -105,6 +107,17 @@ export function buildRenderForm({ reference, garments }) {
       return null;
     }
   }
+  return { refExt };
+}
+
+/**
+ * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, slot: string }[] }} p
+ * @returns {FormData | null} null when an input is not allowed
+ */
+export function buildRenderForm({ reference, garments }) {
+  const checked = checkRenderInputs({ reference, garments });
+  if (!checked) return null;
+  const { refExt } = checked;
   const form = new FormData();
   form.append("model", "");
   form.append("prompt", buildRenderPrompt(garments.map((g) => /** @type {any} */ (g.slot))));
@@ -131,9 +144,28 @@ export function buildRenderForm({ reference, garments }) {
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const MAX_B64_CHARS = Math.ceil(RENDER_MAX_BYTES / 3) * 4;
 
+/** @typedef {{ inputTokens: number, outputTokens: number, imageTokens: number }} RenderUsage */
+
+/** @param {unknown} v */
+const isCount = (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+
+/**
+ * The token counts of a response, or null unless all three are non-negative integers. Nothing else is read.
+ * @param {unknown} u @returns {RenderUsage | null}
+ */
+function parseUsage(u) {
+  const x = /** @type {any} */ (u);
+  const out = x?.output_tokens;
+  const inp = x?.input_tokens;
+  const img = x?.input_tokens_details?.image_tokens;
+  return isCount(inp) && isCount(out) && isCount(img)
+    ? { inputTokens: inp, outputTokens: out, imageTokens: img }
+    : null;
+}
+
 /**
  * @param {unknown} body parsed JSON of a 200 response
- * @returns {{ ok: true, bytes: Buffer, mimeType: string } | { ok: false, code: "provider_bad_response" }}
+ * @returns {{ ok: true, bytes: Buffer, mimeType: string, usage: RenderUsage | null } | { ok: false, code: "provider_bad_response" }}
  */
 export function parseRenderResponse(body) {
   const bad = /** @type {const} */ ({ ok: false, code: "provider_bad_response" });
@@ -151,7 +183,12 @@ export function parseRenderResponse(body) {
   }
   const dim = imageDimensions(bytes);
   if (!dim || dim.width !== RENDER_SIZE.width || dim.height !== RENDER_SIZE.height) return bad;
-  return { ok: true, bytes, mimeType: RENDER_OUTPUT.mimeType };
+  return {
+    ok: true,
+    bytes,
+    mimeType: RENDER_OUTPUT.mimeType,
+    usage: parseUsage(/** @type {any} */ (body)?.usage),
+  };
 }
 
 /**
@@ -164,7 +201,7 @@ export function parseRenderResponse(body) {
  *   signal?: AbortSignal, timeoutMs?: number,
  * }} p
  * @returns {Promise<
- *   { ok: true, bytes: Buffer, mimeType: string } |
+ *   { ok: true, bytes: Buffer, mimeType: string, usage: RenderUsage | null } |
  *   { ok: false, code: "bad_request" | "invalid_key" | "key_forbidden" | "model_unavailable" | "provider_rate_limited" | "provider_unavailable" | "provider_bad_response" }
  * >}
  */

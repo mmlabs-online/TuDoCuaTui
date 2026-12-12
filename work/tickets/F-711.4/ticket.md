@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture, data |
 | Gate | plan-approval |
 | Depends on | F-711.1, F-711.2, F-711.3 |
-| Needs Ming | M-57 |
+| Needs Ming | M-57, M-63 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/136 |
 
 ## Goal
 Let a signed-in user tap once to get a render of an outfit, charged 13 credits only when a new render is drawn, with no double calls or double charges.
@@ -47,5 +47,17 @@ Let a signed-in user tap once to get a render of an outfit, charged 13 credits o
 - DB tests: concurrency, replay, refund.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) — M-63.
+- 2026-12-12 — Ming: Plan approved (M-63), with defaults A1–A14.
 
 ## Handoff
+### 2026-12-12 — claude — BLOCKED (plan approval)
+- Agent calls: 2 (software-architect×1 ~98k, planner×1); default models.
+- Done: PR #135 merged; new branch `claude/f711-4-179706926010580` from main; board F-711.3 MERGED. Consult saved. Plan READY: `POST /api/ai/render`, one `withUser` load, exported `arrange()`, cache lookup with stale fallback, derived redraw key, `runPaidCall` with `present` hook and `getInput({replay})`, render slots, rate limit, usage logging; no migration.
+- In progress / next: Ming approves the plan and A1–A14 (M-63); then `/run F-711.4` implements.
+- Gotchas: A13: F-711.6 needs a way to know whether a render exists before the tap (to show the cost 13 or 0); decide before F-711.6. About 450 product + 650 test lines (A14: keep one ticket).
+### 2026-12-12 — claude — DONE
+- Agent calls: 3 (implementer×1 ~207k, reviewer×1 ~88k, security-ai-generated-code-auditor×1 ~80k); default models. Attempts: 1.
+- Done: plan approved (M-63, A1–A14). `POST /api/ai/render` (`renderRoute.js`, `renderPlan.js`), `loadRenderSources` / `findLatestRender` / `deleteSupersededRenders`, `paidCall.js` `present` + `getInput({replay})`, render slots, rate limit, usage logging; review PASS, security PASS. PR #136.
+- In progress / next: Ming merges PR #136. Next: F-711.5 (serve + delete cascade; also the A13 pre-tap lookup).
+- Gotchas: follow-ups listed in the PR (store budget not enforced, rate limit counted before claim, `any` cast at renderRoute.js:243).

@@ -47,8 +47,8 @@ describe("BYOK keys are never sealed, opened or read (F-706.4, F-706.8)", () => 
 });
 
 describe("paid calls go through one runner", () => {
-  it("tagPhoto.js and suggestOutfits.js use paidCall and take the key from it; neither imports routes.js", () => {
-    for (const f of ["tagPhoto.js", "suggestOutfits.js"]) {
+  it("tagPhoto.js, suggestOutfits.js and renderRoute.js use paidCall and take the key from it; neither imports routes.js", () => {
+    for (const f of ["tagPhoto.js", "suggestOutfits.js", "renderRoute.js"]) {
       const src = read(f);
       expect(src).toMatch(/runPaidCall\(/);
       expect(src).not.toMatch(/from "\.\/routes\.js"/);
@@ -64,5 +64,31 @@ describe("paid calls go through one runner", () => {
     expect(callers).toEqual(["characterRoutes.js", "paidCall.js"]);
     const credits = sources.filter((f) => /\bcredits\.reserve\(/.test(readFileSync(f, "utf8")));
     expect(credits.map((f) => path.basename(f))).toEqual(["paidCall.js"]);
+  });
+});
+
+describe("the render request is sent only from the render route (F-711.4)", () => {
+  it("openAiRenderCall is referenced only by openai.js and renderRoute.js; handleRender only by api.js and its own file", () => {
+    expect(mentioning(/\bopenAiRenderCall\b/).sort()).toEqual(["openai.js", "renderRoute.js"]);
+    expect(mentioning(/\bbuildRenderForm\b/).sort()).toEqual(["openai.js"]);
+    expect(mentioning(/\bhandleRender\b/).sort()).toEqual(["api.js", "renderRoute.js"]);
+    // No client code reaches the model: nothing in src/ names the render route or the edits URL.
+    const clientSources = sources.filter((f) => f.startsWith(path.join(root, "src")));
+    expect(
+      clientSources.filter((f) => /api\/ai\/render|images\/edits/.test(readFileSync(f, "utf8"))),
+    ).toEqual([]);
+  });
+
+  it("/api/ai/render is matched POST-only and dispatched to handleRender", () => {
+    const api = readFileSync(path.join(server, "api.js"), "utf8");
+    expect(api).toMatch(/route: "\/api\/ai\/render", allow: "POST"/);
+    expect(api.match(/handleRender\(/g)).toHaveLength(1);
+  });
+
+  it("renderRoute.js calls no reserve, commit, refund or settle itself and starts no background work", () => {
+    const src = read("renderRoute.js");
+    expect(src).not.toMatch(/\.reserve\(|\.commit\(|\.refund\(|\.settle\(/);
+    expect(src).not.toMatch(/setInterval|setTimeout|queueMicrotask|setImmediate/);
+    expect(src.match(/openAiRenderCall\(/g)).toHaveLength(1);
   });
 });
