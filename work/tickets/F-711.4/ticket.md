@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture, data |
 | Gate | plan-approval |
 | Depends on | F-711.1, F-711.2, F-711.3 |
-| Needs Ming | M-57 |
+| Needs Ming | M-57, M-63 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-12T21:00:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -47,5 +47,11 @@ Let a signed-in user tap once to get a render of an outfit, charged 13 credits o
 - DB tests: concurrency, replay, refund.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) — M-63.
 
 ## Handoff
+### 2026-12-12 — claude — BLOCKED (plan approval)
+- Agent calls: 2 (software-architect×1 ~98k, planner×1); default models.
+- Done: PR #135 merged; new branch `claude/f711-4-179706926010580` from main; board F-711.3 MERGED. Consult saved. Plan READY: `POST /api/ai/render`, one `withUser` load, exported `arrange()`, cache lookup with stale fallback, derived redraw key, `runPaidCall` with `present` hook and `getInput({replay})`, render slots, rate limit, usage logging; no migration.
+- In progress / next: Ming approves the plan and A1–A14 (M-63); then `/run F-711.4` implements.
+- Gotchas: A13: F-711.6 needs a way to know whether a render exists before the tap (to show the cost 13 or 0); decide before F-711.6. About 450 product + 650 test lines (A14: keep one ticket).
