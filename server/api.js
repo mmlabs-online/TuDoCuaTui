@@ -2,6 +2,7 @@
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
+import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
 import { handleAiCredits } from "./ai/creditsRoute.js";
 import { handleAiSettings } from "./ai/routes.js";
 import { handleSuggestOutfits } from "./ai/suggestOutfits.js";
@@ -65,6 +66,13 @@ function match(parts) {
       return { route: "/api/admin/credits/users/:userId/grants", allow: "POST" };
     }
   }
+  if (parts.length === 3 && a === "characters") return { route: "/api/characters", allow: "GET" };
+  if (parts.length === 4 && a === "admin" && b === "characters") {
+    return { route: "/api/admin/characters", allow: "GET" };
+  }
+  if (parts.length === 6 && a === "admin" && b === "characters" && c && parts[5] === "generate") {
+    return { route: "/api/admin/characters/:id/generate", allow: "POST" };
+  }
   if (parts.length === 4 && a === "admin" && b === "spend") {
     return { route: "/api/admin/spend", allow: "GET" };
   }
@@ -91,6 +99,8 @@ function match(parts) {
  *   ownerSub: import("./user.js").UserId | null,
  *   creditAdmin: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter: import("./ai/spend.js").SpendMeter | null,
+ *   characters: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
+ *   characterSlots: { tryAcquire(userId: string): (() => void) | null },
  *   ai: import("./ai/routes.js").AiContext | null,
  *   drive: ReturnType<typeof import("./drive.js").createDriveClient> | null,
  *   folders: ReturnType<typeof import("./driveFolders.js").createFolderResolver> | null,
@@ -114,6 +124,8 @@ export async function handleApi(
     ownerSub,
     creditAdmin,
     spendMeter,
+    characters,
+    characterSlots,
     ai,
     drive,
     folders,
@@ -179,6 +191,21 @@ export async function handleApi(
       userId,
       ownerSub,
       appKeys: ai?.appKeys ?? null,
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/characters")
+    return await handleCharacters(req, res, { pool, userId, id, log });
+  if (m.route.startsWith("/api/admin/characters")) {
+    return await handleAdminCharacters(req, res, {
+      parts,
+      userId,
+      ownerSub,
+      characters,
+      characterSlots,
+      ai,
+      drive,
       id,
       log,
     });

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createPool,
   withAppKeys,
+  withCharacterAdmin,
   withCreditAdmin,
   withMaintenance,
   withSpendMeter,
@@ -55,7 +56,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
   });
   beforeEach(async () => {
     await admin.query(
-      "truncate wear_logs, item_photos, items, locations, ai_settings, credit_ops, credit_grants, ai_spend_ops, ai_app_keys, suggest_cache, tryon_renders cascade",
+      "truncate wear_logs, item_photos, items, locations, ai_settings, credit_ops, credit_grants, ai_spend_ops, ai_app_keys, suggest_cache, tryon_renders, character_refs cascade",
     );
     for (const [u, item, n] of [
       [OWNER_A, ITEM_A, "A"],
@@ -373,6 +374,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         "ai_app_keys",
         "suggest_cache",
         "tryon_renders",
+        "character_refs",
       ].sort(),
     );
     for (const x of r.rows) {
@@ -456,6 +458,30 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         qual: "((current_setting('tudo.maintenance'::text, true) = 'ai-spend'::text) AND (state = 'reserved'::text))",
         with_check:
           "((current_setting('tudo.maintenance'::text, true) = 'ai-spend'::text) AND (state = ANY (ARRAY['charged'::text, 'released'::text])))",
+      },
+      {
+        tablename: "character_refs",
+        policyname: "character_admin_insert",
+        cmd: "INSERT",
+        permissive: "PERMISSIVE",
+        qual: null,
+        with_check: "(current_setting('tudo.maintenance'::text, true) = 'character-admin'::text)",
+      },
+      {
+        tablename: "character_refs",
+        policyname: "character_admin_update",
+        cmd: "UPDATE",
+        permissive: "PERMISSIVE",
+        qual: "(current_setting('tudo.maintenance'::text, true) = 'character-admin'::text)",
+        with_check: "(current_setting('tudo.maintenance'::text, true) = 'character-admin'::text)",
+      },
+      {
+        tablename: "character_refs",
+        policyname: "character_refs_read",
+        cmd: "SELECT",
+        permissive: "PERMISSIVE",
+        qual: "true",
+        with_check: null,
       },
       ...[
         [
@@ -879,6 +905,54 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       expect(
         await code("update credit_grants set approved_at = now() where bucket = 'welcome'"),
       ).toBe("23514");
+    });
+  });
+
+  describe("character_refs (F-711.3)", () => {
+    const INSERT = `insert into character_refs (id, version, prompt_version, model, drive_file_id, mime_type, bytes)
+                    values ('nu', 1, 1, 'gpt-image-2.6-flare', 'charFileNu0001', 'image/webp', 1000)`;
+    const UPDATE = "update character_refs set version = 2 where id = 'nu'";
+
+    it("withUser can select but cannot insert or update; delete touches 0 rows under every setting; withCharacterAdmin can insert and update", async () => {
+      expect(await sqlState(withCharacterAdmin(pool, (c) => c.query(INSERT)))).toBe("ok");
+      expect(
+        await withUser(
+          pool,
+          OWNER_B,
+          async (c) => (await c.query("select 1 from character_refs")).rowCount,
+        ),
+      ).toBe(1);
+      expect(
+        await sqlState(
+          withUser(pool, OWNER_B, (c) =>
+            c.query(INSERT.replace("'nu'", "'nam'").replace("charFileNu0001", "charFileNam001")),
+          ),
+        ),
+      ).toBe("42501");
+      expect(await withUser(pool, OWNER_B, async (c) => (await c.query(UPDATE)).rowCount)).toBe(0);
+      expect(
+        await withUser(
+          pool,
+          OWNER_B,
+          async (c) => (await c.query("delete from character_refs")).rowCount,
+        ),
+      ).toBe(0);
+      expect(
+        await withCharacterAdmin(
+          pool,
+          async (c) => (await c.query("delete from character_refs")).rowCount,
+        ),
+      ).toBe(0);
+      expect(await withCharacterAdmin(pool, async (c) => (await c.query(UPDATE)).rowCount)).toBe(1);
+      expect((await admin.query("select version from character_refs")).rows).toEqual([
+        { version: 2 },
+      ]);
+    });
+
+    it("the spend meter, app keys and credit admin settings cannot write it", async () => {
+      for (const w of [withSpendMeter, withAppKeys, withCreditAdmin]) {
+        expect(await sqlState(w(pool, (c: any) => c.query(INSERT)))).toBe("42501");
+      }
     });
   });
 });

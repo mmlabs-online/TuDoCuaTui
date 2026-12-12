@@ -33,6 +33,12 @@ export const KIND_CEILINGS = Object.freeze({
     textInputTokens: 1_000,
     outputTokens: 1_600,
   }),
+  // F-711.3: one text-only generation (fixed description, no input image); same output ceiling as a render.
+  character_ref: Object.freeze({
+    imageInputTokens: 0,
+    textInputTokens: 1_000,
+    outputTokens: 1_600,
+  }),
 });
 
 /**
@@ -89,8 +95,8 @@ export function estimateMicroUsd(provider, model, kind, table = PRICES) {
   const entry = table[key];
   if (!entry || typeof entry !== "object") return null;
 
-  if (kind === "outfit_render") {
-    const c = KIND_CEILINGS.outfit_render;
+  if (kind === "outfit_render" || kind === "character_ref") {
+    const c = KIND_CEILINGS[kind];
     if (
       typeof entry.imageInMicroUsdPerMTok !== "number" ||
       typeof entry.textInMicroUsdPerMTok !== "number" ||

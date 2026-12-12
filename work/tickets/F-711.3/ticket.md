@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture |
 | Gate | plan-approval |
 | Depends on | F-711.2 |
-| Needs Ming | M-57 |
+| Needs Ming | M-57, M-62 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/135 |
 
 ## Goal
 Provide two app-wide generated characters (OQ-19) that every render uses as its reference, created once by the owner and never from a user photo.
@@ -45,5 +45,17 @@ Provide two app-wide generated characters (OQ-19) that every render uses as its 
 - Manual: owner creates both characters after the OpenAI key is set.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) — M-62.
+- 2026-12-12 — Ming: Plan approved (M-62), with defaults A1–A10 (including the A4 character text).
 
 ## Handoff
+### 2026-12-12 — claude — BLOCKED (plan approval)
+- Agent calls: 2 (software-architect×1 ~76k, planner×1 ~127k); default models.
+- Done: PR #133 merged; the old session branch could not be reset (force-push refused), so work continues on new branch `claude/f711-3-179706309979` from main. Board: F-711.1/F-711.2 MERGED. Consult saved. Plan READY: table `character_refs` (read by any session, writes via `withCharacterAdmin`), `server/ai/characters.js`, `openAiGenerateCall` on `/v1/images/generations`, owner routes under `/api/admin/characters`, public `GET /api/characters`, spend kind `character_ref` (migration on `ai_spend_ops` only).
+- In progress / next: Ming approves the plan and A1–A10 (M-62); then `/run F-711.3` implements.
+- Gotchas: generations endpoint parameters unverified (A2); M-57 checks must also cover that endpoint. Implementer traps are listed in the plan (credits.test text search, migrator test, route order before the UUID check at api.js:194, no "owner" in spendPrices.js comments).
+### 2026-12-12 — claude — DONE
+- Agent calls: 3 (implementer×1 ~145k, reviewer×1 ~83k, security-ai-generated-code-auditor×1 ~62k); default models. Attempts: 1.
+- Done: plan approved (M-62, A1–A10). `character_refs` + RLS, `character_ref` spend kind, `withCharacterAdmin`, `characters.js`, `characterStore.js`, `characterRoutes.js`, `openAiGenerateCall`; review PASS, security PASS. PR #135.
+- In progress / next: Ming merges PR #135. After the OpenAI key is set, Ming generates `nu` and `nam` (verification steps 1–4). Next: F-711.4 (needs F-711.3 merged).
+- Gotchas: F-711.4 decides the A1 cache-key fallback. Nits and follow-ups are listed in the PR.

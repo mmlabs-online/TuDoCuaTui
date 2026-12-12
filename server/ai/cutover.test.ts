@@ -56,10 +56,13 @@ describe("paid calls go through one runner", () => {
     }
   });
 
-  it("only paidCall.js calls credits.reserve and spend.reserve", () => {
+  // characterRoutes.js reserves spend only (no credits): the owner's one-off character generation (F-711.3).
+  it("only paidCall.js calls credits.reserve and spend.reserve, plus characterRoutes.js for spend", () => {
     const callers = sources
       .filter((f) => /\b(credits|spend)\.reserve\(/.test(readFileSync(f, "utf8")))
       .map((f) => path.basename(f));
-    expect(callers).toEqual(["paidCall.js"]);
+    expect(callers).toEqual(["characterRoutes.js", "paidCall.js"]);
+    const credits = sources.filter((f) => /\bcredits\.reserve\(/.test(readFileSync(f, "utf8")));
+    expect(credits.map((f) => path.basename(f))).toEqual(["paidCall.js"]);
   });
 });
