@@ -66,6 +66,33 @@ describe("spendPrices (pure)", () => {
     expect(estimateMicroUsd("gemini", defaultModelOf("gemini")!, "sticker")).toBeNull();
   });
 
+  it("openai row prices outfit_render as 80_000 + 5_000 + 48_000 = 133_000 micro-USD, an integer >= 1", () => {
+    const cost = estimateMicroUsd("openai", "gpt-image-2.6-flare", "outfit_render");
+    expect(cost).toBe(133_000);
+    expect(Number.isInteger(cost)).toBe(true);
+  });
+
+  it("openai row returns null for photo_fill, suggest and sticker; text rows return null for outfit_render; unknown openai model is null", () => {
+    for (const kind of ["photo_fill", "suggest", "sticker"]) {
+      expect(estimateMicroUsd("openai", "gpt-image-2.6-flare", kind), kind).toBeNull();
+    }
+    for (const key of Object.keys(PRICES).filter((k) => !k.startsWith("openai:"))) {
+      const [provider, model] = key.split(/:(.*)/s);
+      expect(estimateMicroUsd(provider, model, "outfit_render"), key).toBeNull();
+    }
+    expect(estimateMicroUsd("openai", "gpt-image-unknown", "outfit_render")).toBeNull();
+    expect(estimateMicroUsd("openai", "constructor", "outfit_render")).toBeNull();
+  });
+
+  it("KIND_CEILINGS.outfit_render covers 1 + 4 images and the F-705 observed output; the ceiling and the openai row are frozen", () => {
+    const c = KIND_CEILINGS.outfit_render;
+    expect(c.imageInputTokens).toBeGreaterThanOrEqual(5 * 2_000);
+    expect(c.textInputTokens).toBeGreaterThanOrEqual(1_000);
+    expect(c.outputTokens).toBeGreaterThanOrEqual(1_132);
+    expect(Object.isFrozen(c)).toBe(true);
+    expect(Object.isFrozen(PRICES["openai:gpt-image-2.6-flare"])).toBe(true);
+  });
+
   it("an image entry ({ microUsdPerImage } fixture via an injected table) prices sticker and returns null for text kinds", () => {
     const imageTable = {
       "image-prov:sticker-gen": {

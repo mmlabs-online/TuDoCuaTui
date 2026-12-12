@@ -71,3 +71,25 @@ export function mapGeminiError(status, reason) {
       return "provider_unavailable";
   }
 }
+
+const OPENAI_CODES = new Set(["insufficient_quota"]);
+
+/**
+ * Allowlisted `error.code` from an OpenAI error body. Never reads `message`; never throws. Unknown is "other".
+ * @param {unknown} body
+ * @returns {string}
+ */
+export function openAiErrorCodeOf(body) {
+  const code = /** @type {any} */ (body)?.error?.code;
+  return typeof code === "string" && OPENAI_CODES.has(code) ? code : "other";
+}
+
+/**
+ * A 429 with insufficient_quota is a reached console cap or billing limit that only the owner can fix, so it is
+ * key_forbidden, not a retryable rate limit (F-711.2 A6).
+ * @param {number} status @param {string} code @returns {ReturnType<typeof mapClaudeError>}
+ */
+export function mapOpenAiError(status, code) {
+  if (status === 429 && code === "insufficient_quota") return "key_forbidden";
+  return mapClaudeError(status);
+}

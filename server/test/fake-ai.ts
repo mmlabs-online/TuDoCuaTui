@@ -3,7 +3,12 @@
 
 export const SHARED_KEY = "AIza-SHARED-SENTINEL-0123456789abcdef";
 
-const PRICES: Record<string, number> = { photo_fill: 1, suggest: 1, sticker: 10 };
+const PRICES: Record<string, number> = {
+  photo_fill: 1,
+  suggest: 1,
+  sticker: 10,
+  outfit_render: 13,
+};
 
 export function fakeAppKeys(
   opts: { key?: string | null; unreadable?: boolean; has?: boolean } = {},

@@ -11,8 +11,13 @@ import {
 } from "./creditMath.js";
 
 describe("creditMath", () => {
-  it("CREDIT_PRICES matches D53 (photo_fill 1, suggest 1, sticker 10) and is frozen", () => {
-    expect(CREDIT_PRICES).toEqual({ photo_fill: 1, suggest: 1, sticker: 10 });
+  it("CREDIT_PRICES matches D53 and D59(5) (photo_fill 1, suggest 1, sticker 10, outfit_render 13) and is frozen", () => {
+    expect(CREDIT_PRICES).toEqual({
+      photo_fill: 1,
+      suggest: 1,
+      sticker: 10,
+      outfit_render: 13,
+    });
     expect(Object.isFrozen(CREDIT_PRICES)).toBe(true);
     expect(RESERVATION_TTL_MS).toBe(600_000);
   });

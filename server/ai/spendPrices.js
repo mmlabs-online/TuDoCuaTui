@@ -26,6 +26,13 @@ export const KIND_CEILINGS = Object.freeze({
   photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 4_096 }),
   suggest: Object.freeze({ inputTokens: 32_000, outputTokens: 4_096 }),
   sticker: null,
+  // F-711.2: 1 reference + up to 4 garments, 2,000 tokens each (F-705 measured about 1,350 for the 1024x1536
+  // reference and 208..900 for smaller images), 1,000 text; output was a constant 1,132 (F-705 result.md:125-131).
+  outfit_render: Object.freeze({
+    imageInputTokens: 10_000,
+    textInputTokens: 1_000,
+    outputTokens: 1_600,
+  }),
 });
 
 /**
@@ -59,6 +66,13 @@ export const PRICES = Object.freeze({
     inMicroUsdPerMTok: 4_000_000,
     outMicroUsdPerMTok: 20_000_000,
   }),
+  // F-711.2: 2026-12-08 rates from F-705 result.md:125, not re-verified; Ming confirms the live price before the
+  // OpenAI key is set (D59(2)(c)). Image-specific fields so no text kind can price against this row.
+  "openai:gpt-image-2.6-flare": Object.freeze({
+    imageInMicroUsdPerMTok: 8_000_000,
+    textInMicroUsdPerMTok: 5_000_000,
+    imageOutMicroUsdPerMTok: 30_000_000,
+  }),
 });
 
 /**
@@ -75,6 +89,22 @@ export function estimateMicroUsd(provider, model, kind, table = PRICES) {
   const entry = table[key];
   if (!entry || typeof entry !== "object") return null;
 
+  if (kind === "outfit_render") {
+    const c = KIND_CEILINGS.outfit_render;
+    if (
+      typeof entry.imageInMicroUsdPerMTok !== "number" ||
+      typeof entry.textInMicroUsdPerMTok !== "number" ||
+      typeof entry.imageOutMicroUsdPerMTok !== "number"
+    ) {
+      return null;
+    }
+    return (
+      Math.ceil((c.imageInputTokens * entry.imageInMicroUsdPerMTok) / 1e6) +
+      Math.ceil((c.textInputTokens * entry.textInMicroUsdPerMTok) / 1e6) +
+      Math.ceil((c.outputTokens * entry.imageOutMicroUsdPerMTok) / 1e6)
+    );
+  }
+
   if (kind === "sticker") {
     if (typeof entry.microUsdPerImage === "number") {
       const inPart =
@@ -88,7 +118,7 @@ export function estimateMicroUsd(provider, model, kind, table = PRICES) {
 
   if (Object.hasOwn(KIND_CEILINGS, kind)) {
     const c = KIND_CEILINGS[/** @type {keyof typeof KIND_CEILINGS} */ (kind)];
-    if (!c) return null;
+    if (!c || !("inputTokens" in c)) return null;
     if (
       typeof entry.inMicroUsdPerMTok !== "number" ||
       typeof entry.outMicroUsdPerMTok !== "number"
