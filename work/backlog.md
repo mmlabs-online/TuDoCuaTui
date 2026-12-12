@@ -146,7 +146,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-706.4 | Cut AI over to the shared key, credits and spend cap | MERGED | P1 | M | security, architecture, data | F-706.1, F-706.2, F-706.3 | plan-approval | 1 | 2026-12-01 |
 | F-711.1 | Render storage: table and Drive files | MERGED | P1 | M | db, security, architecture | Ming M-57 | plan-approval | 0 | 2026-12-12 |
 | F-711.2 | OpenAI image-edits adapter | MERGED | P1 | M | security, architecture | Ming M-57 | plan-approval | 0 | 2026-12-12 |
-| F-711.3 | Character references (owner only) | PLANNING | P1 | S | security, architecture | F-711.2; Ming M-57 | plan-approval | 0 | 2026-12-12 |
-| F-711.4 | Render route with cache, credits and dedupe | BACKLOG | P1 | M | security, architecture, data | F-711.1, F-711.2, F-711.3; Ming M-57 | plan-approval | 0 | 2026-12-12 |
+| F-711.3 | Character references (owner only) | MERGED | P1 | S | security, architecture | F-711.2; Ming M-57 | plan-approval | 0 | 2026-12-12 |
+| F-711.4 | Render route with cache, credits and dedupe | PLANNING | P1 | M | security, architecture, data | F-711.1, F-711.2, F-711.3; Ming M-57 | plan-approval | 0 | 2026-12-12 |
 | F-711.5 | Serve renders and clean them up | BACKLOG | P1 | M | security, architecture | F-711.4; Ming M-57 | plan-approval | 0 | 2026-12-12 |
 | F-711.6 | "Xem trên nhân vật" try-on screen | BACKLOG | P1 | M | ui, ux, data | F-711.5; Ming M-57 | none | 0 | 2026-12-12 |
