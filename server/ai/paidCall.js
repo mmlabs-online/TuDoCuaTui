@@ -86,7 +86,8 @@ export function settleOutcome(code) {
  *   reject: (status: number, code: string, headers?: Record<string, string>) => unknown,
  *   fail: (status: number, code: string, headers?: Record<string, string>) => unknown,
  *   done: (code: string) => void,
- *   getInput: () => Promise<PaidInput>,
+ *   getInput: (opts: { replay: boolean }) => Promise<PaidInput>,
+ *   present?: (result: any) => unknown,
  *   onCommitted?: (result: unknown) => Promise<void>,
  *   call: (p: { key: string, model: string, input: any, signal: AbortSignal }) => Promise<{ ok: true, result: unknown } | { ok: false, code: string }>,
  * }} PaidCall
@@ -100,6 +101,8 @@ export function settleOutcome(code) {
 export async function runPaidCall(s) {
   const { ai, userId, opKey, kind, res } = s;
   const { credits, spend, appKeys } = ai;
+  // What the client gets back; credit_ops keeps the raw result (a render stores only its id, F-711.4).
+  const present = s.present ?? ((/** @type {unknown} */ r) => r);
   if (!Object.hasOwn(KIND_TARGET, kind)) throw new Error("unknown kind");
   const target = KIND_TARGET[kind];
   /** @param {number} status @param {string} code @param {Record<string, string>} [headers] */
@@ -121,12 +124,12 @@ export async function runPaidCall(s) {
       await credits.refund(userId, opKey, { errorCode: "provider_unavailable" });
       return stop(502, "provider_unavailable");
     }
-    const input = await s.getInput();
+    const input = await s.getInput({ replay: true });
     if (!input.ok)
       return input.close ? s.reject(input.status, input.code) : s.fail(input.status, input.code);
     if (input.hash !== op.requestHash) return s.fail(400, "bad_request");
     s.done("ok");
-    if (!res.destroyed) sendJson(res, 200, op.result);
+    if (!res.destroyed) sendJson(res, 200, present(op.result));
     return;
   }
 
@@ -154,7 +157,7 @@ export async function runPaidCall(s) {
       return stop(AI_ERROR_STATUS[code], code);
     }
     spendId = sp.spendId;
-    const input = await s.getInput();
+    const input = await s.getInput({ replay: false });
     if (!input.ok) {
       await abandon("not_sent");
       return input.close ? s.reject(input.status, input.code) : s.fail(input.status, input.code);
@@ -197,7 +200,7 @@ export async function runPaidCall(s) {
       }
     }
     s.done("ok");
-    if (!res.destroyed) sendJson(res, 200, out.result);
+    if (!res.destroyed) sendJson(res, 200, present(out.result));
   } catch (err) {
     if (!settled) {
       try {

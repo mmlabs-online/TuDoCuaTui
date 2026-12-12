@@ -5,6 +5,9 @@ import path from "node:path";
 import { MAX_BYTES } from "../photos.js";
 import {
   buildGenerateBody,
+  buildRenderForm,
+  checkRenderInputs,
+  parseRenderResponse,
   buildRenderPrompt,
   checkOpenAiKey,
   GARMENT_MAX_BYTES,
@@ -472,5 +475,68 @@ describe("openAiGenerateCall (F-711.3)", () => {
     const bad = gen(() => new Response(okBody()), { prompt: "" });
     expect(await bad.p).toEqual({ ok: false, code: "bad_request" });
     expect(bad.fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkRenderInputs and usage (F-711.4)", () => {
+  it("checkRenderInputs: same accept/reject table as buildRenderForm; buildRenderForm is null exactly when it fails", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(30).fill(0)]);
+    const cases: Record<string, [Record<string, unknown>, boolean]> = {
+      "2 garments": [input(2), true],
+      "4 garments": [input(4), true],
+      "JPEG reference": [{ reference: { bytes: jpeg(), mimeType: "image/jpeg" } }, true],
+      "0 garments": [{ garments: [] }, false],
+      "5 garments": [input(5), false],
+      "non-JPEG garment": [{ garments: [{ bytes: png, slot: "main" }] }, false],
+      "oversize garment": [
+        { garments: [{ bytes: jpeg(GARMENT_MAX_BYTES + 1), slot: "main" }] },
+        false,
+      ],
+      "empty garment": [{ garments: [{ bytes: new Uint8Array(), slot: "main" }] }, false],
+      "unknown slot": [{ garments: [{ bytes: jpeg(), slot: "hat" }] }, false],
+      "reference wrong mime": [{ reference: { bytes: GOOD, mimeType: "image/png" } }, false],
+      "reference missing": [{ reference: undefined }, false],
+    };
+    for (const [name, [over, accepted]] of Object.entries(cases)) {
+      const p = { ...input(), ...over } as never;
+      expect(checkRenderInputs(p) !== null, name).toBe(accepted);
+      expect(buildRenderForm(p) !== null, name).toBe(accepted);
+    }
+    expect(checkRenderInputs(input() as never)).toEqual({ refExt: "webp" });
+  });
+
+  it("buildRenderForm with 4 x 2 MiB garments + 400 KiB reference: serialised size stays within the cap", async () => {
+    const form = buildRenderForm({
+      reference: { bytes: webp(1024, 1536, RENDER_MAX_BYTES), mimeType: "image/webp" },
+      garments: Array.from({ length: 4 }, () => ({ bytes: jpeg(GARMENT_MAX_BYTES), slot: "main" })),
+    })!;
+    const size = (await new Response(form).arrayBuffer()).byteLength;
+    expect(size).toBeLessThanOrEqual(4 * GARMENT_MAX_BYTES + RENDER_MAX_BYTES + 64 * 1024);
+    expect(size).toBeGreaterThan(4 * GARMENT_MAX_BYTES);
+  });
+
+  it("parseRenderResponse: usage counts become integers; anything else gives usage null and the image is still accepted", () => {
+    const withUsage = (usage: unknown) => ({ data: [{ b64_json: B64(GOOD) }], usage });
+    const good = parseRenderResponse(
+      withUsage({
+        input_tokens: 5000,
+        output_tokens: 1500,
+        input_tokens_details: { image_tokens: 4200, text_tokens: 800 },
+      }),
+    );
+    expect(good).toMatchObject({
+      ok: true,
+      usage: { inputTokens: 5000, outputTokens: 1500, imageTokens: 4200 },
+    });
+    const bad: Record<string, unknown> = {
+      missing: undefined,
+      negative: { input_tokens: -1, output_tokens: 1, input_tokens_details: { image_tokens: 1 } },
+      float: { input_tokens: 1.5, output_tokens: 1, input_tokens_details: { image_tokens: 1 } },
+      string: { input_tokens: "5", output_tokens: 1, input_tokens_details: { image_tokens: 1 } },
+      "no image tokens": { input_tokens: 5, output_tokens: 1 },
+    };
+    for (const [name, usage] of Object.entries(bad)) {
+      expect(parseRenderResponse(withUsage(usage)), name).toMatchObject({ ok: true, usage: null });
+    }
   });
 });

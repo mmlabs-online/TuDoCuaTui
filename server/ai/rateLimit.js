@@ -15,6 +15,7 @@ export const LIMITS = {
   save: { max: 30, windowMs: HOUR_MS },
   tag: { max: 100, windowMs: 24 * HOUR_MS },
   suggest: { max: 30, windowMs: 24 * HOUR_MS },
+  render: { max: 20, windowMs: 24 * HOUR_MS },
 };
 
 /** All users together: bounds outbound calls and `/test` as a key-validity oracle (A4). */
@@ -24,6 +25,7 @@ export const GLOBAL_LIMITS = {
   save: { max: 600, windowMs: HOUR_MS },
   tag: { max: 2000, windowMs: 24 * HOUR_MS },
   suggest: { max: 600, windowMs: 24 * HOUR_MS },
+  render: { max: 200, windowMs: 24 * HOUR_MS },
 };
 
 /**

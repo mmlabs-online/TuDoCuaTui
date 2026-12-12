@@ -213,7 +213,7 @@ export function buildSuggestSchema(aliases) {
  * @param {string[]} ids @param {Map<string, string>} categoryById
  * @returns {string[] | null}
  */
-function arrange(ids, categoryById) {
+export function arrange(ids, categoryById) {
   /** @type {Record<string, string[]>} */
   const by = {};
   for (const id of ids) {

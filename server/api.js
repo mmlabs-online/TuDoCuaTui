@@ -5,6 +5,7 @@ import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
 import { handleAiCredits } from "./ai/creditsRoute.js";
 import { handleAiSettings } from "./ai/routes.js";
+import { handleRender } from "./ai/renderRoute.js";
 import { handleSuggestOutfits } from "./ai/suggestOutfits.js";
 import { handleTagPhoto } from "./ai/tagPhoto.js";
 import { handleBackup } from "./backup.js";
@@ -39,6 +40,9 @@ function match(parts) {
   }
   if (parts.length === 4 && a === "ai" && b === "suggest-outfits") {
     return { route: "/api/ai/suggest-outfits", allow: "POST" };
+  }
+  if (parts.length === 4 && a === "ai" && b === "render") {
+    return { route: "/api/ai/render", allow: "POST" };
   }
   if (parts.length === 4 && a === "auth" && b === "me") {
     return { route: "/api/auth/me", allow: "GET" };
@@ -216,6 +220,9 @@ export async function handleApi(
     return await handleTagPhoto(req, res, { ai, userId, id, log });
   if (m.route === "/api/ai/suggest-outfits") {
     return await handleSuggestOutfits(req, res, { ai, pool, userId, id, log, now });
+  }
+  if (m.route === "/api/ai/render") {
+    return await handleRender(req, res, { ai, pool, drive, folders, userId, id, log });
   }
   if (m.route === "/api/auth/me") return sendJson(res, 200, meBody({ userId, email, ownerSub }));
   const itemId = parts[3];

@@ -162,11 +162,12 @@ function setup(
       model: string;
       signal: AbortSignal;
     }) => Promise<{ ok: true; result: unknown } | { ok: false; code: string }>;
-    input?: () => Promise<any>;
+    input?: (o: { replay: boolean }) => Promise<any>;
     commitStatus?: string;
     kind?: "photo_fill" | "suggest" | "outfit_render";
     appKeys?: ReturnType<typeof fakeAppKeys>;
     onCommitted?: (result: unknown) => Promise<void>;
+    present?: (result: any) => unknown;
   } = {},
 ) {
   const credits = o.credits ?? fakeCredits({ balance: 5 });
@@ -192,6 +193,7 @@ function setup(
       fail: (status, code) => answers.push(["fail", status, code]),
       done: (code) => logs.push({ done: code }),
       onCommitted: o.onCommitted,
+      present: o.present,
       getInput: o.input ?? (async () => ({ ok: true, hash: "h".repeat(64), input: "in" })),
       call:
         o.call ??
@@ -445,5 +447,54 @@ describe("per-kind provider target (F-711.2)", () => {
     await expect(t.run()).rejects.toThrow("unknown kind");
     expect(t.appKeys.calls).toEqual([]);
     expect(t.credits.log).toEqual([]);
+  });
+});
+
+describe("present hook and getInput({replay}) (F-711.4)", () => {
+  it("present transforms the fresh answer; credits.commit still gets the raw result", async () => {
+    const t = setup({
+      kind: "outfit_render",
+      credits: fakeCredits({ balance: 30 }),
+      call: async () => ({ ok: true, result: { renderId: "r1" } }),
+      present: (r) => ({ ...r, cached: false }),
+    });
+    await t.run();
+    expect(t.out).toMatchObject({ status: 200, body: { renderId: "r1", cached: false } });
+    expect(t.credits.ops.get("u1:k1")).toMatchObject({
+      state: "committed",
+      result: { renderId: "r1" },
+    });
+  });
+
+  it("replay: getInput({replay:true}) and present(op.result) is sent; fresh: getInput({replay:false}); no second call", async () => {
+    const seen: boolean[] = [];
+    let calls = 0;
+    const t = setup({
+      kind: "outfit_render",
+      credits: fakeCredits({ balance: 30 }),
+      input: async ({ replay }) => {
+        seen.push(replay);
+        return { ok: true, hash: "h".repeat(64), input: null };
+      },
+      call: async () => {
+        calls++;
+        return { ok: true, result: { renderId: "r1" } };
+      },
+      present: (r) => ({ shown: r.renderId }),
+    });
+    await t.run();
+    expect(t.out.body).toEqual({ shown: "r1" });
+    await t.run();
+    expect(seen).toEqual([false, true]);
+    expect(t.out.body).toEqual({ shown: "r1" });
+    expect(calls).toBe(1);
+  });
+
+  it("the default present is the identity (tag and suggest bodies are unchanged)", async () => {
+    const t = setup({ call: async () => ({ ok: true, result: { a: 1 } }) });
+    await t.run();
+    expect(t.out.body).toEqual({ a: 1 });
+    await t.run();
+    expect(t.out.body).toEqual({ a: 1 });
   });
 });
