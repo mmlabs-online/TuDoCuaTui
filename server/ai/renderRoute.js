@@ -2,7 +2,8 @@
 // POST /api/ai/render: one outfit (own item ids) + a character -> a try-on render (F-711.4, D59). Body
 // {itemIds, characterId, redraw?}; the Idempotency-Key header is required. Nothing from the client names a photo,
 // a Drive file or a render: the garments are the items' primary photos, resolved from the DB under the caller's RLS.
-// Order: cache lookup (newest ready render of the same photo set and character, free) -> render slot and rate limit
+// Order: resolveRender (shared with the GET lookup, renderLookup.js) and the cache lookup (newest ready render of the
+// same photo set and character, free) -> render slot and rate limit
 // -> pending claim on (user, cache key) -> runPaidCall (credit reserve, spend reserve, one provider call, commit) ->
 // Drive write -> row ready. Any failure after the claim abandons it; the runner refunds the credits and keeps the
 // spend estimate in the meter. A redraw (explicit tap) is charged and the old render stays until the new one is
@@ -25,20 +26,12 @@ import {
   GARMENT_READ_DEADLINE_MS,
   isStaleRender,
   parseRenderBody,
-  planGarments,
   redrawClaimKey,
-  renderCacheKey,
+  renderCost,
   renderRequestHash,
 } from "./renderPlan.js";
-import {
-  abandonRender,
-  claimRender,
-  completeRender,
-  deleteSupersededRenders,
-  findLatestRender,
-  loadRenderSources,
-} from "./renders.js";
-import { KIND_TARGET } from "./shared.js";
+import { resolveRender } from "./renderLookup.js";
+import { abandonRender, claimRender, completeRender, deleteSupersededRenders } from "./renders.js";
 
 const BODY_LIMIT = 1024;
 
@@ -110,27 +103,13 @@ export async function handleRender(req, res, { ai, pool, drive, folders, userId,
   /** @type {string | null} */
   let claimedId = null;
   try {
-    const { rows, character } = await loadRenderSources(pool, userId, itemIds, characterId);
-    if (rows.length < itemIds.length) return fail(404, "not_found");
-    if (!character) return fail(409, "not_configured");
-    const plan = planGarments(rows);
-    if (!plan) return fail(400, "bad_request");
-    const { garments, notShown } = plan;
+    const r = await resolveRender(pool, userId, itemIds, characterId);
+    if (r.status === "not_found") return fail(404, "not_found");
+    if (r.status === "not_configured") return fail(409, "not_configured");
+    if (r.status === "bad_outfit") return fail(400, "bad_request");
+    const { character, garments, notShown, photoIds, current, baseKey, latest } = r;
     info.garments = garments.length;
     info.notShown = notShown.length;
-    // No garment photo left: nothing is sent, nothing is claimed or charged.
-    if (garments.length === 0) {
-      return ok({ renderId: null, cached: false, stale: false, notShown });
-    }
-
-    const model = KIND_TARGET.outfit_render.model;
-    const current = {
-      characterRef: character.cacheRef,
-      styleVersion: RENDER_STYLE_VERSION,
-      model,
-    };
-    const photoIds = garments.map((g) => g.photoId);
-    const baseKey = renderCacheKey({ photoIds, ...current });
     /** @param {{ id: string, character_ref_id: string, style_version: number, model: string }} row */
     const hit = (row) => {
       const stale = isStaleRender(row, current);
@@ -138,9 +117,10 @@ export async function handleRender(req, res, { ai, pool, drive, folders, userId,
       return ok({ renderId: row.id, cached: true, stale, notShown });
     };
 
-    const latest = await findLatestRender(pool, userId, photoIds, characterId);
-    // A normal tap is answered by any ready render of this outfit and character (free, no slot, no key).
-    if (latest && !redraw) return hit(latest);
+    // Free answer (no garment photo left, or a ready render answers a normal tap): no slot, no key, no claim.
+    if (renderCost(r, { redraw }) === 0) {
+      return latest ? hit(latest) : ok({ renderId: null, cached: false, stale: false, notShown });
+    }
 
     if (!drive || !folders) return fail(503, "server_misconfigured");
     // Acquire before the paid work: a busy answer never consumes quota.
@@ -148,12 +128,14 @@ export async function handleRender(req, res, { ai, pool, drive, folders, userId,
     if (!release) return fail(503, "ai_busy", { "Retry-After": "5" });
     if (!ai.limiter.check(userId, "render")) return fail(429, "rate_limited");
 
+    // Paid work implies at least one garment, so the base key is set.
+    const base = /** @type {string} */ (baseKey);
     const claim = await claimRender(pool, userId, {
-      cacheKey: latest && redraw ? redrawClaimKey(baseKey, latest.id) : baseKey,
+      cacheKey: latest && redraw ? redrawClaimKey(base, latest.id) : base,
       photoIds,
       characterRefId: character.cacheRef,
       styleVersion: RENDER_STYLE_VERSION,
-      model,
+      model: current.model,
     });
     if (claim.status === "ready") return hit(claim.row);
     // Another request holds the claim (or it just vanished): one call per key, never a retry here.

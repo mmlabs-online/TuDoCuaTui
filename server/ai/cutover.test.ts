@@ -79,10 +79,18 @@ describe("the render request is sent only from the render route (F-711.4)", () =
     ).toEqual([]);
   });
 
-  it("/api/ai/render is matched POST-only and dispatched to handleRender", () => {
+  it("/api/ai/render is matched GET, POST; GET goes to handleRenderLookup, POST to handleRender", () => {
     const api = readFileSync(path.join(server, "api.js"), "utf8");
-    expect(api).toMatch(/route: "\/api\/ai\/render", allow: "POST"/);
+    expect(api).toMatch(/route: "\/api\/ai\/render", allow: "GET, POST"/);
     expect(api.match(/handleRender\(/g)).toHaveLength(1);
+    expect(api.match(/handleRenderLookup\(/g)).toHaveLength(1);
+  });
+
+  it("renderLookup.js never names the provider, Drive, slots, limiter, ledger or claim helpers (F-711.5.1)", () => {
+    const src = read("renderLookup.js");
+    expect(src).not.toMatch(
+      /openAiRenderCall|runPaidCall|renderSlots|limiter|readCharacterFile|storeRenderFile|getMedia|claimRender|\.reserve\(|\.commit\(|\.refund\(|appKeys/,
+    );
   });
 
   it("renderRoute.js calls no reserve, commit, refund or settle itself and starts no background work", () => {

@@ -11,7 +11,11 @@ const PRICES: Record<string, number> = {
 };
 
 export function fakeAppKeys(
-  opts: { key?: string | null; unreadable?: boolean; has?: boolean } = {},
+  opts: {
+    key?: string | null;
+    unreadable?: boolean;
+    has?: boolean | Record<string, boolean>;
+  } = {},
 ) {
   const calls: string[] = [];
   const hasCalls: string[] = [];
@@ -20,7 +24,8 @@ export function fakeAppKeys(
     hasCalls,
     async has(provider: string) {
       hasCalls.push(provider);
-      return opts.has ?? true;
+      const h = opts.has ?? true;
+      return typeof h === "boolean" ? h : (h[provider] ?? false);
     },
     async open(provider: string) {
       calls.push(provider);
@@ -130,13 +135,15 @@ export function fakeCredits(
   };
 }
 
-export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean; capReached?: boolean } = {}) {
+export function fakeSpend(
+  opts: { cap?: boolean; unpriced?: boolean; capReached?: boolean | Record<string, boolean> } = {},
+) {
   const state = {
     cap: opts.cap ?? false,
     unpriced: opts.unpriced ?? false,
     capReached: opts.capReached ?? false,
   };
-  const capChecks: { provider: string; model: string }[] = [];
+  const capChecks: { provider: string; model: string; kind?: string }[] = [];
   const reserves: { provider: string; model: string; kind: string }[] = [];
   const settles: { spendId: string; outcome: string }[] = [];
   return {
@@ -144,9 +151,10 @@ export function fakeSpend(opts: { cap?: boolean; unpriced?: boolean; capReached?
     reserves,
     settles,
     capChecks,
-    async capReached(p: { provider: string; model: string }) {
+    async capReached(p: { provider: string; model: string; kind?: string }) {
       capChecks.push(p);
-      return state.capReached;
+      const c = state.capReached;
+      return typeof c === "boolean" ? c : (c[p.provider] ?? false);
     },
     async reserve(p: { provider: string; model: string; kind: string }) {
       reserves.push(p);
