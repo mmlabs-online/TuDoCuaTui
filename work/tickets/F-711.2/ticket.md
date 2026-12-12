@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | security, architecture |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57, M-61 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-12T15:00:00Z |
 | PR | — |
 
 ## Goal
@@ -49,6 +49,7 @@ Call OpenAI `gpt-image-2.6-flare` `/v1/images/edits` once per request with the c
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) — M-61.
+- 2026-12-12 — Ming: Plan approved (M-61), with defaults A1–A8.
 
 ## Handoff
 ### 2026-12-12 — claude — BLOCKED (plan approval)
