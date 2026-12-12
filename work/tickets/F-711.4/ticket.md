@@ -22,7 +22,7 @@ Let a signed-in user tap once to get a render of an outfit, charged 13 credits o
 
 ## Scope
 - `POST` render route: ownership check of the outfit's items, primary photo per item (items with no photo listed as not shown; none left → no call, no charge), at most 4 garment photos (OQ-20), stored photos sent with the size cap (OQ-21).
-- Cache key = sorted server-computed garment photo hashes + character id + style version + model, per user; hit → 0 credits, no provider call.
+- Cache key = sorted garment photo ids (immutable; M-60, amends D59(4)) + character id + style version + model, per user; hit → 0 credits, no provider call.
 - Order: cache hit → pending claim on (user, cache key) → paid call (reserve, one provider call, commit) → Drive write → row ready; refund on failure; `credit_ops` result stores only the render id.
 - Explicit redraw: charged, old render kept until the new one succeeds.
 

@@ -360,7 +360,7 @@ Direction chosen by Ming on 2026-12-11 (see F-705). **Preconditions before any u
 - **F-711.7 Face handling (conditional):** only if Ming picks a browser crop or blur option in OQ-18. **Not scheduled:** OQ-18 answered (d) on 2026-12-12.
 - **AC:**
   - A render is generated only after an explicit tap. No background, import, suggestion or batch flow sends a garment photo or calls the image model (test on the code paths).
-  - Cache key = the sorted set of server-computed garment photo hashes + the character reference id + the style version + the model, scoped to the caller. A hit makes no provider call and costs 0. Renders are never shared across users.
+  - Cache key = the sorted set of garment photo ids (immutable: a replace always makes a new id; D59(4) as amended by M-60) + the character reference id + the style version + the model, scoped to the caller. A hit makes no provider call and costs 0. Renders are never shared across users.
   - Each garment source is the item's primary photo (`is_primary`). Items with no photo are left out, the screen lists them as not shown, and if no garment photo remains there is no call and no charge. At most N garment photos per call (N from OQ-20).
   - No automatic retry: one provider call per attempt (test). A failed call refunds the user's credits; its estimate stays in the spend meter unless the provider confirms no charge (D53).
   - Dedupe without provider idempotency keys: the same idempotency key replays the stored result, and two concurrent requests with the same cache key from the same user produce exactly one provider call (DB test). If OpenAI supports an idempotency header on this endpoint, the plan may add it, but the server guard stays.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | db, security, architecture |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57, M-59 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-12T12:00:00Z |
 | PR | — |
 
 ## Goal
@@ -48,6 +48,7 @@ Store each user's try-on renders with their cache key, so a repeated view costs 
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) — M-59.
+- 2026-12-12 — Ming: Plan approved (M-59). Cache key uses the immutable photo ids (M-60 option c; amends D59(4)).
 
 ## Handoff
 ### 2026-12-12 — claude — BLOCKED (plan approval)
