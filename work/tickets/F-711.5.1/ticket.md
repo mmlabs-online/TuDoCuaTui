@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture, data |
@@ -30,10 +30,10 @@ Let the try-on screen show, before the tap, whether a render costs 13 credits or
 - UI (F-711.6); serving and cleanup (F-711.5); orphan sweep (F-711.5.2).
 
 ## Acceptance criteria
-- [ ] The lookup's cost equals what POST would charge for the same items and character (13 new, 0 cached or no garment) (DB test).
-- [ ] The lookup makes no provider, Drive, limiter or credit call (test).
-- [ ] User B gets 404 for user A's items (test).
-- [ ] `/api/ai/credits` returns `costs.outfit_render === 13` and the image key/cap flags (test).
+- [x] The lookup's cost equals what POST would charge for the same items and character (13 new, 0 cached or no garment) (DB test).
+- [x] The lookup makes no provider, Drive, limiter or credit call (test).
+- [x] User B gets 404 for user A's items (test).
+- [x] `/api/ai/credits` returns `costs.outfit_render === 13` and the image key/cap flags (test).
 
 ## Technical notes
 - High path: `server/**` → plan approval. Touches `server/api.js` and `server/ai/renderRoute.js` (rebase if F-711.5 lands first).
