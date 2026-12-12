@@ -252,7 +252,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     try {
       await runMigrations({ connectionString: other.url, dir: realDir, ownerSub: OWNER });
       for (const url of [db.url, other.url]) {
-        expect((await query(url, "select version from schema_migrations")).length).toBe(17);
+        expect((await query(url, "select version from schema_migrations")).length).toBe(19);
         expect(
           (
             await query(
@@ -622,6 +622,8 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     const PURGE_BYOK = "20261207120000_ai_settings_purge_byok.sql";
     const TRYON = "20261212120000_tryon_renders.sql";
     const RENDER_KIND = "20261212130000_outfit_render_kind.sql";
+    const CHARACTER_REFS = "20261212140000_character_refs.sql";
+    const CHARACTER_KIND = "20261212150000_character_ref_kind.sql";
     const CREDIT_TABLES = ["credit_grants", "credit_ops", "credit_settings"];
     const uid = (n: number) => `0190a6f2-7c3e-7b8a-9d4e-${String(n).padStart(12, "0")}`;
     const [U1, U2, U3, U4, NEW_USER] = [uid(1), uid(2), uid(3), uid(4), uid(5)];
@@ -641,6 +643,8 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await unlink(path.join(dir, PURGE_BYOK)).catch(() => {});
       await unlink(path.join(dir, TRYON)).catch(() => {});
       await unlink(path.join(dir, RENDER_KIND)).catch(() => {});
+      await unlink(path.join(dir, CHARACTER_REFS)).catch(() => {});
+      await unlink(path.join(dir, CHARACTER_KIND)).catch(() => {});
       if (extra) await writeFile(path.join(dir, extra[0]), extra[1]);
       return dir;
     }
@@ -702,6 +706,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
           "ai_app_keys",
           "suggest_cache",
           "tryon_renders",
+          "character_refs",
         ]),
       ).toEqual(
         [
@@ -711,6 +716,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
           "ai_app_keys",
           "suggest_cache",
           "tryon_renders",
+          "character_refs",
         ]
           .sort()
           .map((t) => `${t}:true:true`),
@@ -744,6 +750,8 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await cp(path.join(realDir, PURGE_BYOK), path.join(dir, PURGE_BYOK));
       await cp(path.join(realDir, TRYON), path.join(dir, TRYON));
       await cp(path.join(realDir, RENDER_KIND), path.join(dir, RENDER_KIND));
+      await cp(path.join(realDir, CHARACTER_REFS), path.join(dir, CHARACTER_REFS));
+      await cp(path.join(realDir, CHARACTER_KIND), path.join(dir, CHARACTER_KIND));
       const err = await run(dir).catch((e) => e);
       expect(err).toBeInstanceOf(MigrationError);
       expect(err.message).toMatch(/row level security not forced on credit_ops/);
@@ -813,6 +821,22 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       expect(err.message).toMatch(/row level security not forced on tryon_renders/);
       expect(await versions()).not.toContain("29991231235959");
       expect(await forced(db.url, ["tryon_renders"])).toEqual(["tryon_renders:true:true"]);
+    });
+
+    it("a later file that leaves character_refs unforced fails the guard and rolls back", async () => {
+      await run(realDir);
+      const dir = await mkdtemp(path.join(tmpdir(), "tudo-mig-"));
+      tmpDirs.push(dir);
+      await cp(realDir, dir, { recursive: true });
+      await writeFile(
+        path.join(dir, "29991231235959_extra.sql"),
+        "alter table character_refs no force row level security;",
+      );
+      const err = await run(dir).catch((e) => e);
+      expect(err).toBeInstanceOf(MigrationError);
+      expect(err.message).toMatch(/row level security not forced on character_refs/);
+      expect(await versions()).not.toContain("29991231235959");
+      expect(await forced(db.url, ["character_refs"])).toEqual(["character_refs:true:true"]);
     });
   });
 });

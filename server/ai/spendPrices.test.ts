@@ -93,6 +93,17 @@ describe("spendPrices (pure)", () => {
     expect(Object.isFrozen(PRICES["openai:gpt-image-2.6-flare"])).toBe(true);
   });
 
+  it("character_ref on the openai row = 0 + 5_000 + 48_000 = 53_000 micro-USD; null on text rows and unknown models; ceiling frozen", () => {
+    expect(estimateMicroUsd("openai", "gpt-image-2.6-flare", "character_ref")).toBe(53_000);
+    for (const key of Object.keys(PRICES).filter((k) => !k.startsWith("openai:"))) {
+      const [provider, model] = key.split(/:(.*)/s);
+      expect(estimateMicroUsd(provider, model, "character_ref"), key).toBeNull();
+    }
+    expect(estimateMicroUsd("openai", "gpt-image-unknown", "character_ref")).toBeNull();
+    expect(Object.isFrozen(KIND_CEILINGS.character_ref)).toBe(true);
+    expect(KIND_CEILINGS.character_ref.imageInputTokens).toBe(0);
+  });
+
   it("an image entry ({ microUsdPerImage } fixture via an injected table) prices sticker and returns null for text kinds", () => {
     const imageTable = {
       "image-prov:sticker-gen": {

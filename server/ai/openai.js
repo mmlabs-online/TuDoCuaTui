@@ -1,5 +1,6 @@
 // @ts-check
-// OpenAI key check: GET /v1/models (no tokens spent), and the try-on render call: POST /v1/images/edits (F-711.2).
+// OpenAI key check: GET /v1/models (no tokens spent), the try-on render call: POST /v1/images/edits (F-711.2), and
+// the text-only character call: POST /v1/images/generations (F-711.3).
 // Pure adapters: no store, KEK, user, Drive, DB or logging. The key goes only into the Authorization header
 // of a request to the pinned host. Only the status is read.
 
@@ -186,6 +187,81 @@ export async function openAiRenderCall({
       method: "POST",
       headers: { Authorization: `Bearer ${key}` },
       body: form,
+      redirect: "error",
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: mapOpenAiError(res.status, openAiErrorCodeOf(await readCapped(res, MAX_ERROR_BYTES))),
+      };
+    }
+    return parseRenderResponse(await readCapped(res, MAX_IMAGE_RESPONSE_BYTES));
+  } catch {
+    return { ok: false, code: "provider_unavailable" };
+  } finally {
+    await res?.body?.cancel().catch(() => {});
+  }
+}
+
+export const OPENAI_GENERATIONS_URL = "https://api.openai.com/v1/images/generations";
+const MAX_GENERATE_PROMPT_CHARS = 4000;
+
+/**
+ * JSON body of a text-only image generation (F-711.3): no image or mask field exists, so no photo can be sent.
+ * The parameters are unverified until Ming reads the live docs (F-711.3 A2).
+ * @param {{ model: string, prompt: string }} p
+ * @returns {Record<string, unknown> | null} null when an input is not allowed
+ */
+export function buildGenerateBody({ model, prompt }) {
+  if (
+    typeof model !== "string" ||
+    model === "" ||
+    typeof prompt !== "string" ||
+    prompt === "" ||
+    prompt.length > MAX_GENERATE_PROMPT_CHARS
+  ) {
+    return null;
+  }
+  return {
+    model,
+    prompt,
+    size: `${RENDER_SIZE.width}x${RENDER_SIZE.height}`,
+    quality: "medium",
+    n: 1,
+    output_format: RENDER_OUTPUT.format,
+    output_compression: RENDER_OUTPUT.compression,
+  };
+}
+
+/**
+ * One images/generations call from a fixed text prompt. Exactly one fetch, no retry. Nothing is stored or logged.
+ * @param {{
+ *   fetch: typeof globalThis.fetch, key: string, model: string, prompt: string,
+ *   signal?: AbortSignal, timeoutMs?: number,
+ * }} p
+ * @returns {Promise<
+ *   { ok: true, bytes: Buffer, mimeType: string } |
+ *   { ok: false, code: "bad_request" | "invalid_key" | "key_forbidden" | "model_unavailable" | "provider_rate_limited" | "provider_unavailable" | "provider_bad_response" }
+ * >}
+ */
+export async function openAiGenerateCall({
+  fetch,
+  key,
+  model,
+  prompt,
+  signal,
+  timeoutMs = OPENAI_EDITS_TIMEOUT_MS,
+}) {
+  const body = buildGenerateBody({ model, prompt });
+  if (!body) return { ok: false, code: "bad_request" };
+  /** @type {Response | undefined} */
+  let res;
+  try {
+    res = await fetch(OPENAI_GENERATIONS_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
     });

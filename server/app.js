@@ -2,6 +2,7 @@
 // Request router: health, readiness, /api guard, static SPA. Injectable for tests.
 import { randomUUID } from "node:crypto";
 import { createAppKeyStore } from "./ai/appKeys.js";
+import { createCharacterStore } from "./ai/characterStore.js";
 import { createCreditLedger } from "./ai/credits.js";
 import { createCreditAdmin } from "./ai/creditAdmin.js";
 import { createSpendMeter } from "./ai/spend.js";
@@ -26,6 +27,7 @@ import { serveStatic } from "./static.js";
  *   ai?: { kek: import("./ai/crypto.js").AiKek, store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, suggestCache?: ReturnType<typeof import("./ai/suggestCache.js").createSuggestCache>, fetch?: typeof globalThis.fetch } | null,
  *   creditAdmin?: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter?: import("./ai/spend.js").SpendMeter | null,
+ *   characterStore?: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   drive?: ReturnType<typeof import("./drive.js").createDriveClient> | null,
  *   auth: import("./auth.js").Auth,
  *   authMode?: string,
@@ -49,6 +51,7 @@ export function createApp({
   now = () => Date.now(),
   creditAdmin = pool ? createCreditAdmin(pool, { now }) : null,
   spendMeter = pool ? createSpendMeter(pool, { now }) : null,
+  characterStore = pool ? createCharacterStore(pool) : null,
   ownerSub = null,
   bodyTimeouts = BODY_TIMEOUTS,
   photoLimits = PHOTO_LIMITS,
@@ -74,6 +77,8 @@ export function createApp({
     }),
     timeouts: restoreBodyTimeouts,
   };
+  // Character generation (F-711.3): one paid call in flight in total, the owner included (no exempt).
+  const characterSlots = createInFlight({ perUser: 1, total: 1 });
   const aiContext = ai && {
     kek: ai.kek,
     store: ai.store ?? (pool ? createAiStore(pool) : null),
@@ -151,6 +156,8 @@ export function createApp({
           ownerSub,
           creditAdmin,
           spendMeter,
+          characters: characterStore,
+          characterSlots,
           ai: aiContext,
           drive,
           folders,

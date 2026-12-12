@@ -167,3 +167,24 @@ export async function withCreditAdmin(pool, fn, { readOnly = false } = {}) {
     fn,
   );
 }
+
+/**
+ * Transaction for the owner-only character reference writes (F-711.3): policies character_admin_*. Only
+ * server/ai/characterStore.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @param {{ readOnly?: boolean }} [opts]
+ * @returns {Promise<T>}
+ */
+export async function withCharacterAdmin(pool, fn, { readOnly = false } = {}) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "character-admin",
+    ],
+    readOnly,
+    fn,
+  );
+}

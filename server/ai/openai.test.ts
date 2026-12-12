@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { MAX_BYTES } from "../photos.js";
 import {
+  buildGenerateBody,
   buildRenderPrompt,
   checkOpenAiKey,
   GARMENT_MAX_BYTES,
@@ -11,6 +12,8 @@ import {
   MAX_IMAGE_RESPONSE_BYTES,
   OPENAI_EDITS_URL,
   OPENAI_MODELS_URL,
+  OPENAI_GENERATIONS_URL,
+  openAiGenerateCall,
   openAiRenderCall,
   RENDER_PROMPT_BASE,
   SLOT_LABELS,
@@ -364,6 +367,110 @@ describe("openAiRenderCall makes exactly one fetch", () => {
     expect(src).not.toMatch(/\bwhile\s*\(/);
     expect(src.match(/\bfor\s*\(/g)).toHaveLength(1);
     expect(src.match(/await fetch\(OPENAI_EDITS_URL/g)).toHaveLength(1);
+    expect(src.match(/await fetch\(OPENAI_GENERATIONS_URL/g)).toHaveLength(1);
     expect(src).not.toMatch(/console\./);
+  });
+});
+
+describe("openAiGenerateCall (F-711.3)", () => {
+  const PROMPT = "A fixed character description.";
+  const gen = (
+    respond: (url: string, init: RequestInit) => Promise<Response> | Response,
+    over: Record<string, unknown> = {},
+  ) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => respond(url, init!));
+    const p = openAiGenerateCall({
+      fetch: fetchMock as unknown as typeof globalThis.fetch,
+      key: KEY,
+      model: "gpt-image-2.6-flare",
+      prompt: PROMPT,
+      ...over,
+    } as never);
+    return { fetchMock, p };
+  };
+
+  it("buildGenerateBody: exact key set, no image or mask field; empty or non-string model/prompt or prompt > 4000 chars -> null", () => {
+    expect(buildGenerateBody({ model: "m", prompt: "p" })).toEqual({
+      model: "m",
+      prompt: "p",
+      size: "1024x1536",
+      quality: "medium",
+      n: 1,
+      output_format: "webp",
+      output_compression: 75,
+    });
+    const keys = Object.keys(buildGenerateBody({ model: "m", prompt: "p" })!);
+    expect(keys.filter((k) => /image|mask/.test(k))).toEqual([]);
+    for (const bad of [
+      { model: "", prompt: "p" },
+      { model: "m", prompt: "" },
+      { model: 1, prompt: "p" },
+      { model: "m", prompt: 2 },
+      { model: "m", prompt: "x".repeat(4001) },
+    ]) {
+      expect(buildGenerateBody(bad as never)).toBeNull();
+    }
+    expect(buildGenerateBody({ model: "m", prompt: "x".repeat(4000) })).not.toBeNull();
+  });
+
+  it("one JSON POST to the generations URL, Bearer only in Authorization, redirect 'error'; valid WebP -> ok", async () => {
+    const { fetchMock, p } = gen(() => new Response(okBody()));
+    expect(await p).toMatchObject({ ok: true, mimeType: "image/webp" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(OPENAI_GENERATIONS_URL);
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("error");
+    expect(init.headers).toEqual({
+      Authorization: `Bearer ${KEY}`,
+      "Content-Type": "application/json",
+    });
+    expect(typeof init.body).toBe("string");
+    expect(String(init.body)).not.toContain(KEY);
+    expect(JSON.parse(String(init.body)).prompt).toBe(PROMPT);
+  });
+
+  it("PNG, wrong size or oversize -> provider_bad_response", async () => {
+    const png = new Uint8Array([
+      0x89,
+      0x50,
+      0x4e,
+      0x47,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      ...new Array(40).fill(0),
+    ]);
+    for (const b of [png, webp(1024, 1024), webp(1024, 1536, RENDER_MAX_BYTES + 3)]) {
+      expect(await gen(() => new Response(okBody(B64(b)))).p).toEqual({
+        ok: false,
+        code: "provider_bad_response",
+      });
+    }
+  });
+
+  it("error statuses map like edits; fetch throws -> provider_unavailable; bad input -> bad_request with zero fetch", async () => {
+    const table: [number, string][] = [
+      [401, "invalid_key"],
+      [403, "key_forbidden"],
+      [404, "model_unavailable"],
+      [429, "provider_rate_limited"],
+      [500, "provider_unavailable"],
+    ];
+    for (const [status, code] of table) {
+      expect(await gen(() => new Response("{}", { status })).p, String(status)).toEqual({
+        ok: false,
+        code,
+      });
+    }
+    expect(
+      await gen(() => {
+        throw new Error("boom");
+      }).p,
+    ).toEqual({ ok: false, code: "provider_unavailable" });
+    const bad = gen(() => new Response(okBody()), { prompt: "" });
+    expect(await bad.p).toEqual({ ok: false, code: "bad_request" });
+    expect(bad.fetchMock).not.toHaveBeenCalled();
   });
 });

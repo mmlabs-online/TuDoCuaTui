@@ -252,6 +252,7 @@ describe.skipIf(!dbAvailable)("schema (real Postgres)", () => {
         "ai_app_keys",
         "ai_settings",
         "ai_spend_ops",
+        "character_refs",
         "credit_grants",
         "credit_ops",
         "credit_settings",
