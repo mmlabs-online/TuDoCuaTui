@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | data, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T07:04:58Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -61,6 +61,13 @@ users stop getting ugly or unreasonable combinations.
 - Manual: open "Hôm nay mặc gì?" and the outfits modal at 390px, dark mode; reasons read naturally.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier)
 - 2026-12-13 (brainstorm): "Ưu tiên phối đồ và hợp lí, ignore hoàn toàn việc mặc nhiều lần hay 1 lần, không quan tâm đồ đã lâu không mặc".
 
 ## Handoff
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 1, tokens ~106k total (planner×1, default model, 106k; in/out split not reported)
+- Done: consult skipped (areas data, security have no consultant); plan.md written, Status READY.
+- In progress / next: Ming approves plan.md and confirms A1–A9 (M-71), then `/run F-712.1` resumes at IMPLEMENT.
+- Gotchas: F-711.6.3 (DONE, unmerged) edits OutfitsModal.tsx / copy.ts (rebase expected). Board on `main` not updated: this session may push only to `claude/amazing-einstein-mnnup0`.
