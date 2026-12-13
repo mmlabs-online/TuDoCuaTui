@@ -129,6 +129,7 @@ Set up the real Supabase project and verify PR #1.
 
 #### F-104 · Delete account & all data · P2 · M3 · M
 - Edge Function removes the storage folder `{uid}/`, then the DB rows (cascade), then the auth user. Requires typed confirmation.
+- **Note (2026-12-13):** the Edge Function design above is historical (D23). On the Node backend, F-104 shares the deletion engine F-1204.1 (E12) and removes only this app's data, not the mmlabs Identity account. Not yet re-planned; see OQ-34.
 
 ---
 
@@ -308,6 +309,7 @@ The admin can adjust the grant numbers and add credits manually.
 - **F-706.6 Admin screen:** UI for F-706.3 and F-706.5, including the list of accounts waiting for welcome-credit approval.
 - **F-706.7 User credit UI:** balance, cost display, waiting-for-approval, out-of-credit and AI-off states; the BYOK form is retired. Ships in the same release as F-706.4.
 - **F-706.8 Legacy ciphertext deletion:** not runnable until Ming confirms in writing that the admin key works (irreversible).
+- **Status (2026-12-13):** F-706.1 to F-706.8 are merged. Further admin work (editable prices, cap and try-on switch, user list, data deletion, audit log) is specified in E12 (F-1201 to F-1204), not here.
 - **AC:**
   - Concurrent requests cannot overspend: with a balance for one action, N parallel requests produce exactly one reservation (DB test).
   - The same idempotency key never charges or calls the provider twice, and replays the stored result.
@@ -353,7 +355,7 @@ The admin can adjust the grant numbers and add credits manually.
 Direction chosen by Ming on 2026-12-11 (see F-705). **Preconditions before any user photo reaches OpenAI** (Ming steps, from the security review): Ming verifies OpenAI's data-use and retention terms for `/v1/images/edits` on the shared account, including abuse-monitoring retention; Ming sets an OpenAI console spend cap; Ming confirms the live price; Ming revokes or rotates the F-705 spike keys (M-58), unless one is promoted under M-57. F-711 tickets may be built and merged before then, but the OpenAI shared key stays unset, so no render route can call the provider.
 - **F-711.1 Render storage:** per-user render table (D32 RLS, owner only) with the cache key, plus Drive storage under its own tag (for example `app=tudo-render`), outside `item_photos` quotas. High (migration).
 - **F-711.2 OpenAI image adapter:** `/v1/images/edits` with `gpt-image-2.6-flare`; inputs are the character reference and the garment photos; output is 1024x1536 at medium quality; a compressed output format comes from the provider (WebP or JPEG), with no server re-encode (D48). Adds a priced row to the F-706.2 price table. No automatic retry.
-- **F-711.3 Character reference:** owner-only creation of the generated character reference render (no user photo), stored app-wide with an id and a style version. Scope depends on OQ-19.
+- **F-711.3 Character reference:** owner-only creation of the generated character reference render (no user photo), stored app-wide with an id and a style version. Scope depends on OQ-19. API merged; the admin screen for it is F-1201.3.
 - **F-711.4 Render route:** builds the cache key, then does a cache lookup, a credit reserve, an in-flight dedupe, one provider call, storage and a commit; refund on failure; idempotency key via the existing `credit_ops` replay.
 - **F-711.5 Serving and lifecycle:** authenticated render read; a render is deleted when any item or photo in its key is removed; account deletion (F-104) covers renders; a photo-sweep exclusion test.
 - **F-711.6 Try-on screen:** "Xem trên nhân vật" from a suggested outfit, with the cost shown before the tap; the AI notice naming OpenAI before the first render; states for generating, failed (retry only by tap), out of credits, waiting for approval, and AI off or at the cap.
@@ -464,6 +466,119 @@ Each has a proposed default. None of these defaults is a decision until Ming con
 #### F-1103 · Data-layer refactor to TanStack Query · P2 · M2 · M
 - Only if F-1003 or F-502 need caching or optimistic updates beyond what `useWardrobe` handles cleanly. Keep the `WardrobeRepo` interface unchanged.
 
+### E12 — Admin console
+
+**Request (Ming, 2026-12-13, idea, not a decision):** "Trang admin cho TuDoCuaTui để cấu hình dữ liệu AI (provider, nhân vật/characters, chi phí credits, giới hạn chi tiêu, bật/tắt tính năng thử đồ) và quản lý dữ liệu người dùng (danh sách user, credits, dung lượng ảnh, xóa dữ liệu)."
+
+**Problem and outcome:** part of the AI setup is already editable by the owner (keys, grants, approvals, manual credits). Credit prices, the spend cap and the character list are code constants, so changing them needs a code change and a release. Try-on can only be turned off by unsetting the OpenAI key. The owner cannot see who uses the app, how much they store, or remove an account's data on request. Evidence is Ming's request only: there is no usage data, and join is `open` (D38), so the number of accounts is unknown. The outcome is that the owner can tune AI cost and availability and answer "who uses this, and remove my data" without a deploy, and without the admin view becoming a way to read other people's wardrobes.
+
+**Who is admin (D60, amends D50(2)).** An account is admin when its mmlabs Identity token carries the role `tudocuatui:admin` (granted in mmlabs Identity, Ming step). The owner (`TUDO_OWNER_SUB`) stays admin as well, so the console works before the role is granted and if Identity is misconfigured. Built in F-1200, before any other E12 ticket. Owner-only actions and limits on admins: OQ-36 to OQ-38.
+
+**What already exists (merged on `main`, see `work/backlog.md`)**
+
+| Need from the request | Status | Where |
+|---|---|---|
+| Provider keys (text and image), store, replace and test | Built | F-706.3 API `/api/admin/ai-keys`, F-706.6 screen |
+| Welcome and monthly grant amounts | Built | F-706.5 `/api/admin/credits/settings`, F-706.6.2 screen |
+| Welcome-credit approvals for new accounts | Built (list shows the user id only) | F-706.5 `/api/admin/credits/pending`, F-706.6.2 screen |
+| Add credits manually to one account | Built | F-706.5 `/api/admin/credits/users/:userId/grants`, F-706.6.2 screen |
+| This month's spend against the cap | Built (read only) | F-706.5 `/api/admin/spend` |
+| Characters: generate the reference render | API built, **no admin screen** | F-711.3 `/api/admin/characters`, `/api/admin/characters/:id/generate`; ids and labels in `src/constants/characters.ts` and `server/ai/characters.js` |
+| Credit price per action | **Not built**: code constant `CREDIT_PRICES` in `server/ai/creditMath.js` (photo fill 1, suggestion 1, render 13; D53, D59(5)) | New: F-1201 |
+| Spend cap amount | **Not built**: code constant `MONTHLY_CAP_MICRO_USD` ($20, D53) | New: F-1201 (OQ-25) |
+| Try-on on/off | **Not built** as a switch. Today try-on is off only when the OpenAI key is unset or the cap is reached | New: F-1201 |
+| Provider or model choice | **Not configurable**, by decision: text provider per D52, image model per D59(1); a model needs a priced row (D53) | Non-goal v1 (OQ-24) |
+| User list, credits per user, photo storage per user | **Not built**. There is no users table (D50); `item_photos` stores no byte size; renders and character refs do | New: F-1203 |
+| Delete a user's data | **Not built**. F-104 (self-delete) is not built either and still describes the retired Supabase design | New: F-1204, shared with F-104 |
+| Record of admin actions | **Not built** (logs carry fixed fields only, no ids or amounts) | New: F-1202 |
+
+**Privacy boundary (D61, OQ-26 default confirmed by Ming 2026-12-13).** The admin screen is a cost and account tool, not a viewer.
+- *May see:* an account identifier (OQ-27), first-seen and last-active **date**, counts (items, stored photos against the 500 cap, renders), render storage in bytes, credit balance per bucket and the grant history, welcome-approval state, and whether the AI notices were accepted (yes/no).
+- *May not see:* photo or render contents, thumbnails or Drive links; item names, brands, notes, prices, tags or locations; wear logs; outfit suggestions; AI prompts or outputs. No "view as user" or impersonation. A response from an admin route never contains another user's photo id, Drive file id or item id (test).
+- Opening these contents for support needs a new decision from Ming.
+
+**Non-goals (v1):** an admin list or role editor inside this app (roles are granted in mmlabs Identity); switching the AI provider or model from the screen; editing character descriptions or adding a third character (D59(9) fixes two); editing the price table; banning or signing out accounts (that is mmlabs Identity, not this app); deleting the mmlabs Identity account; bulk deletion; analytics dashboards beyond the counts above.
+
+**Success metrics** (no baseline): number of releases made only to change a price, cap or switch (target 0 after F-1201); time from a deletion request to completed deletion; zero admin responses containing another user's content (test, not a metric target).
+
+#### F-1200 · Admin role from mmlabs Identity · P1 · M4 · S · High (auth) · depends on D60
+- The token verifier (`server/identity.js`) also returns whether the token's `roles` claim contains exactly `tudocuatui:admin`. Today it only checks that some `tudocuatui:` role exists, and `tudocuatui:member` is the only role defined in Identity.
+- `/api/admin/*` is allowed for an admin or the owner; everyone else gets 403 as now. Owner-only routes (OQ-36) stay 403 for an admin who is not the owner.
+- `GET /api/auth/me` returns `role: "owner" | "admin" | "user"`; the client shows the admin entry for owner and admin (`useIsOwner` becomes an admin check, with a separate owner check for owner-only sections).
+- Owner exemptions from rate limits and quotas (D38) stay tied to `TUDO_OWNER_SUB` only; the admin role grants no exemption (OQ-37 default) and no exemption from the spend cap (D53).
+- The privacy boundary of E12 applies to every admin, owner included.
+- **AC:**
+  - A token with `tudocuatui:admin` passes `/api/admin/*` (except owner-only routes); a token with only `tudocuatui:member` gets 403; a role string that only starts with or contains `admin` (for example `tudocuatui:admin2`, `other:admin`) does not count (tests).
+  - The owner without the admin role still passes every admin route (test).
+  - An admin who is not the owner gets no rate-limit or quota exemption (test).
+  - Removing the role takes effect when the user's token is renewed (at most the 12 h token lifetime, D46), unless OQ-38 picks an immediate check.
+- **Ming steps:** create the role `tudocuatui:admin` for the `tudocuatui` app in mmlabs Identity (org-admin) and grant it; confirm the role name appears in the access token's `roles` claim.
+
+#### F-1201 · AI settings without a release · P1 · M4 · L (split) · High · depends on F-1200, F-1202
+- **F-1201.1 Settings store and API:** one app-wide settings row (new migration, a narrow access path as in F-706 because it does not fit `owner_only`) holding the credit price per action, the monthly spend cap and the try-on switch; owner-only `GET`/`PUT`; defaults equal today's constants so the migration changes nothing. Prices and the cap are read by the reserve path, not cached longer than a short TTL fixed in the plan.
+- **F-1201.2 Settings screen:** a section on the existing admin screen for prices, cap and the try-on switch, next to the existing spend view, with a confirmation that shows old and new values. Vietnamese copy in one place (R6), 390px and dark mode (R9).
+- **F-1201.3 Characters screen:** lists both characters with their reference state, style version and date; generate or regenerate through the existing F-711.3 route, showing the provider cost before the tap and that old renders stay until the user redraws (OQ-22). No upload of any image (D59(9)).
+- **AC:**
+  - Non-admins get 403 on every new route (test).
+  - A price change applies to reservations made after it; an open reservation commits or refunds at the amount it reserved (DB test).
+  - `GET /api/ai/credits` shows the new prices and the try-on state within the TTL.
+  - Try-on off: the render route answers a distinct error with no provider call and no reservation; the try-on screen shows an "off" state; existing renders stay viewable at 0 credits (OQ-28 default). Photo fill and suggestions are unaffected.
+  - The cap cannot be set above the hard ceiling (OQ-25) or below 0. Lowering it below this month's spend turns AI off at once; nothing is refunded.
+  - Prices are whole numbers within bounds fixed in the plan (for example 0 to 100); a price of 0 needs an extra confirmation, because the cap is then the only limit.
+  - Every change writes an audit entry (F-1202) with old and new values.
+- **Technical notes:** the D53 rule that unpriced models are refused stays in code; this screen never edits the model price table.
+
+#### F-1202 · Admin audit log · P1 · M4 · S · High (migration) · depends on F-1200
+- An append-only table of admin actions: who (the acting account's user id, so actions of different admins are told apart), when, action, target user id (if any), old and new values. No secrets, no key hints, no user content. Owner can read it in the admin screen (latest first, paged). Existing actions (key replace, grant settings, approvals, manual credits, character generate) start writing to it.
+- **AC:** no admin route succeeds without its audit row in the same transaction (test); the table has no update or delete path from the app; a key change records only "replaced", never the key or hint (test).
+- Retention: OQ-29.
+
+#### F-1203 · User list for the admin · P1 · unscheduled · M (split) · security review · depends on F-1202, OQ-26, OQ-27
+- **F-1203.1 API:** admin-only, paged list of accounts. With no users table (D50), an account is any user id that has rows in items, photos, locations, credit grants or renders; the plan must say how this is computed without a full scan per request. Per account: the fields under "May see" only, read through aggregate queries (counts and sums), never row contents.
+- **F-1203.2 Screen:** the list with sort by last active, credits or storage; links to the existing approve and add-credit actions; account detail shows the same aggregates and the grant history.
+- **Photo storage:** stored photo count against the 500 cap is available now; photo bytes are not stored (OQ-30).
+- **AC:** non-admin 403; the response schema contains only the allowed fields (a test fails if an item, photo or Drive field appears); reading the list makes no Drive call (unless OQ-30 picks the Drive option); works with 0 accounts and with more than one page.
+
+#### F-1204 · Delete a user's data (admin) · P2 · unscheduled · L (split) · High · depends on F-1202, F-1203, OQ-31 to OQ-34
+- **F-1204.1 Deletion engine (shared with F-104):** removes one account's rows (items, photos, wear logs, locations, renders, AI-notice and per-user settings) and its Drive files (the user's photo folder and `app=tudo-render` files), in an order that survives a crash and can be re-run until done. Drive failures leave tagged files for the existing sweeps. What happens to credit ledger and spend rows is OQ-32.
+- **F-1204.2 Admin route and screen:** admin-only (or owner-only, OQ-36), with the safeguards below.
+- **Safeguards (all required):**
+  - The owner's own account, the acting admin's own account and any other admin's account cannot be deleted from this screen (403 and no button).
+  - Before confirming, the screen shows what will be removed (counts and render bytes) and states that it cannot be undone.
+  - Typed confirmation of the account identifier, not a click; the server checks it again.
+  - A grace period before the purge (OQ-31); during it the account is blocked from writing and the deletion can be cancelled.
+  - Idempotent: a repeated request does nothing extra; a re-run after a crash finishes the job.
+  - An audit entry when scheduled, cancelled and completed, with counts only.
+  - The mmlabs Identity account is not touched; the screen says so.
+- **AC:** after completion no row with that user id remains in user-data tables and no Drive file tagged with it remains, except the tagged files the sweep will remove (DB test plus a Drive mock test); deleting one account never touches another account's rows or files (test); deletion is refused while a render or upload for that account is in flight, or waits for it (the plan picks one).
+- If the person signs in again later, they start as a new, empty account; welcome credits follow OQ-33.
+
+#### Open questions — Admin console
+
+Each has a proposed default. Ming confirmed every default on 2026-12-13 ("dùng mặc định"), recorded as D61; OQ-23 is D60.
+
+*Before F-1201 starts*
+- **OQ-23 Who is admin.** **Answered (D60, Ming 2026-12-13):** the Identity role `tudocuatui:admin`, plus the owner (`TUDO_OWNER_SUB`). Built in F-1200.
+- **OQ-36 Owner-only actions.** **Answered (D61, Ming 2026-12-13: default).** An admin who is not the owner could change keys, prices, the cap and delete accounts. Default: replacing or deleting AI provider keys (F-706.3) and raising the spend cap stay owner-only; every other admin action is open to admins. Alternative: all admin actions open to every admin.
+- **OQ-37 Exemptions.** **Answered (D61, Ming 2026-12-13: default).** Default: rate-limit and quota exemptions (D38) stay with `TUDO_OWNER_SUB` only, not the admin role.
+- **OQ-38 Revoking the role.** **Answered (D61, Ming 2026-12-13: default).** The role travels in the token, so a removed role still works until the token is renewed (up to 12 h, D46). Default: accept this delay for v1; to cut someone off at once, Ming also removes their `tudocuatui:` membership in Identity and waits for renewal, or changes `TUDO_OWNER_SUB` if it is the owner. Alternative: an immediate server-side check against Identity on each admin request (needs an Identity admin API and a service credential).
+- **OQ-24 Provider and model from the screen.** **Answered (D61, Ming 2026-12-13: default).** The request says "provider". Keys per provider already exist (F-706.3). Switching the provider or model changes data flow and the AI notice wording (D54, D59(7)). Default: not in v1; a provider or model change stays a decision plus a release.
+- **OQ-25 Spend cap edits.** **Answered (D61, Ming 2026-12-13: default).** D53 fixes $20/month. Default: the owner may set any value from $0 to a hard ceiling of $20 held in server config; raising the ceiling needs a new decision and a matching provider-console cap (Ming step). The console cap stays the outer limit.
+- **OQ-28 Try-on switched off.** **Answered (D61, Ming 2026-12-13: default).** Default: existing renders stay viewable at 0 credits, only new draws are blocked, and the switch covers try-on only (not photo fill or suggestions). Alternative: hide try-on entirely.
+- **OQ-35 Price changes and user trust.** **Answered (D61, Ming 2026-12-13: default).** A higher render price applies on the user's next tap. Default: no notice beyond the cost already shown before every tap (F-711.6), and no price above 100 credits without a new decision.
+
+*Before F-1203 starts*
+- **OQ-26 Privacy boundary.** **Answered (D61, Ming 2026-12-13: default).** Default: the "May see / May not see" list in the E12 overview, with no photo or render contents, no item details and no impersonation.
+- **OQ-27 Account identifier.** **Answered (D61, Ming 2026-12-13: default).** There is no users table (D50), so today the admin sees only the user id (as in the approval list). Options: (a) id only; (b) store the email (and last sign-in date) from the token on sign-in in a new table, which adds personal data and amends D50; (c) look it up from mmlabs Identity on demand, which needs an Identity admin API and a service credential. Default: (b), because the approval list and typed delete confirmation are error-prone with ids only. Needs Ming because it amends D50.
+- **OQ-30 Photo bytes.** **Answered (D61, Ming 2026-12-13: default).** `item_photos` has no size column. Options: (a) show photo count against the 500 cap only; (b) record the byte size on new uploads and backfill from Drive once; (c) ask Drive each time. Default: (a) for v1, (b) later if storage cost matters.
+
+*Before F-1204 starts*
+- **OQ-31 Grace period.** **Answered (D61, Ming 2026-12-13: default).** Default: 7 days between scheduling and purge, cancellable by the owner; the account cannot write during it. Alternative: immediate purge after typed confirmation (simpler, no undo).
+- **OQ-32 Credit ledger and spend rows.** **Answered (D61, Ming 2026-12-13: default).** Default: the user's credit balance and grants are deleted; app-wide spend meter rows are kept without the user id, so monthly cost totals stay correct.
+- **OQ-33 Re-joining after deletion.** **Answered (D61, Ming 2026-12-13: default).** A deleted person who signs in again is a new account. Default: the welcome grant needs admin approval again (D53 rule for new accounts), so delete-and-rejoin cannot farm credits.
+- **OQ-34 Who asks for deletion.** **Answered (D61, Ming 2026-12-13: default).** Default: admin deletion is for a person's own request (by message to Ming) or an abandoned account; the user's self-service delete is F-104, which shares the F-1204.1 engine and should ship first or together. Ming decides whether F-104 is scheduled.
+- **OQ-29 Audit log retention.** **Answered (D61, Ming 2026-12-13: default).** Default: kept indefinitely (small table); entries about a deleted account keep only the user id and counts.
+
 ---
 
 ## 5. Dependency summary
@@ -483,6 +598,9 @@ F-705 (DONE 2026-12-11) → F-708, F-709 retired; F-710 deferred
 Decision replacing D58 (M-57) + F-706.4 + F-707.4 → F-711.1, F-711.2, F-711.3 → F-711.4 → F-711.5 → F-711.6
 OQ-18 = crop/blur → F-711.7 → F-711.6
 Ming verifies OpenAI terms + sets console cap + confirms price → OpenAI shared key set (first real render)
+D60 + Ming creates the Identity role → F-1200 → F-1202 → F-1201.1 → F-1201.2; F-1200 + F-711.3 → F-1201.3
+OQ-26, OQ-27 + F-1202 → F-1203.1 → F-1203.2
+OQ-31 to OQ-34 + F-1203 → F-1204.1 (shared with F-104) → F-1204.2
 ```
 
 ## 6. Suggested order inside M1
