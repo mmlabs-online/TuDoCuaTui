@@ -36,7 +36,7 @@ import {
  *     remainingMicroUsd: number,
  *     priceVersion: string,
  *   }>,
- *   capReached(opts: { provider: string, model: string }): Promise<boolean>
+ *   capReached(opts: { provider: string, model: string, kind?: string }): Promise<boolean>
  * }} SpendMeter
  */
 
@@ -180,8 +180,15 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
       );
     },
 
-    async capReached({ provider, model }) {
-      const est = cheapestEstimate(provider, model);
+    async capReached({ provider, model, kind }) {
+      // With a kind: that kind's estimate, the rule reserve applies. Without: the cheapest user-triggered kind.
+      if (kind !== undefined && (typeof kind !== "string" || !Object.hasOwn(KIND_CEILINGS, kind))) {
+        throw new Error("unknown kind");
+      }
+      const est =
+        kind === undefined
+          ? cheapestEstimate(provider, model)
+          : estimateMicroUsd(provider, model, kind);
       if (est === null) return true;
       return await withSpendMeter(
         pool,

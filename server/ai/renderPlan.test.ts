@@ -1,14 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { RESERVATION_TTL_MS } from "./creditMath.js";
+import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
 import { OPENAI_EDITS_TIMEOUT_MS } from "./openai.js";
 import {
   GARMENT_READ_DEADLINE_MS,
   isStaleRender,
   parseRenderBody,
+  parseRenderQuery,
   planGarments,
   redrawClaimKey,
   renderCacheKey,
+  renderCost,
   renderRequestHash,
   RENDER_STORE_BUDGET_MS,
 } from "./renderPlan.js";
@@ -198,5 +200,60 @@ describe("render timing", () => {
       GARMENT_READ_DEADLINE_MS + OPENAI_EDITS_TIMEOUT_MS + RENDER_STORE_BUDGET_MS,
     ).toBeLessThan(RENDER_LEASE_MS);
     expect(RENDER_LEASE_MS).toBeLessThan(RESERVATION_TTL_MS);
+  });
+});
+
+describe("parseRenderQuery (F-711.5.1)", () => {
+  const A = ID(1);
+  const B = ID(2);
+  it("valid: same result as parseRenderBody({itemIds, characterId}) (lowercased, deduped, redraw false)", () => {
+    const up = A.toUpperCase();
+    const q = `items=${up},${B},${A}&character=nu`;
+    expect(parseRenderQuery(q)).toEqual({ itemIds: [A, B], characterId: "nu", redraw: false });
+    expect(parseRenderQuery(q)).toEqual(
+      parseRenderBody({ itemIds: [up, B, A], characterId: "nu" }),
+    );
+    expect(parseRenderQuery(`character=nam&items=${A}`)).toEqual({
+      itemIds: [A],
+      characterId: "nam",
+      redraw: false,
+    });
+  });
+
+  it("rejects: missing items or character, empty items, '', 6 ids, a non-uuid, trailing comma, unknown character, repeated key, unknown key, percent-encoded junk", () => {
+    const six = Array.from({ length: 6 }, (_, i) => ID(i + 1)).join(",");
+    const bad = [
+      "",
+      `items=${A}`,
+      "character=nu",
+      "items=&character=nu",
+      `items=${six}&character=nu`,
+      `items=${A},not-a-uuid&character=nu`,
+      `items=${A},&character=nu`,
+      `items=${A}&character=other`,
+      `items=${A}&items=${B}&character=nu`,
+      `items=${A}&character=nu&character=nam`,
+      `items=${A}&character=nu&redraw=1`,
+      `items=${A}&character=nu&userId=${B}`,
+      `items=${A}%2C${B}%2C%2C&character=nu`,
+      `items=${A}%2Cx%00&character=nu`,
+    ];
+    for (const q of bad) expect(parseRenderQuery(q), q).toBeNull();
+  });
+});
+
+describe("renderCost (F-711.5.1)", () => {
+  const g = [{}];
+  it("no garments -> 0; latest and not redraw -> 0; latest and redraw -> price; no latest -> price", () => {
+    expect(renderCost({ garments: [], latest: null }, { redraw: false })).toBe(0);
+    expect(renderCost({ garments: [], latest: { id: "x" } }, { redraw: true })).toBe(0);
+    expect(renderCost({ garments: g, latest: { id: "x" } }, { redraw: false })).toBe(0);
+    expect(renderCost({ garments: g, latest: { id: "x" } }, { redraw: true })).toBe(
+      CREDIT_PRICES.outfit_render,
+    );
+    expect(renderCost({ garments: g, latest: null }, { redraw: false })).toBe(
+      CREDIT_PRICES.outfit_render,
+    );
+    expect(CREDIT_PRICES.outfit_render).toBe(13);
   });
 });

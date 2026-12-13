@@ -1,10 +1,11 @@
 // @ts-check
 // Pure parts of the render route (F-711.4, D59): the request body, which garments are sent, the cache key and the
 // stale flag. No I/O. The user is never part of a key: the scope comes from the unique (user_id, cache_key) index
-// and RLS.
+// and RLS. The GET lookup (F-711.5.1) reuses the body parser and the cost rule here.
 import { createHash } from "node:crypto";
 import { isUuid } from "../validate.js";
 import { isCharacterId } from "./characters.js";
+import { CREDIT_PRICES } from "./creditMath.js";
 import { arrange } from "./outfitSuggest.js";
 import { hashJson } from "./paidCall.js";
 
@@ -38,6 +39,38 @@ export function parseRenderBody(v) {
     redraw: o.redraw === true,
   };
 }
+
+const QUERY_KEYS = ["items", "character"];
+
+/**
+ * Query of the GET lookup: exactly `items=<uuid,...>&character=<slug>`, each key once. Delegates to parseRenderBody so
+ * the id, count, dedupe and character rules are the same code; redraw is not part of the query.
+ * @param {string} query
+ * @returns {{ itemIds: string[], characterId: string, redraw: boolean } | null}
+ */
+export function parseRenderQuery(query) {
+  const params = new URLSearchParams(query);
+  const keys = [...params.keys()];
+  if (
+    keys.length !== QUERY_KEYS.length ||
+    !QUERY_KEYS.every((k) => params.getAll(k).length === 1)
+  ) {
+    return null;
+  }
+  return parseRenderBody({
+    itemIds: /** @type {string} */ (params.get("items")).split(","),
+    characterId: params.get("character"),
+  });
+}
+
+/**
+ * What a tap costs: nothing when no garment is left or a ready render answers a normal tap, else the render price.
+ * The one rule behind both POST's free answer and the GET lookup.
+ * @param {{ garments: unknown[], latest: unknown }} r
+ * @param {{ redraw: boolean }} opts
+ */
+export const renderCost = ({ garments, latest }, { redraw }) =>
+  garments.length === 0 || (latest && !redraw) ? 0 : CREDIT_PRICES.outfit_render;
 
 /** @type {Readonly<Record<string, "main" | "outer" | "shoes">>} */
 const SLOT_OF = Object.freeze({

@@ -12,6 +12,13 @@ import { headerAuth, OWNER_A, OWNER_B } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
 import { createAppKeyStore } from "./appKeys.js";
 import { importKek } from "./crypto.js";
+import { SHARED_IMAGE } from "./shared.js";
+import {
+  estimateMicroUsd,
+  MONTHLY_CAP_MICRO_USD,
+  PRICE_VERSION,
+  spendPeriod,
+} from "./spendPrices.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
 
@@ -102,5 +109,22 @@ describe.skipIf(!dbAvailable)("GET /api/ai/credits (real Postgres, owner role)",
     expect((await get()).body.credits).toMatchObject({ provider: null, capReached: false });
     await createAppKeyStore(pool, kek).put("gemini", "AIza-test-gemini-key-0123456789");
     expect((await get()).body.credits).toMatchObject({ provider: "gemini", capReached: false });
+  });
+
+  it("costs.outfit_render 13; render.provider null without an openai key, 'openai' after put; render.capReached true at CAP - estimate + 1 while text capReached stays false", async () => {
+    let c = (await get()).body.credits;
+    expect(c.costs.outfit_render).toBe(13);
+    expect(c.render).toEqual({ provider: null, capReached: false });
+    await createAppKeyStore(pool, kek).put("openai", "sk-test-render-key-0123456789");
+    expect((await get()).body.credits.render).toEqual({ provider: "openai", capReached: false });
+    const est = estimateMicroUsd("openai", SHARED_IMAGE.model, "outfit_render")!;
+    await admin.query(
+      `insert into ai_spend_ops (period, provider, model, kind, price_version, estimate_micro_usd, state, settled_at)
+       values ($1, 'openai', $2, 'outfit_render', $3, $4, 'charged', now())`,
+      [spendPeriod(Date.now()), SHARED_IMAGE.model, PRICE_VERSION, MONTHLY_CAP_MICRO_USD - est + 1],
+    );
+    c = (await get()).body.credits;
+    expect(c.render.capReached).toBe(true);
+    expect(c.capReached).toBe(false);
   });
 });

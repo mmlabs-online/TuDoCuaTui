@@ -5,6 +5,7 @@ import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
 import { handleAiCredits } from "./ai/creditsRoute.js";
 import { handleAiSettings } from "./ai/routes.js";
+import { handleRenderLookup } from "./ai/renderLookup.js";
 import { handleRender } from "./ai/renderRoute.js";
 import { deleteRenderFiles } from "./ai/renderFiles.js";
 import { serveRender } from "./ai/renderServe.js";
@@ -44,7 +45,7 @@ function match(parts) {
     return { route: "/api/ai/suggest-outfits", allow: "POST" };
   }
   if (parts.length === 4 && a === "ai" && b === "render") {
-    return { route: "/api/ai/render", allow: "POST" };
+    return { route: "/api/ai/render", allow: "GET, POST" };
   }
   if (parts.length === 4 && a === "auth" && b === "me") {
     return { route: "/api/auth/me", allow: "GET" };
@@ -226,6 +227,9 @@ export async function handleApi(
     return await handleSuggestOutfits(req, res, { ai, pool, userId, id, log, now });
   }
   if (m.route === "/api/ai/render") {
+    if (method === "GET") {
+      return await handleRenderLookup(req, res, { ai, pool, userId, query, id, log });
+    }
     return await handleRender(req, res, { ai, pool, drive, folders, userId, id, log });
   }
   if (m.route === "/api/auth/me") return sendJson(res, 200, meBody({ userId, email, ownerSub }));
