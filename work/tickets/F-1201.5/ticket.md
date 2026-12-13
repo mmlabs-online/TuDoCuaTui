@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T09:01:43Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/153 |
 
 ## Goal
 When an admin turns try-on off, the try-on screen says so instead of failing on tap.
@@ -48,3 +48,9 @@ Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the de
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from batch 2026-12-13-1.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 4 (planner×1, implementer×1 opus 44k, reviewer×1 opus 41k; batch 2026-12-13-2).
+- Done: client off state for try-on (`render.enabled`, `tryon_off`), PR #153. Reviewer PASS attempt 1.
+- In progress / next: CI, then agent merge (approved in batch).
+- Gotchas: the 409 test presets `AI_RENDER_NOTICE_KEY` so the first-use consent dialog does not block it.
