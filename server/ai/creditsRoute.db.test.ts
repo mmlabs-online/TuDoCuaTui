@@ -107,7 +107,7 @@ describe.skipIf(!dbAvailable)("GET /api/ai/credits (real Postgres, owner role)",
 
   it("provider null with no ai_app_keys row, gemini after put; capReached false on an empty meter", async () => {
     expect((await get()).body.credits).toMatchObject({ provider: null, capReached: false });
-    await createAppKeyStore(pool, kek).put("gemini", "AIza-test-gemini-key-0123456789");
+    await createAppKeyStore(pool, kek).put("gemini", "AIza-test-gemini-key-0123456789", OWNER_A);
     expect((await get()).body.credits).toMatchObject({ provider: "gemini", capReached: false });
   });
 
@@ -115,7 +115,7 @@ describe.skipIf(!dbAvailable)("GET /api/ai/credits (real Postgres, owner role)",
     let c = (await get()).body.credits;
     expect(c.costs.outfit_render).toBe(13);
     expect(c.render).toEqual({ provider: null, capReached: false });
-    await createAppKeyStore(pool, kek).put("openai", "sk-test-render-key-0123456789");
+    await createAppKeyStore(pool, kek).put("openai", "sk-test-render-key-0123456789", OWNER_A);
     expect((await get()).body.credits.render).toEqual({ provider: "openai", capReached: false });
     const est = estimateMicroUsd("openai", SHARED_IMAGE.model, "outfit_render")!;
     await admin.query(

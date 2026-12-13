@@ -47,7 +47,7 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
 
     // Put Claude key
     const claudeKey = "sk-ant-test-claude-key-0123456789";
-    const putRes = await store.put("claude", claudeKey);
+    const putRes = await store.put("claude", claudeKey, OWNER_A);
     expect(putRes).toEqual({ ok: true, keyHint: "••••6789" });
 
     // Verify row in DB via raw query
@@ -76,14 +76,14 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
 
     // Put Gemini key
     const geminiKey = "AIzaSy-test-gemini-key-0123456789";
-    await store.put("gemini", geminiKey);
+    await store.put("gemini", geminiKey, OWNER_A);
     const list2 = await store.list();
     expect(list2).toHaveLength(2);
     expect(list2.map((k) => k.provider)).toEqual(["claude", "gemini"]);
 
     // Update Claude key on conflict
     const updatedClaudeKey = "sk-ant-test-new-claude-key-abcdefgh";
-    const updateRes = await store.put("claude", updatedClaudeKey);
+    const updateRes = await store.put("claude", updatedClaudeKey, OWNER_A);
     expect(updateRes).toEqual({ ok: true, keyHint: "••••efgh" });
 
     const list3 = await store.list();
@@ -92,13 +92,13 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
     expect(claudeEntry.keyHint).toBe("••••efgh");
 
     // Delete Claude key
-    expect(await store.delete("claude")).toEqual({ ok: true });
+    expect(await store.delete("claude", OWNER_A)).toEqual({ ok: true });
     const list4 = await store.list();
     expect(list4).toHaveLength(1);
     expect(list4[0].provider).toBe("gemini");
 
     // Delete again is idempotent
-    expect(await store.delete("claude")).toEqual({ ok: true });
+    expect(await store.delete("claude", OWNER_A)).toEqual({ ok: true });
   });
 
   it("test: decrypts key and invokes provider checker", async () => {
@@ -120,7 +120,7 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
     });
 
     // Put OpenAI key and test -> 200
-    await store.put("openai", "sk-proj-test-openai-key-12345678");
+    await store.put("openai", "sk-proj-test-openai-key-12345678", OWNER_A);
     expect(await store.test("openai")).toEqual({ ok: true });
     expect(calledUrl).toBe("https://api.openai.com/v1/models");
 
@@ -141,7 +141,7 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
     const store = createAppKeyStore(pool, kek, {
       fetch: mockFetch as unknown as typeof globalThis.fetch,
     });
-    await store.put("gemini", "AIzaSy-test-gemini-key-0123456789");
+    await store.put("gemini", "AIzaSy-test-gemini-key-0123456789", OWNER_A);
     expect(await store.test("gemini")).toEqual({ ok: true });
     const [url, init] = mockFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(GEMINI_BASE + encodeURIComponent(SHARED_TEXT.model));
@@ -153,7 +153,7 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
     const store = createAppKeyStore(pool, kek);
     expect(await store.open("gemini")).toEqual({ ok: false, status: 409, code: "not_configured" });
     const key = "AIza-test-gemini-key-0123456789";
-    await store.put("gemini", key);
+    await store.put("gemini", key, OWNER_A);
     expect(await store.open("gemini")).toEqual({ ok: true, key });
     const other = createAppKeyStore(pool, await importKek(b64(32)));
     expect(await other.open("gemini")).toEqual({ ok: false, status: 409, code: "key_unreadable" });
@@ -164,7 +164,7 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
 
   it("RLS isolation: withUser cannot read or insert into ai_app_keys", async () => {
     const store = createAppKeyStore(pool, kek);
-    await store.put("claude", "sk-ant-secret-key-1234567890");
+    await store.put("claude", "sk-ant-secret-key-1234567890", OWNER_A);
 
     // Read inside withUser returns 0 rows
     await withUser(pool, OWNER_A, async (client) => {
@@ -187,11 +187,11 @@ describe.skipIf(!dbAvailable)("ai_app_keys (real Postgres)", () => {
     const wrongKek = await importKek(b64(32));
     const other = createAppKeyStore(pool, wrongKek);
     expect(await store.has("gemini")).toBe(false);
-    await store.put("gemini", "AIza-test-gemini-key-0123456789");
+    await store.put("gemini", "AIza-test-gemini-key-0123456789", OWNER_A);
     expect(await store.has("gemini")).toBe(true);
     expect(await other.has("gemini")).toBe(true);
     expect(await store.has("claude")).toBe(false);
-    await store.delete("gemini");
+    await store.delete("gemini", OWNER_A);
     expect(await store.has("gemini")).toBe(false);
   });
 });

@@ -3,6 +3,7 @@
 // Files live in the Drive root under their own tag, never in a user's folder, so the photo sweep, the quota and the
 // per-user cleanup leave them alone. Logs never carry Drive ids.
 import { withCharacterAdmin } from "../db.js";
+import { ADMIN_AUDIT_ACTIONS, needActor, recordAudit } from "./adminAudit.js";
 import { characterCacheRef, isCharacterId } from "./characters.js";
 import { checkRenderBytes } from "./renderFiles.js";
 
@@ -93,12 +94,13 @@ export function createCharacterStore(pool) {
      * Inserts version 1 (expectedVersion null) or moves version N to N + 1; any other state is a conflict.
      * @param {{
      *   id: string, expectedVersion: number | null, driveFileId: string, mimeType: string, bytes: number,
-     *   promptVersion: number, model: string,
+     *   promptVersion: number, model: string, actorUserId: string,
      * }} c
      * @returns {Promise<{ ok: true, version: number, updatedAt: string } | { ok: false, code: "conflict" }>}
      */
-    commit: (c) =>
-      withCharacterAdmin(pool, async (client) => {
+    commit: async (c) => {
+      needActor(c.actorUserId);
+      return withCharacterAdmin(pool, async (client) => {
         const res =
           c.expectedVersion === null
             ? await client.query(
@@ -124,11 +126,18 @@ export function createCharacterStore(pool) {
         const row = res.rows[0];
         if (!row)
           return { ok: /** @type {const} */ (false), code: /** @type {const} */ ("conflict") };
+        await recordAudit(client, {
+          actorUserId: c.actorUserId,
+          action: ADMIN_AUDIT_ACTIONS.CHARACTER_GENERATED,
+          oldValue: c.expectedVersion === null ? null : { version: c.expectedVersion },
+          newValue: { character: c.id, version: row.version },
+        });
         return {
           ok: /** @type {const} */ (true),
           version: row.version,
           updatedAt: new Date(row.updated_at).toISOString(),
         };
-      }),
+      });
+    },
   };
 }

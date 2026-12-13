@@ -18,7 +18,9 @@ afterAll(async () => {
 
 function fakeAppKeysStore() {
   const map = new Map<string, { keyHint: string; updatedAt: string }>();
+  const actors: string[] = [];
   return {
+    actors,
     async list() {
       return Array.from(map.entries()).map(([provider, v]) => ({
         provider,
@@ -26,7 +28,8 @@ function fakeAppKeysStore() {
         updatedAt: v.updatedAt,
       }));
     },
-    async put(provider: string, rawKey: string) {
+    async put(provider: string, rawKey: string, actor: string) {
+      actors.push(`put:${actor}`);
       if (provider !== "claude" && provider !== "gemini" && provider !== "openai") {
         return { ok: false as const, status: 400, code: "invalid_provider" };
       }
@@ -37,7 +40,8 @@ function fakeAppKeysStore() {
       map.set(provider, { keyHint: hint, updatedAt: new Date().toISOString() });
       return { ok: true as const, keyHint: hint };
     },
-    async delete(provider: string) {
+    async delete(provider: string, actor: string) {
+      actors.push(`delete:${actor}`);
       if (provider !== "claude" && provider !== "gemini" && provider !== "openai") {
         return { ok: false as const, status: 400, code: "invalid_provider" };
       }
@@ -80,7 +84,7 @@ async function spinUp(fakeStore = fakeAppKeysStore()) {
 describe("admin AI keys routes", () => {
   it("non-owner (OWNER_B) gets 403 on every admin route, response leaks no secret", async () => {
     const { url, store } = await spinUp();
-    await store.put("claude", "sk-ant-0123456789abcdefghij");
+    await store.put("claude", "sk-ant-0123456789abcdefghij", OWNER_A);
 
     const asB = { headers: { "x-test-user": "b", ...JSON_H } };
 
@@ -119,7 +123,7 @@ describe("admin AI keys routes", () => {
 
   it("admin non-owner: list and test 200, PUT and DELETE 403, store untouched", async () => {
     const { url, store } = await spinUp();
-    await store.put("claude", "sk-ant-0123456789abcdefghij");
+    await store.put("claude", "sk-ant-0123456789abcdefghij", OWNER_A);
     const asAdmin = { headers: { "x-test-user": "b", "x-test-admin": "1", ...JSON_H } };
     const list = await fetch(url("/api/admin/ai-keys"), asAdmin);
     expect(list.status).toBe(200);
@@ -142,6 +146,19 @@ describe("admin AI keys routes", () => {
     expect(await del.json()).toEqual({ error: { code: "forbidden" } });
     expect(await store.list()).toHaveLength(1);
     expect((await store.list())[0].keyHint).toBe("••••ghij");
+  });
+
+  it("PUT and DELETE pass the token user id as actor to the store", async () => {
+    const store = fakeAppKeysStore();
+    const { url } = await spinUp(store);
+    const asOwner = { headers: { "x-test-user": "a", ...JSON_H } };
+    await fetch(url("/api/admin/ai-keys/claude"), {
+      ...asOwner,
+      method: "PUT",
+      body: JSON.stringify({ apiKey: "sk-ant-test-key-1234567890" }),
+    });
+    await fetch(url("/api/admin/ai-keys/claude"), { ...asOwner, method: "DELETE" });
+    expect(store.actors).toEqual([`put:${OWNER_A}`, `delete:${OWNER_A}`]);
   });
 
   it("owner (OWNER_A) can list, put, test, and delete shared keys", async () => {

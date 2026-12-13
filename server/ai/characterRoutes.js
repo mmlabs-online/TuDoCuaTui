@@ -202,6 +202,7 @@ export async function handleAdminCharacters(
       bytes: stored.bytes,
       promptVersion: promptVersionOf(characterId),
       model: SHARED_IMAGE.model,
+      actorUserId: userId,
     });
     if (!c.ok) {
       note("conflict");
