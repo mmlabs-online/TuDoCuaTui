@@ -4,6 +4,7 @@
 // has() is an existence check (no decrypt). Plaintext keys never leave this module except through open() (F-706.4, to the provider adapter): responses
 // carry masked hints only, and logs never carry keys or hints.
 import { withAppKeys } from "../db.js";
+import { ADMIN_AUDIT_ACTIONS, needActor, recordAudit } from "./adminAudit.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { checkClaudeKey } from "./claude.js";
 import { openAppKey, sealAppKey } from "./crypto.js";
@@ -62,9 +63,11 @@ export function createAppKeyStore(pool, kek, { fetch = globalThis.fetch } = {}) 
      * Stores or replaces an app key for the given provider.
      * @param {string} provider
      * @param {string} rawKey
+     * @param {string} actorUserId the admin acting (audit row, same transaction)
      * @returns {Promise<{ ok: true, keyHint: string } | { ok: false, status: number, code: string }>}
      */
-    async put(provider, rawKey) {
+    async put(provider, rawKey, actorUserId) {
+      needActor(actorUserId);
       if (!isAppKeyProvider(provider)) {
         return { ok: false, status: 400, code: "invalid_provider" };
       }
@@ -84,6 +87,11 @@ export function createAppKeyStore(pool, kek, { fetch = globalThis.fetch } = {}) 
                  updated_at = now()`,
           [provider, ciphertext, hint],
         );
+        await recordAudit(client, {
+          actorUserId,
+          action: ADMIN_AUDIT_ACTIONS.AI_KEY_REPLACED,
+          newValue: { provider },
+        });
       });
       return { ok: true, keyHint: /** @type {string} */ (maskHint(hint)) };
     },
@@ -91,14 +99,23 @@ export function createAppKeyStore(pool, kek, { fetch = globalThis.fetch } = {}) 
     /**
      * Deletes an app key for the given provider. Idempotent.
      * @param {string} provider
+     * @param {string} actorUserId the admin acting (audit row, same transaction, only when a key was deleted)
      * @returns {Promise<{ ok: true } | { ok: false, status: number, code: string }>}
      */
-    async delete(provider) {
+    async delete(provider, actorUserId) {
+      needActor(actorUserId);
       if (!isAppKeyProvider(provider)) {
         return { ok: false, status: 400, code: "invalid_provider" };
       }
       await withAppKeys(pool, async (client) => {
-        await client.query("delete from ai_app_keys where provider = $1", [provider]);
+        const r = await client.query("delete from ai_app_keys where provider = $1", [provider]);
+        if (r.rowCount === 1) {
+          await recordAudit(client, {
+            actorUserId,
+            action: ADMIN_AUDIT_ACTIONS.AI_KEY_DELETED,
+            newValue: { provider },
+          });
+        }
       });
       return { ok: true };
     },

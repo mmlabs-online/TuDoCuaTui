@@ -17,6 +17,7 @@ const commitArgs = (over: Record<string, unknown> = {}) => ({
   bytes: 1000,
   promptVersion: 1,
   model: "gpt-image-2.6-flare",
+  actorUserId: OWNER_A,
   ...over,
 });
 

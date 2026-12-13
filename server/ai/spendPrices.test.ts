@@ -178,15 +178,12 @@ describe("spendPrices (pure)", () => {
       seasons: ["xuân", "hạ", "thu", "đông"],
       tags: ["tiệc tối", "cao cấp", "dạ hội", "sự kiện", "trang trọng", "vintage"],
       notes: "Mẫu đầm đặc biệt lưu giữ trong tủ chuyên dụng số một cần nâng niu kỹ lưỡng",
-      wear_count: 0,
-      last_worn: null,
     }));
 
     const { prompt, aliases } = buildSuggestPrompt(candidates, {
       season: "đông",
       weather: { cold: true, hot: false, rain: true },
       avoidIds: [candidates[0].id, candidates[1].id],
-      today: "2026-11-22",
     });
     const schema = buildSuggestSchema(aliases);
     const bytes =

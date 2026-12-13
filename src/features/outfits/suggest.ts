@@ -1,8 +1,8 @@
 import { CATEGORY_TO_DB, STATUS_TO_DB } from "@/data/mappers";
 import type { AiSuggestResult } from "@/data/aiOutfits";
 import type { OccasionId } from "@/constants/occasions";
-import { isStale } from "@/features/items/filters";
 import { fitsOccasion, tagOccasions } from "@/features/outfits/occasion";
+import { fitsStyle } from "@/features/outfits/style";
 import type { Item } from "@/types/item";
 
 /** Month index 0–11 (Jan–Dec, UTC+7) → season label. */
@@ -56,7 +56,7 @@ export function weatherKind(w?: WeatherInput): { cold: boolean; hot: boolean; ra
   };
 }
 
-export type OutfitReason = "neverWorn" | "stale" | "season" | "cold" | "hot" | "rain";
+export type OutfitReason = "season" | "cold" | "hot" | "rain";
 export type Outfit = { main: Item[]; pieces: Item[]; reasons: OutfitReason[] };
 export type Suggestion = {
   season: string;
@@ -75,7 +75,7 @@ export type SuggestOptions = {
 
 const ONE_PIECE = ["dress", "set", "ao_dai"];
 
-type Ranked = { item: Item; tier: number; avoided: number; summerPenalty: number };
+type Ranked = { item: Item; avoided: number; summerPenalty: number };
 
 function shuffle<T>(list: T[], rand: () => number): T[] {
   const a = [...list];
@@ -172,26 +172,37 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
     shuffle(pools[role] ?? [], rand)
       .map((item) => ({
         item,
-        tier: isStale(item, now) || item.wearCount === 0 ? 0 : 1,
         avoided: avoid.has(item.id) ? 1 : 0,
         summerPenalty: cold && item.seasons.includes("Hạ") ? 1 : 0,
       }))
-      .sort(
-        (a, b) => a.avoided - b.avoided || a.summerPenalty - b.summerPenalty || a.tier - b.tier,
-      );
+      .sort((a, b) => a.avoided - b.avoided || a.summerPenalty - b.summerPenalty);
 
   const units: Ranked[][] = [];
   for (const role of ONE_PIECE) for (const r of rank(role)) units.push([r]);
   const tops = rank("top");
   const bottoms = rank("bottom");
-  for (let k = 0; k < Math.min(tops.length, bottoms.length); k++) units.push([tops[k], bottoms[k]]);
+  // Top + bottom: each top takes the first unused bottom that keeps the outfit within the style rules.
+  const fitted: Ranked[][] = [];
+  const used = new Set<Ranked>();
+  for (const t of tops) {
+    const b = bottoms.find((x) => !used.has(x) && fitsStyle([t.item, x.item]));
+    if (b) {
+      used.add(b);
+      fitted.push([t, b]);
+    }
+  }
+  // No valid pairing at all: fall back to plain index pairing rather than showing nothing.
+  if (fitted.length === 0 && units.length === 0) {
+    for (let k = 0; k < Math.min(tops.length, bottoms.length); k++)
+      fitted.push([tops[k], bottoms[k]]);
+  }
+  units.push(...fitted);
 
   const chosen = units
     .map((u) => ({ u, key: rand() }))
     .sort(
       (a, b) =>
         Math.max(...a.u.map((r) => r.avoided)) - Math.max(...b.u.map((r) => r.avoided)) ||
-        Math.min(...a.u.map((r) => r.tier)) - Math.min(...b.u.map((r) => r.tier)) ||
         a.key - b.key,
     )
     .slice(0, count)
@@ -200,21 +211,24 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
   const shoes = rank("shoes");
   const outer = outerWanted ? rank("outer") : [];
   const accessory = rank("accessory");
-  const pick = (list: Ranked[], k: number) => (list.length ? [list[k % list.length].item] : []);
+  // First piece from index k that keeps the outfit within the style rules; none fits: leave it out.
+  const pick = (list: Ranked[], k: number, base: Item[]) => {
+    for (let n = 0; n < list.length; n++) {
+      const item = list[(k + n) % list.length].item;
+      if (fitsStyle([...base, item])) return [item];
+    }
+    return [];
+  };
 
   const outfits = chosen.map((main, k): Outfit => {
     const reasons: OutfitReason[] = [];
-    if (main.some((i) => i.wearCount === 0)) reasons.push("neverWorn");
-    if (main.some((i) => i.wearCount > 0 && isStale(i, now))) reasons.push("stale");
     if (main.some((i) => i.seasons.some((s) => seasons.includes(s)))) reasons.push("season");
     if (cold) reasons.push("cold");
     if (hot) reasons.push("hot");
     if (rain) reasons.push("rain");
-    return {
-      main,
-      pieces: [...main, ...pick(shoes, k), ...pick(outer, k), ...pick(accessory, k)],
-      reasons,
-    };
+    const pieces = [...main];
+    for (const list of [shoes, outer, accessory]) pieces.push(...pick(list, k, pieces));
+    return { main, pieces, reasons };
   });
   return { season, seasons, outfits, fallback };
 }
@@ -223,33 +237,31 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
 export const AI_CANDIDATE_CAP = 20;
 const POOL_ROLES = ["top", "bottom", "dress", "set", "ao_dai", "shoes", "outer", "accessory"];
 
-const wornGroup = (i: Item) => (i.wearCount === 0 ? 0 : i.lastWorn === "" ? 1 : 2);
-const byUnworn = (a: Item, b: Item) =>
-  wornGroup(a) - wornGroup(b) ||
-  (wornGroup(a) === 2 && a.lastWorn !== b.lastWorn ? (a.lastWorn < b.lastWorn ? -1 : 1) : 0) ||
-  (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
-  (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** UTC+7 day number, so the pool seed is stable within a day. */
+const vnDayNumber = (now: number) => Math.floor((now + VN_OFFSET_MS) / 86_400_000);
+
+/** Seed of the AI pool: UTC+7 day plus the number of "Đổi gợi ý" taps, so a repeat open sends the same pool. */
+export const aiPoolSeed = (now: number, shuffles: number): number =>
+  vnDayNumber(now) * 1000 + shuffles;
 
 /**
- * Items offered to the AI: the rule pool after the season/weather step, never-worn first then longest-unworn
- * within each role, roles interleaved round-robin, at most `AI_CANDIDATE_CAP`.
+ * Items offered to the AI: the rule pool after the season/weather step, shuffled per role by `seed` (wear data is
+ * never used, D62), occasion-tagged first, roles interleaved round-robin, at most `AI_CANDIDATE_CAP`.
  */
 export function candidatePool(
   items: readonly Item[],
-  opts: { now: number; weather?: WeatherInput; occasion?: OccasionId },
+  opts: { now: number; seed: number; weather?: WeatherInput; occasion?: OccasionId },
 ): Item[] {
   const { cold, outerWanted, pools } = eligibility(items, opts);
   const { occasion } = opts;
+  const rand = mulberry32(opts.seed);
   const tagged = (i: Item) => (occasion && tagOccasions(i.tags).has(occasion) ? 0 : 1);
+  const summer = (i: Item) => (cold && i.seasons.includes("Hạ") ? 1 : 0);
   const lists = POOL_ROLES.filter((r) => r !== "outer" || outerWanted).map((r) =>
-    [...(pools[r] ?? [])].sort((a, b) => {
-      if (cold) {
-        const pA = a.seasons.includes("Hạ") ? 1 : 0;
-        const pB = b.seasons.includes("Hạ") ? 1 : 0;
-        if (pA !== pB) return pA - pB;
-      }
-      return tagged(a) - tagged(b) || byUnworn(a, b);
-    }),
+    shuffle(
+      [...(pools[r] ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      rand,
+    ).sort((a, b) => summer(a) - summer(b) || tagged(a) - tagged(b)),
   );
   const out: Item[] = [];
   for (let k = 0; out.length < AI_CANDIDATE_CAP && lists.some((l) => k < l.length); k++) {

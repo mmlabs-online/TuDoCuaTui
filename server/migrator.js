@@ -116,6 +116,7 @@ const APP_KEYS_VERSION = "20261122160000";
 const SUGGEST_CACHE_VERSION = "20261201120000";
 const TRYON_RENDERS_VERSION = "20261212120000";
 const CHARACTER_REFS_VERSION = "20261212140000";
+const ADMIN_AUDIT_VERSION = "20261213140000";
 /** Table -> the first migration version from which the guard applies to it. */
 const RLS_TABLES = Object.freeze({
   locations: RLS_VERSION,
@@ -131,6 +132,7 @@ const RLS_TABLES = Object.freeze({
   suggest_cache: SUGGEST_CACHE_VERSION,
   tryon_renders: TRYON_RENDERS_VERSION,
   character_refs: CHARACTER_REFS_VERSION,
+  admin_audit: ADMIN_AUDIT_VERSION,
 });
 
 /**

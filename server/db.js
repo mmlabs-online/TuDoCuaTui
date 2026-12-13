@@ -38,6 +38,12 @@ export async function ping(pool) {
 }
 
 const MAINTENANCE_TASKS = ["photo-sweep", "render-sweep"];
+/**
+ * Maintenance values allowed to insert into admin_audit (policy admin_audit_insert). A new admin wrapper adds its
+ * value here AND in an `alter policy` migration; adminAudit.db.test.ts checks both match.
+ */
+export const ADMIN_AUDIT_WRITERS = Object.freeze(["app-keys", "credit-admin", "character-admin"]);
+
 const inTransaction = new AsyncLocalStorage();
 
 /**
@@ -186,6 +192,25 @@ export async function withCharacterAdmin(pool, fn, { readOnly = false } = {}) {
       "character-admin",
     ],
     readOnly,
+    fn,
+  );
+}
+
+/**
+ * Read-only transaction for the admin audit list (F-1202): policy admin_audit_read. Only server/ai/adminAudit.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withAdminAudit(pool, fn) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "admin-audit",
+    ],
+    true,
     fn,
   );
 }

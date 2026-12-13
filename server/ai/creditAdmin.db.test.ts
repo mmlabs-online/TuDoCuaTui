@@ -50,7 +50,7 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
       const before = await adm().getSettings();
       expect(before).toMatchObject({ welcomeAmount: 300, monthlyAmount: 60 });
       t = T0 + 60_000;
-      const after = await adm().updateSettings({ welcomeAmount: 500, monthlyAmount: 100 });
+      const after = await adm().updateSettings({ welcomeAmount: 500, monthlyAmount: 100 }, OWNER_A);
       expect(after).toEqual({
         welcomeAmount: 500,
         monthlyAmount: 100,
@@ -61,7 +61,7 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
 
     it("after updateSettings(500, 100) a new user's first balance() has monthly 100 and a pending welcome row of 500; an existing user's grants are unchanged", async () => {
       await ledger().balance(OWNER_A);
-      await adm().updateSettings({ welcomeAmount: 500, monthlyAmount: 100 });
+      await adm().updateSettings({ welcomeAmount: 500, monthlyAmount: 100 }, OWNER_A);
       const b = await ledger().balance(OWNER_B);
       expect(b).toMatchObject({ monthly: 100, lasting: 0, welcome: "pending" });
       expect(
@@ -80,7 +80,7 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
       await ledger().balance(OWNER_A);
       t += 1000;
       await ledger().balance(OWNER_B);
-      await adm().approveWelcome(OWNER_A);
+      await adm().approveWelcome(OWNER_A, OWNER_A);
       t += 1000;
       await ledger().balance(OWNER_C);
       // created_at is the DB clock (one transaction each), so the insert order is the age order.
@@ -97,9 +97,9 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
     it("approveWelcome raises balance().lasting by 300 and welcome 'approved'; the stored amount is kept after a settings change", async () => {
       await ledger().balance(OWNER_B);
       expect(await ledger().balance(OWNER_B)).toMatchObject({ lasting: 0, welcome: "pending" });
-      await adm().updateSettings({ welcomeAmount: 999, monthlyAmount: 60 });
+      await adm().updateSettings({ welcomeAmount: 999, monthlyAmount: 60 }, OWNER_A);
       t += 5000;
-      const res = await adm().approveWelcome(OWNER_B);
+      const res = await adm().approveWelcome(OWNER_B, OWNER_A);
       expect(res).toEqual({
         status: "approved",
         amount: 300,
@@ -110,21 +110,21 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
 
     it("a second approve is already_approved, an unknown user is not_found, and approve never inserts a welcome row", async () => {
       await ledger().balance(OWNER_B);
-      expect((await adm().approveWelcome(OWNER_B)).status).toBe("approved");
-      expect(await adm().approveWelcome(OWNER_B)).toMatchObject({
+      expect((await adm().approveWelcome(OWNER_B, OWNER_A)).status).toBe("approved");
+      expect(await adm().approveWelcome(OWNER_B, OWNER_A)).toMatchObject({
         status: "already_approved",
         amount: 300,
       });
-      expect(await adm().approveWelcome(UNKNOWN)).toEqual({ status: "not_found" });
+      expect(await adm().approveWelcome(UNKNOWN, OWNER_A)).toEqual({ status: "not_found" });
       expect(await rows("select 1 from credit_grants where user_id = $1", [UNKNOWN])).toEqual([]);
       expect(await rows("select 1 from credit_grants where bucket = 'welcome'")).toHaveLength(1);
     });
 
     it("a reserve that returned welcome_pending returns reserved after approveWelcome", async () => {
-      await adm().updateSettings({ welcomeAmount: 300, monthlyAmount: 5 });
+      await adm().updateSettings({ welcomeAmount: 300, monthlyAmount: 5 }, OWNER_A);
       const first = await ledger().reserve(OWNER_B, "op-1", "sticker");
       expect(first.status).toBe("welcome_pending");
-      await adm().approveWelcome(OWNER_B);
+      await adm().approveWelcome(OWNER_B, OWNER_A);
       expect((await ledger().reserve(OWNER_B, "op-1", "sticker")).status).toBe("reserved");
     });
   });
@@ -132,7 +132,7 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
   describe("manual credits", () => {
     it("addManual raises balance().lasting and the credits still count in the next UTC+7 month and across the boundary", async () => {
       await ledger().balance(OWNER_B);
-      const res = await adm().addManual(OWNER_B, 40, "key-1");
+      const res = await adm().addManual(OWNER_B, 40, "key-1", OWNER_A);
       expect(res).toMatchObject({ status: "created", grant: { userId: OWNER_B, amount: 40 } });
       expect(await ledger().balance(OWNER_B)).toMatchObject({ lasting: 40 });
       t = Date.parse("2026-12-31T16:59:00Z");
@@ -146,20 +146,59 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
     it("a replay with the same key and amount adds nothing; another amount is grant_key_mismatch; the same key for another user is created", async () => {
       await ledger().balance(OWNER_B);
       await ledger().balance(OWNER_C);
-      const first = await adm().addManual(OWNER_B, 40, "key-1");
-      const again = await adm().addManual(OWNER_B, 40, "key-1");
+      const first = await adm().addManual(OWNER_B, 40, "key-1", OWNER_A);
+      const again = await adm().addManual(OWNER_B, 40, "key-1", OWNER_A);
       expect(again).toMatchObject({ status: "replay" });
       expect(again.status === "replay" && first.status === "created" && again.grant).toEqual(
         first.status === "created" ? first.grant : null,
       );
-      expect(await adm().addManual(OWNER_B, 41, "key-1")).toEqual({ status: "grant_key_mismatch" });
-      expect((await adm().addManual(OWNER_C, 40, "key-1")).status).toBe("created");
+      expect(await adm().addManual(OWNER_B, 41, "key-1", OWNER_A)).toEqual({
+        status: "grant_key_mismatch",
+      });
+      expect((await adm().addManual(OWNER_C, 40, "key-1", OWNER_A)).status).toBe("created");
       expect(await rows("select 1 from credit_grants where bucket = 'manual'")).toHaveLength(2);
     });
 
     it("addManual for a user with no credit_grants row is unknown_user and writes nothing", async () => {
-      expect(await adm().addManual(UNKNOWN, 5, "k")).toEqual({ status: "unknown_user" });
+      expect(await adm().addManual(UNKNOWN, 5, "k", OWNER_A)).toEqual({ status: "unknown_user" });
       expect(await rows("select 1 from credit_grants")).toEqual([]);
+    });
+  });
+
+  describe("audit rollback through createApp with a real pool", () => {
+    it("PUT /api/admin/credits/settings with audit insert failing -> 503 db_unavailable and settings unchanged", async () => {
+      await admin.query(`create function fail_audit() returns trigger language plpgsql as
+        $$ begin raise exception 'audit down'; end $$`);
+      await admin.query(
+        "create trigger fail_audit before insert on admin_audit for each row execute function fail_audit()",
+      );
+      const app = createApp({
+        pool: pool as any,
+        distDir: "/tmp",
+        auth: headerAuth(),
+        ownerSub: OWNER_A,
+        log: () => {},
+        now: () => t,
+      });
+      const server = http.createServer(app);
+      await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+      try {
+        const port = (server.address() as AddressInfo).port;
+        const res = await fetch(`http://127.0.0.1:${port}/api/admin/credits/settings`, {
+          method: "PUT",
+          headers: { "x-test-user": "a", "Content-Type": "application/json" },
+          body: JSON.stringify({ welcomeAmount: 777, monthlyAmount: 88 }),
+        });
+        expect(res.status).toBe(503);
+        expect(await res.json()).toEqual({ error: { code: "db_unavailable" } });
+        expect(await rows("select welcome_amount, monthly_amount from credit_settings")).toEqual([
+          { welcome_amount: 300, monthly_amount: 60 },
+        ]);
+      } finally {
+        await new Promise((r) => server.close(r));
+        await admin.query("drop trigger fail_audit on admin_audit");
+        await admin.query("drop function fail_audit()");
+      }
     });
   });
 
