@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-13T10:53:38Z |
 | PR | — |
 
 ## Goal

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture |
@@ -53,3 +53,6 @@ Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the de
 - Done: admin AI-config API, migration, audit; PR #156. Reviewer REWORK (test-only, cache invalidation unasserted) → PASS attempt 2; attempt 3 merged main and renamed the migration to `20261213180000_ai_config_audit.sql` (F-712.2 took `20261213170000`).
 - In progress / next: Ming merges #156 (High), then M-77 (apply migration). F-1201.2 builds after merge.
 - Gotchas: migrator keys migrations by version, so equal timestamps across parallel branches clash; migrator test count is hard-coded (24).
+
+### 2026-12-13 — claude — MERGED
+- Merged by Ming.
