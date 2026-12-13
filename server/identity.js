@@ -10,6 +10,7 @@ export const AUDIENCE = "tudocuatui";
 export const MAX_TOKEN_CHARS = 4096;
 export const ISSUER_PROD = "https://api.mmlabs.online";
 const ROLE_PREFIX = "tudocuatui:";
+const ADMIN_ROLE = "tudocuatui:admin";
 const MAX_TOKEN_AGE_S = 43200; // D46: 12-hour Identity tokens
 const CLAIMS = new Set(["iss", "aud", "typ", "iat", "nbf", "exp", "sub", "jti"]);
 const TOKEN_RE = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i;
@@ -74,7 +75,7 @@ function codeOf(err) {
 
 /**
  * @param {{ issuer: string, jwksUrl?: string, jwks?: import("jose").JWTVerifyGetKey, fetch?: typeof globalThis.fetch, timeoutMs?: number, now?: () => number, log?: (entry: Record<string, unknown>) => void }} opts
- * @returns {{ verify(req: import("node:http").IncomingMessage): Promise<{ ok: true, userId: import("./user.js").UserId, email: string | null } | { ok: false, code: string, unavailable?: true }> }}
+ * @returns {{ verify(req: import("node:http").IncomingMessage): Promise<{ ok: true, userId: import("./user.js").UserId, email: string | null, isAdmin: boolean } | { ok: false, code: string, unavailable?: true }> }}
  */
 export function createIdentityVerifier({ issuer, jwksUrl, jwks, fetch, timeoutMs, now, log }) {
   /** @type {import("jose").JWTVerifyGetKey | undefined} */
@@ -139,7 +140,8 @@ export function createIdentityVerifier({ issuer, jwksUrl, jwks, fetch, timeoutMs
         if (!hasRole) return { ok: false, code: "no_role" };
         const email =
           typeof payload.email === "string" && payload.email !== "" ? payload.email : null;
-        return { ok: true, userId, email };
+        const isAdmin = roles.some((r) => r === ADMIN_ROLE);
+        return { ok: true, userId, email, isAdmin };
       } catch (err) {
         const code = codeOf(err);
         return code === "jwks_unavailable"

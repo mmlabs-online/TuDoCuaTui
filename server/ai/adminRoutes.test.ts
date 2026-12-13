@@ -117,6 +117,33 @@ describe("admin AI keys routes", () => {
     expect(await testRes.json()).toEqual({ error: { code: "forbidden" } });
   });
 
+  it("admin non-owner: list and test 200, PUT and DELETE 403, store untouched", async () => {
+    const { url, store } = await spinUp();
+    await store.put("claude", "sk-ant-0123456789abcdefghij");
+    const asAdmin = { headers: { "x-test-user": "b", "x-test-admin": "1", ...JSON_H } };
+    const list = await fetch(url("/api/admin/ai-keys"), asAdmin);
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(await list.json())).not.toContain("0123456789abcdefghij");
+    const test = await fetch(url("/api/admin/ai-keys/claude/test"), {
+      ...asAdmin,
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(test.status).toBe(200);
+    const put = await fetch(url("/api/admin/ai-keys/claude"), {
+      ...asAdmin,
+      method: "PUT",
+      body: JSON.stringify({ apiKey: "sk-ant-99999999999999999999" }),
+    });
+    expect(put.status).toBe(403);
+    expect(await put.json()).toEqual({ error: { code: "forbidden" } });
+    const del = await fetch(url("/api/admin/ai-keys/claude"), { ...asAdmin, method: "DELETE" });
+    expect(del.status).toBe(403);
+    expect(await del.json()).toEqual({ error: { code: "forbidden" } });
+    expect(await store.list()).toHaveLength(1);
+    expect((await store.list())[0].keyHint).toBe("••••ghij");
+  });
+
   it("owner (OWNER_A) can list, put, test, and delete shared keys", async () => {
     const { url } = await spinUp();
     const asOwner = { headers: { "x-test-user": "a", ...JSON_H } };
