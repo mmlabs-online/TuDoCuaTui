@@ -1,0 +1,50 @@
+# F-1204.2: Admin delete-user flow
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P2 |
+| Size | S |
+| Areas | security, ui |
+| Gate | plan-approval |
+| Depends on | F-1204.1 |
+| Needs Ming | — |
+| Attempts | 0 |
+| Created | 2026-12-13 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+Let admins schedule, cancel and complete an account deletion with strong safeguards.
+
+## Scope reference
+`docs/feature-list.md` E12 → F-1204.2; D60, D61 (OQ-31, OQ-34).
+
+## Scope
+- Admin route and screen to schedule and cancel deletion.
+- Preview of what will be removed; typed confirmation checked by the server.
+
+## Out of scope
+- Bulk deletion.
+- Deleting the mmlabs Identity account.
+
+## Acceptance criteria
+- [ ] The owner's account, the acting admin's own account and any admin's account cannot be deleted (403, no button; test).
+- [ ] The screen shows counts and render bytes and says it cannot be undone and that the Identity account is untouched.
+- [ ] Typed confirmation of the account identifier; the server checks it (test).
+- [ ] Scheduling, cancelling and completing each write an audit entry with counts only (test).
+- [ ] A repeated request does nothing extra (test); 390px and dark mode (R9).
+
+## Technical notes
+- Files / notes: Deletion only on a person's request or for an abandoned account (OQ-34).
+- Privacy boundary of E12 applies (no photo, render or item contents in admin responses).
+
+## Test plan
+- Unit/DB: one test per acceptance criterion above.
+- Manual: admin screen at 390px and dark mode where UI changes.
+
+## Notes / answers from Ming
+Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
+
+## Handoff
+- 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
