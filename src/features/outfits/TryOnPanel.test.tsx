@@ -8,7 +8,7 @@ import type { AiLoad } from "@/features/items/aiFill";
 import { CREDITS_COPY } from "@/features/settings/copy";
 import type { Item } from "@/types/item";
 import { TRYON_COPY } from "./copy";
-import { RENDER_OPS_KEY } from "./renderOpKeys";
+import { RENDER_OPS_KEY, renderFingerprint } from "./renderOpKeys";
 import { TryOnPanel } from "./TryOnPanel";
 import { AI_RENDER_NOTICE_KEY } from "./tryOnPrefs";
 import { TRYON_SLOW_MS } from "./useTryOn";
@@ -393,9 +393,42 @@ describe("TryOnPanel: generating and failures", () => {
     fireEvent.click(btn(TRYON_COPY.redraw.label(13)));
     await waitFor(() => expect(c.render).toHaveBeenCalledTimes(1));
     expect(c.render.mock.calls[0][0].redraw).toBe(true);
+    // The key belongs to the redraw intent's fingerprint, not to a normal render of the same outfit.
+    const base = { itemIds: ["a", "b", "c"], characterId: "nu" };
+    const normalFp = await renderFingerprint({ ...base, redraw: false });
+    const redrawFp = await renderFingerprint({ ...base, redraw: true });
+    const stored = JSON.parse(localStorage.getItem(RENDER_OPS_KEY) ?? "[]") as {
+      fp: string;
+      key: string;
+    }[];
+    expect(stored.find((e) => e.fp === normalFp)).toBeUndefined();
+    expect(stored.find((e) => e.fp === redrawFp)?.key).toBe(c.render.mock.calls[0][1]);
     expect(document.querySelector(".outfit-render-frame--stale")).toBeTruthy();
     await act(async () => d.resolve(result({ renderId: "r10" })));
     await waitFor(() => expect(c.image).toHaveBeenLastCalledWith("r10", expect.anything()));
+  });
+});
+
+describe("TryOnPanel: pieces change while generating", () => {
+  it("re-runs the free lookup for the new pieces when the render finishes; never renders again", async () => {
+    localStorage.setItem(AI_RENDER_NOTICE_KEY, "1");
+    const c = makeClient();
+    const d = deferred<RenderResult>();
+    c.render.mockReturnValue(d.promise);
+    const m = mount(c);
+    await openPanel();
+    fireEvent.click(costBtn());
+    await waitFor(() => expect(c.render).toHaveBeenCalledTimes(1));
+    expect(c.lookup).toHaveBeenCalledTimes(1);
+    // A shuffle swaps one piece while the card (and the panel) stay mounted.
+    const swapped = [pieces[0], pieces[1], piece("d", "Vòng tay", "Vòng tay")];
+    m.rerender(<TryOnPanel {...m.p} pieces={swapped} />);
+    await flush();
+    expect(c.lookup).toHaveBeenCalledTimes(1);
+    await act(async () => d.resolve(result({ renderId: "r1" })));
+    await waitFor(() => expect(c.lookup).toHaveBeenCalledTimes(2));
+    expect(c.lookup.mock.calls[1][0]).toEqual({ itemIds: ["a", "b", "d"], characterId: "nu" });
+    expect(c.render).toHaveBeenCalledTimes(1);
   });
 });
 

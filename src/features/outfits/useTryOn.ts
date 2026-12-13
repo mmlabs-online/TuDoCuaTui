@@ -174,6 +174,16 @@ export function useTryOn({ client, selection, load, onSpent, onBusy }: UseTryOnA
     if (selection && k !== "idle" && k !== "generating") dispatch({ type: "OPEN", selection });
   }, [selection, dispatch]);
 
+  // A selection that changed while a render was generating was skipped above. When the panel finishes
+  // (done or failed) and its selection no longer matches the card, re-run the free lookup; never render.
+  const finishedKind = state.kind === "done" || state.kind === "failed" ? state.kind : null;
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!selection || (s.kind !== "done" && s.kind !== "failed")) return;
+    const shown = s.kind === "done" || s.phase === "lookup" ? s.selection : s.back.selection;
+    if (selectionKey(shown) !== selectionKey(selection)) dispatch({ type: "OPEN", selection });
+  }, [finishedKind, selection, dispatch]);
+
   const tapRender = () => {
     const s = stateRef.current;
     if (s.kind !== "ready") return;

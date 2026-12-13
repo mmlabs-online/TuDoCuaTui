@@ -52,3 +52,23 @@ None.
 - Could the diff be smaller? Not without cutting redraw/stale (see below).
 - Diff size: +459 / -12 in tracked files plus 1,032 lines in 3 new files = about +1,491 lines (tests about 800). This is over the ~1,300 guard. Work was already complete when the count was taken, so checks and the Playwright run were finished; nothing was cut. If the orchestrator wants the split, the plan's cut is redraw/stale into F-711.6.4: `tapRedraw` and the redraw branch of the notice block in `useTryOn.ts`/`TryOnPanel.tsx`, the stale hint, and their four tests (about 150 lines).
 - Not committed (per instruction).
+
+## Attempt 2 (REWORK, Ming asked; review attempt 1, Issue 1)
+
+### Fix
+- `src/features/outfits/useTryOn.ts`: once the panel is finished (`done` or `failed`) and its selection (item ids and character, compared with `selectionKey`) differs from the card's current selection, it dispatches `OPEN`, which is the free lookup. It never dispatches a render. Required because the existing selection effect skips `generating`, so a shuffle that changed shoes/outer/accessory mid-render was never re-checked.
+- Nits: `TryOnPanel.tsx` comment on the `useMemo([key])` deps; the redraw test in `TryOnPanel.test.tsx` now asserts the stored key belongs to the redraw fingerprint and that no entry exists for the normal-render fingerprint.
+
+### Test added
+- `TryOnPanel.test.tsx` > "pieces change while generating" > re-runs the free lookup for the new pieces when the render finishes; render is called once only. It FAILED before the fix (`expected lookup to be called 2 times, but got 1`) and passes after.
+
+### Checks
+- typecheck exit 0; format:check clean.
+- test: TEST_DATABASE_URL on a throwaway Postgres 16 (port 55455, scram-sha-256): Test Files 204 passed; Tests 2991 passed (first run, no ai_busy flake). Cluster stopped and dropped; OPENAI_API_KEY unset.
+- build exit 0. `git diff HEAD -- server db`: empty.
+
+### Out-of-plan files
+None.
+
+### Scope self-check
+Three files, about +30 lines including the test. Not committed (per instruction).

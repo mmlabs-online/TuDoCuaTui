@@ -33,6 +33,7 @@ export function TryOnPanel({
   const ids = pieces.map((p) => p.id);
   const key = characterId === null ? "" : selectionKey({ itemIds: ids, characterId });
   // Memoised by key so a re-render with the same pieces never looks like a selection change.
+  // Deps are [key] on purpose: `ids` is rebuilt every render and `key` already encodes it.
   const selection = useMemo<TryOnSelection | null>(
     () => (characterId === null ? null : { itemIds: ids, characterId }),
     [key],
