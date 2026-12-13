@@ -51,3 +51,25 @@ What I read: `ticket.md` and `plan.md`; the new migration; `server/db.js:40-180`
 
 ### Follow-ups (out of scope)
 - None needed for security. The whole security picture rests on the `isAdmin` flag coming from verified token claims (D60). That is merged code, not this diff, and I did not re-verify it.
+
+## Attempt 2
+
+
+## Security review: F-1201.4, attempt 2 (rework cc686fa)
+
+**Verdict: no 🔴 or 🟡 findings.** The rework adds no security issue. The test now checks the authorization and audit rules more strictly than in attempt 1, not less.
+
+### Findings
+- 🟢 **No test code reaches the product.** The change touches only `/home/user/TuDoCuaTui-b-F-1201.4/server/ai/aiConfig.test.ts`. `/home/user/TuDoCuaTui-b-F-1201.4/.dockerignore:13` (`**/*.test.ts`) keeps the file out of the image, and the Dockerfile comment at line 34 says the same. The `fakeAdminPool`, `fakeConfigPool`, `cachedReads` and `dml` helpers exist only in the test file and are not exported. The impl-log says no product code changed.
+- 🟢 **The authorization checks are not weaker.**
+  - Lines 183-197: a non-owner who tries to raise the cap still gets `forbidden_raise`. The test asserts no UPDATE and no audit insert (`dml(sqls)` is `[]`), a `for update` lock, and a commit. It now also checks that the cache is kept: a following `get()` adds no select. This replaces the dead spy and checks behaviour instead.
+  - Lines 199-214: when a non-owner lowers the cap, the test asserts this order: update, then the audit insert as the second-to-last statement, then commit. After that, exactly one fresh read happens, and the next read comes from the cache.
+- 🟢 **The audit trail is still enforced** (lines 230-241). If the audit insert fails, the update rejects and rolls back, nothing is committed, and the cache is kept. So a config change cannot commit without its audit row.
+- 🟢 **Input checking happens before any query** (lines 243-247). An invalid `actorUserId` throws, and no SQL runs.
+- 🟢 **No secrets.** The file has no keys or credentials. The only UUID is a made-up test actor (line 124). The static source rules at lines 262-275 are unchanged: `ai_config` SQL stays only in `aiConfig.js` and `db.js`, and nothing mentions `MONTHLY_CAP_MICRO_USD`.
+- 💭 **Note (not a defect):** when an update sends the same values as stored, the test does not check the cache (impl-log, Attempt 2). That case writes nothing, so there is no security impact.
+
+### Follow-ups
+None.
+
+I did not read any `.env*` files. I read only the test file, the `## Attempt 2` section of the impl-log, and the Docker ignore rules.

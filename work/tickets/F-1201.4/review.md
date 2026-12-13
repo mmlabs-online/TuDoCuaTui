@@ -43,3 +43,43 @@ None.
 
 ### Follow-ups (out of scope)
 - Derive the applied-migration count in `server/migrator.db.test.ts:255` from the directory, so a new migration does not break it (impl-log follow-up).
+
+## Attempt 2 — 2026-12-13
+Verdict: PASS
+
+### Checks (run by reviewer)
+- `pnpm typecheck` — exit 0
+- `pnpm format:check` — exit 0
+- `pnpm build` — exit 0
+- `pnpm test` (with TEST_DATABASE_URL, OPENAI_API_KEY unset) — exit 1 on the full run: "Test Files 1 failed | 213 passed (214)", "Tests 1 failed | 3143 passed (3144)". The one failure is `server/ai/renderRoute.db.test.ts > two concurrent redraws of the same render -> 1 fetch` (known flake BUG-018, file not touched by this ticket). Re-ran `renderRoute.db.test.ts`, `aiConfig.test.ts` and `adminAiConfig.db.test.ts`: exit 0, "Test Files 3 passed (3)", "Tests 46 passed (46)", none skipped.
+
+### Attempt 1 Issue 1 (blocker): fixed
+- The dead `vi.spyOn(cfg, "invalidate")` is gone. `server/ai/aiConfig.test.ts` now checks invalidation through behaviour with `cachedReads(sqls)`, which counts the plain config select and leaves out the `for update` one:
+  - forbidden_raise: `get()` first (1 read), then `get()` again after the update: still 1, so the cache is kept.
+  - successful non-owner lower: the update tail ends in `commit`. The next `get()` adds exactly one select, and it appears after the update returned (after `commit`). A second `get()` stays cached.
+  - failing audit insert: rejects, `rollback` is present, no `commit`, and the next `get()` adds no select, so the cache is kept.
+- These assertions would fail if `invalidate()` were missing on `ok`, or if it ran on forbidden_raise or on a failed transaction, because `update()` calls the closure `invalidate` and the read counts would change. Test names now say what the tests check.
+- impl-log Attempt 2 matches my run, apart from the flake.
+
+### Acceptance criteria
+- [x] All four criteria from Attempt 1 are met. The cache-invalidation part of criterion 3 now has unit evidence (above), alongside the DB test.
+
+### Scope
+- Changes since Attempt 1 (`f30f761..HEAD`): `server/ai/aiConfig.test.ts`, `impl-log.md` and `ticket.md` only. No product code changed, so nothing regressed.
+
+### Rules (CLAUDE.md)
+No violations found.
+
+### Blockers from review agents
+None.
+
+### Nits (do not block)
+- The branch still includes the shared batch-close commit `9750ee2`, which is known orchestrator bookkeeping.
+- Attempt 1 nit on the `sameAiConfig` comment is still open (optional).
+
+### Ming verification after merge
+- The migration `20261213170000_ai_config_audit.sql` runs on the home server at the next deploy.
+- After that, as owner: `GET /api/admin/ai-config` works in the admin screen (once F-1201.2 lands), and one test PUT shows up in the audit list.
+
+### Follow-ups (out of scope)
+- Derive the applied-migration count in `server/migrator.db.test.ts` from the directory (carried from Attempt 1).
