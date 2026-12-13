@@ -17,7 +17,7 @@ import { ItemGrid } from "@/features/items/ItemGrid";
 import { StatsRow } from "@/features/items/StatsRow";
 import { useItemFilters } from "@/features/items/useItemFilters";
 import { AdminModal } from "@/features/admin/AdminModal";
-import { useIsOwner } from "@/features/admin/useIsOwner";
+import { useAdminRole } from "@/features/admin/useAdminRole";
 import { Header } from "@/features/layout/Header";
 import { AiCreditsPanel } from "@/features/settings/AiCreditsPanel";
 import { LAYOUT_COPY } from "@/features/layout/copy";
@@ -75,7 +75,7 @@ function App({
     () => createHttpAiAdmin(undefined, undefined, { getToken, onAuthLost }),
     [], // same injection as aiClient
   );
-  const isOwner = useIsOwner(aiAdmin);
+  const { canAdmin, isOwner } = useAdminRole(aiAdmin);
   const [adminOpen, setAdminOpen] = useState(false);
   const { items, loading } = wardrobe;
   const locationOptions = wardrobe.locations;
@@ -152,7 +152,7 @@ function App({
           onExport={() => setExportOpen(true)}
           onAdd={openNew}
           onSettings={() => setSettingsOpen(true)}
-          onAdmin={isOwner ? () => setAdminOpen(true) : undefined}
+          onAdmin={canAdmin ? () => setAdminOpen(true) : undefined}
           onSignOut={onSignOut}
         />
 
@@ -341,8 +341,8 @@ function App({
             onClose={() => setSettingsOpen(false)}
           />
         )}
-        {adminOpen && isOwner && (
-          <AdminModal client={aiAdmin} onClose={() => setAdminOpen(false)} />
+        {adminOpen && canAdmin && (
+          <AdminModal client={aiAdmin} isOwner={isOwner} onClose={() => setAdminOpen(false)} />
         )}
         <Toast message={toast} />
       </div>

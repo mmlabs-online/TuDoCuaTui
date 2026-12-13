@@ -101,6 +101,7 @@ describe("verifier", () => {
       ok: true,
       userId: SUB,
       email: "someone@example.com",
+      isAdmin: false,
     });
   });
 
@@ -112,6 +113,7 @@ describe("verifier", () => {
         ok: true,
         userId: SUB,
         email: null,
+        isAdmin: false,
       });
     }
   });
@@ -248,6 +250,30 @@ describe("verifier", () => {
       roles: ["ricotdin:x", "tudocuatui:member"],
     });
     expect((await check(ok)).ok).toBe(true);
+  });
+
+  it("isAdmin only for the exact tudocuatui:admin role", async () => {
+    const { k, check } = await setup();
+    const cases: [string[], boolean][] = [
+      [["tudocuatui:admin"], true],
+      [["tudocuatui:member", "tudocuatui:admin"], true],
+      [["tudocuatui:admin2"], false],
+      [["tudocuatui:administrator"], false],
+      [["tudocuatui:member", "other:admin"], false],
+      [["tudocuatui:member", "TUDOCUATUI:ADMIN"], false],
+      [["tudocuatui:member", "tudocuatui:admin "], false],
+      [["tudocuatui:member", " tudocuatui:admin"], false],
+    ];
+    for (const [roles, isAdmin] of cases) {
+      const r = await check(await sign(k.privateKey, { ...goodClaims(), roles }));
+      expect(r).toMatchObject({ ok: true, isAdmin });
+    }
+    expect(
+      await check(await sign(k.privateKey, { ...goodClaims(), roles: ["other:admin"] })),
+    ).toEqual({
+      ok: false,
+      code: "no_role",
+    });
   });
 
   it("another key with the same kid -> signature", async () => {

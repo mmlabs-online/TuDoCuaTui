@@ -170,6 +170,41 @@ describe("character routes", () => {
     for (const m of [t.drive.createFile, t.drive.deleteFile]) expect(m).not.toHaveBeenCalled();
   });
 
+  it("admin non-owner: GET admin characters 200 and generate passes the gate", async () => {
+    const t = await spinUp();
+    const h = { ...asB, "x-test-admin": "1" };
+    expect((await t.raw("GET", "/api/admin/characters", h)).status).toBe(200);
+    const gen = await t.raw("POST", "/api/admin/characters/nu/generate", h);
+    expect(gen.status).not.toBe(403);
+  });
+
+  it("handler second layer with isAdmin true is not 403; false still 403", async () => {
+    const run = async (isAdmin: boolean) => {
+      const sent: { status?: number } = {};
+      const res = {
+        writeHead: (s: number) => {
+          sent.status = s;
+        },
+        end: () => {},
+      };
+      await handleAdminCharacters({ method: "GET", headers: {} } as any, res as any, {
+        parts: ["", "api", "admin", "characters"],
+        userId: OWNER_B,
+        ownerSub: OWNER_A,
+        isAdmin,
+        characters: null,
+        characterSlots: { tryAcquire: () => null },
+        ai: null,
+        drive: null,
+        id: "x",
+        log: () => {},
+      });
+      return sent.status;
+    };
+    expect(await run(true)).not.toBe(403);
+    expect(await run(false)).toBe(403);
+  });
+
   it("handler second layer: a non-owner passed directly -> 403", async () => {
     const sent: { status?: number } = {};
     const res = {

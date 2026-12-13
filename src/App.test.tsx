@@ -147,6 +147,14 @@ describe("App (UI)", () => {
       expect(screen.queryByRole("button", { name: "Quản trị AI" })).toBeNull();
     });
 
+    it("an admin sees the button and the modal with the admin eyebrow", async () => {
+      stubMe({ id: "a", email: null, role: "admin" });
+      await renderApp();
+      fireEvent.click(await screen.findByRole("button", { name: "Quản trị AI" }));
+      expect(await screen.findByText("QUẢN TRỊ VIÊN")).toBeTruthy();
+      expect(screen.queryByText("CHỦ SỞ HỮU")).toBeNull();
+    });
+
     it("the owner sees the button and it opens the admin modal", async () => {
       stubMe({ id: "o", email: null, role: "owner" });
       await renderApp();

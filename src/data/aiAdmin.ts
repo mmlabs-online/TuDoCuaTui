@@ -29,10 +29,11 @@ export class AiAdminError extends Error {
   }
 }
 
+export type AdminRole = "owner" | "admin" | "user";
 export interface AdminMe {
   id: string;
   email: string | null;
-  role: "owner" | "user";
+  role: AdminRole;
 }
 export interface AdminKeyInfo {
   provider: AdminKeyProvider;
@@ -159,7 +160,7 @@ export function createHttpAiAdmin(
         !isObj(j) ||
         typeof j.id !== "string" ||
         (j.email !== null && typeof j.email !== "string") ||
-        (j.role !== "owner" && j.role !== "user")
+        (j.role !== "owner" && j.role !== "admin" && j.role !== "user")
       )
         throw bad();
       return { id: j.id, email: j.email, role: j.role };

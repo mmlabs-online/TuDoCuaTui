@@ -35,7 +35,7 @@ async function start(opts: {
     authenticate: async () =>
       opts.allow === false
         ? { ok: false as const, code: "ERR_X" }
-        : { ok: true as const, userId: OWNER_A, email: null },
+        : { ok: true as const, userId: OWNER_A, email: null, isAdmin: false },
   };
   const server = http.createServer(
     createApp({ pool: opts.pool ?? null, distDir: dir, auth, log: (e) => logs.push(e) }),
@@ -301,6 +301,55 @@ describe("identity auth", () => {
         .sign(privateKey);
     return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, token };
   }
+
+  it("GET /api/auth/me role: member -> user, admin -> admin, owner -> owner", async () => {
+    const roleFor = async (ownerSub: UserId | null, roles: string[]) => {
+      const { base, token } = await startIdentity(null, ownerSub);
+      const r = await fetch(base + "/api/auth/me", {
+        headers: { authorization: `Bearer ${await token({ roles })}` },
+      });
+      return ((await r.json()) as { role: string }).role;
+    };
+    const M = ["tudocuatui:member"];
+    const A = ["tudocuatui:admin"];
+    expect(await roleFor(null, M)).toBe("user");
+    expect(await roleFor(null, A)).toBe("admin");
+    expect(await roleFor(SUB as UserId, M)).toBe("owner");
+    expect(await roleFor(SUB as UserId, A)).toBe("owner");
+  });
+
+  it("member, admin2 and other:admin tokens get 403 forbidden on admin routes", async () => {
+    const { base, token } = await startIdentity();
+    for (const roles of [
+      ["tudocuatui:member"],
+      ["tudocuatui:member", "tudocuatui:admin2"],
+      ["tudocuatui:member", "other:admin"],
+    ]) {
+      const h = { authorization: `Bearer ${await token({ roles })}` };
+      expect((await fetch(base + "/api/admin/spend", { headers: h })).status).toBe(403);
+      const put = await fetch(base + "/api/admin/ai-keys/claude", { method: "PUT", headers: h });
+      expect(put.status).toBe(403);
+    }
+  });
+
+  it("admin token passes the admin gate; PUT and DELETE ai-keys 403", async () => {
+    const { base, token } = await startIdentity();
+    const h = { authorization: `Bearer ${await token({ roles: ["tudocuatui:admin"] })}` };
+    expect((await fetch(base + "/api/admin/spend", { headers: h })).status).not.toBe(403);
+    for (const method of ["PUT", "DELETE"]) {
+      const r = await fetch(base + "/api/admin/ai-keys/claude", { method, headers: h });
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as { error: { code: string } }).error.code).toBe("forbidden");
+    }
+  });
+
+  it("owner with only tudocuatui:member passes the gate, PUT ai-keys included", async () => {
+    const { base, token } = await startIdentity(null, SUB as UserId);
+    const h = { authorization: `Bearer ${await token()}` };
+    expect((await fetch(base + "/api/admin/spend", { headers: h })).status).not.toBe(403);
+    const put = await fetch(base + "/api/admin/ai-keys/claude", { method: "PUT", headers: h });
+    expect(put.status).not.toBe(403);
+  });
 
   it('/healthz -> {status:"ok",auth:"identity"}', async () => {
     const { base } = await startIdentity();
