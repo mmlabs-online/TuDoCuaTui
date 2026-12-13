@@ -43,6 +43,8 @@ Let admins see both try-on characters and generate or regenerate their reference
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
+Merge approved (2026-12-13, batch 2026-12-13-1).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
