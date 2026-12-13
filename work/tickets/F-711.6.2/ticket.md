@@ -11,8 +11,8 @@
 | Needs Ming | M-57 |
 | Attempts | 1 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T05:30:00Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/141 |
 
 ## Goal
 Pure, tested try-on logic so the UI slice only wires and renders.
@@ -45,3 +45,9 @@ Pure, tested try-on logic so the UI slice only wires and renders.
 ## Notes / answers from Ming
 
 ## Handoff
+
+### 2026-12-13 — claude — DONE
+- Agent calls: planner×1 opus 85k, implementer×2 opus (64k, 38k), reviewer×2 opus (85k, 38k). Consult reused from F-711.6.
+- Done: attempt 1 REWORK (key store write failure could double-charge; seq on decline; lookup on done); attempt 2 PASS. PR https://github.com/mmlabs-online/TuDoCuaTui/pull/141 opened.
+- In progress / next: Ming merges; then F-711.6.3 (UI).
+- Gotchas: renderRoute.db.test.ts ai_busy flake hit in 3 of 4 full runs on this ticket; CI may need a re-run.
