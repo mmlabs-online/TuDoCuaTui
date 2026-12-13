@@ -36,3 +36,27 @@ None beyond the migrator count line above (a file already in the plan).
 
 ### Scope self-check
 No app.js, me.js or client changes. API contract unchanged. A no-op PUT writes no audit row (A1).
+
+## Attempt 2 (REWORK) — 2026-12-13
+Fixes review Attempt 1, Issue 1 (blocker): dead `invalidate` spy.
+
+### Files touched
+- `server/ai/aiConfig.test.ts` — required because the review found the spy unasserted. Removed it; added a `cachedReads(sqls)` helper that counts the plain config select (not the `for update` one). Cache invalidation is now checked through behaviour:
+  - forbidden_raise: a following `get()` adds no select (cache kept).
+  - successful lower: a following `get()` adds exactly one select, after the update's `commit`; a second `get()` is cached.
+  - failing audit insert: rejects with rollback, no commit, and a following `get()` adds no select (cache kept).
+  - equal values: no UPDATE or audit insert. The code still invalidates on a no-op `ok`; the plan does not require otherwise, so the test does not assert the cache there.
+  Test names updated to match.
+
+### Check results
+- typecheck exit 0; format:check exit 0; build exit 0
+- pnpm test (with TEST_DATABASE_URL): exit 0, "Test Files 214 passed (214)", "Tests 3144 passed (3144)"
+
+### Out-of-plan files
+None.
+
+### Follow-ups
+None.
+
+### Scope self-check
+Only the listed issue was fixed; no product code changed.

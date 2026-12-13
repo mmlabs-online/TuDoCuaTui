@@ -163,6 +163,10 @@ const dml = (sqls: string[]) =>
     .filter((q) => /^(update|insert) /.test(q))
     .map((q) => q.split(" ")[0] + " " + q.split(" ")[1]);
 
+/** Cached-path reads: the plain config select, not the `for update` one inside update(). */
+const cachedReads = (sqls: string[]) =>
+  sqls.filter((q) => /^select price_photo_fill/.test(q) && !/for update$/.test(q)).length;
+
 describe("readFresh and update (F-1201.4)", () => {
   it("readFresh reads through the read-only ai-config tx, never serves or fills the cache", async () => {
     const { state, pool } = fakeConfigPool(async () => ({ rows: [ROW] }));
@@ -176,10 +180,11 @@ describe("readFresh and update (F-1201.4)", () => {
     expect(pool.query.mock.calls.some(([q]: [string]) => /begin read only/.test(q))).toBe(true);
   });
 
-  it("update: non-owner raise is forbidden_raise with no UPDATE, no audit insert, no invalidate; a lower by a non-owner updates, audits last, then invalidates after commit", async () => {
+  it("update: non-owner raise is forbidden_raise with no UPDATE, no audit insert and the cache kept; a lower by a non-owner updates, audits last, commits, then the cache is dropped", async () => {
     const { sqls, pool } = fakeAdminPool({ ...ROW, monthly_cap_micro_usd: 5_000_000 });
     const cfg = createAiConfig(pool as never);
-    const inv = vi.spyOn(cfg, "invalidate");
+    await cfg.get();
+    expect(cachedReads(sqls)).toBe(1);
     expect(
       await cfg.update({ ...NEXT, capMicroUsd: 6_000_000 }, { actorUserId: A, canRaiseCap: false }),
     ).toEqual({
@@ -188,6 +193,8 @@ describe("readFresh and update (F-1201.4)", () => {
     expect(dml(sqls)).toEqual([]);
     expect(sqls.at(-1)).toBe("commit");
     expect(sqls.some((q) => /for update$/.test(q))).toBe(true);
+    await cfg.get();
+    expect(cachedReads(sqls)).toBe(1);
 
     const r = await cfg.update(
       { ...NEXT, capMicroUsd: 4_000_000 },
@@ -198,9 +205,15 @@ describe("readFresh and update (F-1201.4)", () => {
     expect(dml(tail)).toEqual(["update ai_config", "insert into"]);
     expect(tail.at(-1)).toBe("commit");
     expect(tail.at(-2)).toMatch(/^insert into admin_audit/);
+    const afterUpdate = sqls.length;
+    await cfg.get();
+    expect(cachedReads(sqls)).toBe(2);
+    expect(sqls.slice(afterUpdate).some((q) => /^select price_photo_fill/.test(q))).toBe(true);
+    await cfg.get();
+    expect(cachedReads(sqls)).toBe(2);
   });
 
-  it("update: equal values return the stored row with no UPDATE or audit; a failing audit insert rejects; invalid actorUserId throws before any query", async () => {
+  it("update: equal values return the stored row with no UPDATE or audit; a failing audit insert rejects and keeps the cache; invalid actorUserId throws before any query", async () => {
     const same = fakeAdminPool();
     const cfg = createAiConfig(same.pool as never);
     const r = await cfg.update(
@@ -217,12 +230,15 @@ describe("readFresh and update (F-1201.4)", () => {
     const failing = fakeAdminPool(ROW, { failAudit: true });
     const cfg2 = createAiConfig(failing.pool as never);
     await cfg2.get();
+    expect(cachedReads(failing.sqls)).toBe(1);
     const reads = failing.sqls.length;
     await expect(cfg2.update(NEXT, { actorUserId: A, canRaiseCap: true })).rejects.toThrow(
       "audit down",
     );
     expect(failing.sqls).toContain("rollback");
     expect(failing.sqls.slice(reads).includes("commit")).toBe(false);
+    await cfg2.get();
+    expect(cachedReads(failing.sqls)).toBe(1);
 
     const none = fakeAdminPool();
     await expect(
