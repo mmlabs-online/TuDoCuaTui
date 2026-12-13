@@ -1,0 +1,48 @@
+# F-1201.5: Try-on screen off state
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P1 |
+| Size | S |
+| Areas | ui, data |
+| Gate | none |
+| Depends on | F-1201.1 |
+| Needs Ming | — |
+| Attempts | 0 |
+| Created | 2026-12-13 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+When an admin turns try-on off, the try-on screen says so instead of failing on tap.
+
+## Scope reference
+`docs/feature-list.md` E12 → F-1201.1 AC (try-on off shows an "off" state); D61 (OQ-28); follow-up approved in batch 2026-12-13-1 (Q4).
+
+## Scope
+- Read `render.enabled` from `GET /api/ai/credits`.
+- Handle `409 tryon_off` as a blocking render code.
+- An "off" state in the try-on panel; existing renders stay viewable.
+
+## Out of scope
+- Anything not listed above (R7).
+
+## Acceptance criteria
+- [ ] With `render.enabled: false` the draw button is replaced by a Vietnamese "off" message (test).
+- [ ] A `409 tryon_off` answer shows the same state (test).
+- [ ] Existing renders still display (test).
+- [ ] 390px and dark mode (R9).
+
+## Technical notes
+- Files: `src/data/aiCredits.ts`, `src/features/outfits/tryOn.ts` (`BLOCKING_RENDER_CODES`), `TryOnPanel.tsx`, copy; see F-1201.2 plan A6.
+- Privacy boundary of E12 applies.
+
+## Test plan
+- One test per acceptance criterion.
+
+## Notes / answers from Ming
+Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the defaults, 2026-12-13).
+
+## Handoff
+- 2026-12-13 — claude — BACKLOG; created from batch 2026-12-13-1.
