@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | security, db, architecture |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | |
+| Claimed by | claude@2026-12-13T02:00:00Z |
 | PR | — |
 
 ## Goal
@@ -44,7 +44,7 @@ Remove render files that no row points to, and report renders whose source is go
 - As listed in the acceptance criteria.
 
 ## Notes / answers from Ming
-Waiting for Ming: plan approval (High tier), M-67.
+Plan approved 2026-12-13 (Ming, M-67): defaults A1–A12. A12 recorded as D59(2)(d).
 
 ## Handoff
 
