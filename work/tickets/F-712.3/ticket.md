@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data, security |
 | Gate | plan-approval |
 | Depends on | F-712.2 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-13 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/155 |
 
 ## Goal
 Users can pick up to 3 dominant colours, and the suggested outfits try to feature them.
@@ -56,6 +56,20 @@ Users can pick up to 3 dominant colours, and the suggested outfits try to featur
 - Manual: pick Navy + Trắng, run a suggestion, check outfits and reasons at 390px, dark mode.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier)
+- Plan approved (2026-12-13): Ming "duyệt plan F-712.3"; defaults A1–A15 accepted.
 - 2026-12-13 (brainstorm): "màu chủ đạo"; "cố gắng có"; multi-select "có"; max 3 "oke".
 
 ## Handoff
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 3 (frontend-developer×1 default 45k; ux-architect×1 default 34k; planner×1 default 103k; in/out split not reported)
+- Done: both consults saved; plan.md written, Status READY.
+- In progress / next: Ming approves plan.md and confirms A1–A15 (M-76), then `/run F-712.3` resumes at IMPLEMENT.
+- Gotchas: new prompt line must stay inside the worst-case ceiling test; board on `main` not updated.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 (implementer×1 default 109k; reviewer×1 default 100k; security-ai-generated-code-auditor×1 default 62k; in/out split not reported)
+- Done: implemented per plan; review PASS on attempt 1 (checks green, DB tests 3193/3193 with Postgres 16, 390px light/dark visual check); security PASS; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/155.
+- In progress / next: Ming reviews and merges PR 155; after merge, a live run with Navy + Trắng (repeat and reordered pair must be cache hits) and a 390px light/dark look.
+- Gotchas: Đen swatch is weak in dark mode (cosmetic follow-up); board on `main` not updated (session pushes only to its own branch).

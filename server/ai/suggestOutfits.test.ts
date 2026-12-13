@@ -397,6 +397,46 @@ describe("shared key and credits", () => {
     expect(s.state.fetches).toHaveLength(1);
   });
 
+  it("colors: invalid body -> 400 before any reserve", async () => {
+    const s = await start();
+    const cases: unknown[] = [
+      [],
+      ["hoatiet"],
+      ["den", "trang", "xam", "kem"],
+      "navy",
+      ["Navy"],
+      [5],
+    ];
+    for (const colors of cases) {
+      const res = await post(s.base, { ...BODY, colors });
+      expect([res.status, await err(res)]).toEqual([400, "bad_request"]);
+    }
+    expect(s.state.fetches).toHaveLength(0);
+    expect(s.state.queries).toHaveLength(0);
+    expect(s.credits.log).toEqual([]);
+  });
+
+  it("colors appear in the sent prompt; no colors -> no colour line", async () => {
+    const s = await start();
+    expect((await post(s.base, { ...BODY, colors: ["trang", "navy"] })).status).toBe(200);
+    expect(String(s.state.fetches[0].init.body)).toContain("Preferred colors (soft): navy, trang.");
+    const s2 = await start();
+    expect((await post(s2.base)).status).toBe(200);
+    expect(String(s2.state.fetches[0].init.body)).not.toContain("Preferred colors");
+  });
+
+  it("replay same key with different colours -> 400; same colours (other order) -> stored result, one call", async () => {
+    const s = await start();
+    const a = await post(s.base, { ...BODY, colors: ["navy", "trang"] }, {}, "op-col");
+    const first = await a.json();
+    const b = await post(s.base, { ...BODY, colors: ["trang", "navy"] }, {}, "op-col");
+    expect([b.status, await b.json()]).toEqual([200, first]);
+    expect(s.state.fetches).toHaveLength(1);
+    const c = await post(s.base, { ...BODY, colors: ["navy"] }, {}, "op-col");
+    expect([c.status, await err(c)]).toEqual([400, "bad_request"]);
+    expect(s.state.fetches).toHaveLength(1);
+  });
+
   it("refunded key replays the stored error code, no second call", async () => {
     const s = await start({ fetch: () => new Response("{}", { status: 500 }) });
     const a = await post(s.base, BODY, {}, "op-2");
@@ -782,6 +822,21 @@ describe("same-day cache", () => {
     await post(s.base);
     expect(s.state.fetches).toHaveLength(6);
     expect(s.credits.state.balance).toBe(982);
+  });
+
+  it("cache: different colours miss and pay; same colours in another order hit; no colours vs colours miss", async () => {
+    const s = await start();
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(1);
+    await post(s.base, { ...BODY, colors: ["navy", "trang"] });
+    expect(s.state.fetches).toHaveLength(2);
+    await post(s.base, { ...BODY, colors: ["trang", "navy"] });
+    expect(s.state.fetches).toHaveLength(2);
+    await post(s.base, { ...BODY, colors: ["navy"] });
+    expect(s.state.fetches).toHaveLength(3);
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(3);
+    expect(s.credits.state.balance).toBe(991);
   });
 
   it("logging a wear (wear_count / last_worn change) between two requests is still a hit", async () => {

@@ -14,8 +14,20 @@ describe("OUTFITS_COPY", () => {
 
   it("reasons has no neverWorn / stale", () => {
     expect(Object.keys(OUTFITS_COPY.reasons).sort()).toEqual(
-      ["cold", "hot", "rain", "season", "seasonFit"].sort(),
+      ["cold", "color", "hot", "rain", "season", "seasonFit"].sort(),
     );
+  });
+
+  it("colour copy", () => {
+    expect(OUTFITS_COPY.reasons.color).toBe("Có màu bạn chọn");
+    expect(OUTFITS_COPY.colors).toEqual({
+      label: "Màu chủ đạo",
+      any: "Tự do",
+      hint: "Chọn tối đa 3 màu",
+      full: "Đã chọn 3/3 màu, bỏ bớt để chọn màu khác",
+      noMatch: "Chưa có bộ nào có màu bạn chọn, đây là gợi ý gần nhất.",
+    });
+    expect(OUTFITS_COPY.ai.stale).toContain("màu");
   });
 
   it("weather summary", () => {
