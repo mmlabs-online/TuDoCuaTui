@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T08:19:51Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/150 |
 
 ## Goal
 Let admins change credit prices, the monthly spend cap and the try-on switch without a release.
@@ -53,3 +53,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 6 (database-optimizer×1 opus 46k, software-architect×1 opus 44k, planner×1 opus 177k, implementer×1 opus 159k, reviewer×1 opus 81k, security-auditor×1 opus 51k).
+- Done: slice a (ai_config store, fail-closed cached reader, wiring of prices/cap/try-on switch); review PASS; security PASS. PR #150 (high). Added M-73 (apply migration).
+- In progress / next: Ming merges PR #150; then F-1201.4 (admin API) in the next batch.
+- Gotchas: F-1201.4 must add `ai-config-admin` to `ADMIN_AUDIT_WRITERS`, alter the audit insert policy, call `aiConfig.invalidate()` after PUT.
