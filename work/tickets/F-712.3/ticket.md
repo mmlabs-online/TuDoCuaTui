@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T09:24:22Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -56,6 +56,13 @@ Users can pick up to 3 dominant colours, and the suggested outfits try to featur
 - Manual: pick Navy + Trắng, run a suggestion, check outfits and reasons at 390px, dark mode.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier)
 - 2026-12-13 (brainstorm): "màu chủ đạo"; "cố gắng có"; multi-select "có"; max 3 "oke".
 
 ## Handoff
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 3 (frontend-developer×1 default 45k; ux-architect×1 default 34k; planner×1 default 103k; in/out split not reported)
+- Done: both consults saved; plan.md written, Status READY.
+- In progress / next: Ming approves plan.md and confirms A1–A15 (M-76), then `/run F-712.3` resumes at IMPLEMENT.
+- Gotchas: new prompt line must stay inside the worst-case ceiling test; board on `main` not updated.
