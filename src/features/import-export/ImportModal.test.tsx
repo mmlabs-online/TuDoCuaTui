@@ -142,7 +142,7 @@ describe("photos AI", () => {
     capReached: false,
     costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
     provider: "claude",
-    render: { provider: "openai", capReached: false },
+    render: { provider: "openai", capReached: false, enabled: true },
     ...over,
   });
   const SUGGESTION = {

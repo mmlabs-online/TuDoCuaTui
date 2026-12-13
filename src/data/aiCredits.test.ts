@@ -10,7 +10,7 @@ const BODY = {
     capReached: false,
     costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
     provider: "gemini",
-    render: { provider: "openai", capReached: false },
+    render: { provider: "openai", capReached: false, enabled: true },
   },
 };
 const clone = () => structuredClone(BODY) as Record<string, any>;
@@ -48,8 +48,24 @@ describe("parseCreditView", () => {
     expect(parseCreditView(BODY).costs.outfit_render).toBe(13);
     for (const provider of ["openai", null]) {
       const b = clone();
-      b.credits.render = { provider, capReached: true };
-      expect(parseCreditView(b).render).toEqual({ provider, capReached: true });
+      b.credits.render = { provider, capReached: true, enabled: true };
+      expect(parseCreditView(b).render).toEqual({ provider, capReached: true, enabled: true });
+    }
+  });
+  it("parses render.enabled true and false", () => {
+    for (const enabled of [true, false]) {
+      const b = clone();
+      b.credits.render.enabled = enabled;
+      expect(parseCreditView(b).render.enabled).toBe(enabled);
+    }
+  });
+  it("rejects a missing or non-boolean render.enabled", () => {
+    const missing = clone();
+    delete missing.credits.render.enabled;
+    const wrong = clone();
+    wrong.credits.render.enabled = "yes";
+    for (const b of [missing, wrong]) {
+      expect(() => parseCreditView(b)).toThrow(AiSettingsError);
     }
   });
   it("rejects missing or invalid render fields", () => {

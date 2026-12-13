@@ -202,7 +202,7 @@ const viewOf = (o: Partial<CreditView> = {}, total = 5): CreditView => ({
   capReached: false,
   costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
   provider: "gemini",
-  render: { provider: "openai", capReached: false },
+  render: { provider: "openai", capReached: false, enabled: true },
   ...o,
 });
 const viewReady = viewOf();

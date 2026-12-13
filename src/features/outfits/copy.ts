@@ -110,6 +110,7 @@ export const TRYON_COPY = {
     aiOff: "Tính năng này chưa sẵn sàng.",
     notConfigured: "Nhân vật chưa sẵn sàng, thử lại sau.",
     nothingToDraw: "Bộ đồ này chưa có ảnh để vẽ.",
+    tryOnOff: "Thử đồ trên nhân vật đang tạm tắt.",
     short: (total: number, cost: number) => `Còn ${total} credit, chưa đủ ${cost} credit để vẽ.`,
   },
   image: {
