@@ -316,4 +316,79 @@ describe("createHttpAiAdmin", () => {
       expect(fetchFn).not.toHaveBeenCalled();
     });
   });
+
+  describe("ai config", () => {
+    const VIEW = {
+      prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+      capMicroUsd: 20_000_000,
+      capCeilingMicroUsd: 20_000_000,
+      priceMax: 100,
+      tryOnEnabled: true,
+      updatedAt: "2026-12-13T00:00:00.000Z",
+      canRaiseCap: false,
+    };
+    it("getAiConfig returns the typed view; rejects a missing price, a string cap, a non-boolean tryOnEnabled or canRaiseCap", async () => {
+      const { fetchFn, client } = make(() => json(VIEW));
+      expect(await client.getAiConfig()).toEqual(VIEW);
+      expect(call(fetchFn)[0]).toBe("/api/admin/ai-config");
+      expect(call(fetchFn)[1].method).toBe("GET");
+      const bads = [
+        { ...VIEW, prices: { photo_fill: 5, suggest: 3 } },
+        { ...VIEW, capMicroUsd: "20000000" },
+        { ...VIEW, tryOnEnabled: "yes" },
+        { ...VIEW, canRaiseCap: 1 },
+        { ...VIEW, updatedAt: 5 },
+        { ...VIEW, priceMax: 1.5 },
+      ];
+      for (const b of bads) {
+        expect((await failure(make(() => json(b)).client.getAiConfig())).code).toBe("internal");
+      }
+    });
+    it("putAiConfig PUTs exactly {prices, capMicroUsd, tryOnEnabled} as JSON with no extra keys and returns the parsed view", async () => {
+      const { fetchFn, client } = make(() => json(VIEW));
+      const input = {
+        prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+        capMicroUsd: 10_000_000,
+        tryOnEnabled: false,
+        extra: "x",
+      };
+      expect(await client.putAiConfig(input)).toEqual(VIEW);
+      const [url, init] = call(fetchFn);
+      expect(url).toBe("/api/admin/ai-config");
+      expect(init.method).toBe("PUT");
+      expect(JSON.parse(init.body as string)).toEqual({
+        prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+        capMicroUsd: 10_000_000,
+        tryOnEnabled: false,
+      });
+    });
+    it("400 invalid_input keeps field and reason on AiAdminError; a non-string field is dropped; 403 gives code forbidden", async () => {
+      const input = VIEW;
+      const e = await failure(
+        make(() =>
+          json(
+            { error: { code: "invalid_input", field: "prices.suggest", reason: "priceInvalid" } },
+            400,
+          ),
+        ).client.putAiConfig(input),
+      );
+      expect(e).toMatchObject({
+        status: 400,
+        code: "invalid_input",
+        field: "prices.suggest",
+        reason: "priceInvalid",
+      });
+      const d = await failure(
+        make(() =>
+          json({ error: { code: "invalid_input", field: 5, reason: {} } }, 400),
+        ).client.putAiConfig(input),
+      );
+      expect(d.field).toBeUndefined();
+      expect(d.reason).toBeUndefined();
+      const f = await failure(
+        make(() => json({ error: { code: "forbidden" } }, 403)).client.putAiConfig(input),
+      );
+      expect(f).toMatchObject({ status: 403, code: "forbidden" });
+    });
+  });
 });

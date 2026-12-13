@@ -63,6 +63,16 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
   spend: vi.fn(async () => SPEND),
   getGrantSettings: vi.fn(async () => ({ ...SETTINGS })),
   putGrantSettings: vi.fn(async (v) => ({ ...v, updatedAt: "t" })),
+  getAiConfig: vi.fn(async () => ({
+    prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+    capMicroUsd: 20_000_000,
+    capCeilingMicroUsd: 20_000_000,
+    priceMax: 100,
+    tryOnEnabled: true,
+    updatedAt: "t",
+    canRaiseCap: true,
+  })),
+  putAiConfig: vi.fn(),
   listPending: vi.fn(async () => PENDING.map((a) => ({ ...a }))),
   approvePending: vi.fn(async () => ({ status: "approved" as const, amount: 300 })),
   addCredits: vi.fn(async (_u: string, amount: number) => ({ amount, replay: false })),
@@ -114,6 +124,22 @@ describe("AdminModal sections", () => {
     expect(screen.getAllByText(adminErrorMessage("forbidden"))).toHaveLength(2);
     expect(screen.queryByRole("button", { name: COPY.retry })).toBeNull();
     expect(document.querySelector("[data-provider]")).toBeNull();
+  });
+});
+
+describe("AdminModal ai config", () => {
+  it("the AI config section renders between spend and pending for the owner and for a non-owner admin", async () => {
+    for (const isOwner of [true, false]) {
+      await open(fake(), { isOwner });
+      const ids = [...document.querySelectorAll("section[aria-labelledby]")].map((n) =>
+        n.getAttribute("aria-labelledby"),
+      );
+      const i = ids.indexOf("admin-ai-config-title");
+      expect(i).toBeGreaterThan(-1);
+      expect(ids[i - 1]).toBe(ids.find((x) => x?.includes("spend")));
+      expect(ids[i + 1]).toBe(ids.find((x) => x?.includes("pending")));
+      cleanup();
+    }
   });
 });
 

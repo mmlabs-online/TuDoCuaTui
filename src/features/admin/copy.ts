@@ -89,6 +89,48 @@ export const ADMIN_COPY = {
     save: "Lưu",
     saved: "Đã lưu cài đặt",
   },
+  aiConfig: {
+    title: "Cài đặt AI",
+    priceLabels: {
+      photo_fill: "Giá chụp ảnh điền sẵn",
+      suggest: "Giá gợi ý phối đồ",
+      outfit_render: "Giá thử đồ",
+    },
+    priceUnit: "credit cho mỗi lần",
+    capLabel: "Trần chi tiêu mỗi tháng (USD)",
+    capHint: (ceiling: string) => `Tối đa ${ceiling}`,
+    capLowerHint: "Hạ trần xuống dưới mức đã chi sẽ tắt AI ngay, không hoàn lại",
+    capOwnerOnly:
+      "Chỉ chủ sở hữu mới được nâng trần chi tiêu. Bạn vẫn có thể hạ trần hoặc đổi giá.",
+    capInvalid: (ceiling: string) => `Trần chi tiêu phải từ $0 đến ${ceiling}`,
+    priceInvalid: (label: string, max: number) => `${label} phải là số nguyên từ 0 đến ${max}`,
+    tryOnLabel: "Cho phép thử đồ",
+    tryOnOn: "Bật",
+    tryOnOff: "Tắt",
+    tryOnField: "Thử đồ",
+    capField: "Trần",
+    save: "Lưu",
+    saved: "Đã lưu cài đặt AI",
+    confirm: {
+      title: "Lưu cài đặt AI?",
+      line: (label: string, from: string, to: string) => `${label}: ${from} → ${to}`,
+      join: "; ",
+      confirm: "Lưu",
+      cancel: "Huỷ",
+    },
+    zeroConfirm: {
+      title: "Đặt giá bằng 0?",
+      body: (labels: string) =>
+        `${labels} = 0: người dùng dùng miễn phí, chỉ còn trần chi tiêu giới hạn. Không hoàn lại phần đã chi.`,
+      join: ", ",
+      confirm: "Vẫn đặt giá 0",
+      cancel: "Quay lại",
+    },
+    errors: {
+      invalidTryOn: "Cài đặt thử đồ không hợp lệ",
+      invalidShape: "Cài đặt không hợp lệ. Tải lại trang rồi thử lại",
+    },
+  },
   characters: {
     title: "Nhân vật thử đồ",
     ready: "Đã có",
@@ -149,6 +191,26 @@ export const ADMIN_ERRORS: Record<(typeof ADMIN_ERROR_CODES)[number], string> = 
   character_store_failed: "Không lưu được ảnh nhân vật. Ảnh cũ vẫn giữ nguyên, thử lại sau",
   grant_key_mismatch: "Yêu cầu trước đó khác nội dung. Bấm Cộng credit lần nữa để gửi yêu cầu mới",
 };
+
+/** Vietnamese message for a failed AI config save; the server's field/reason pick the sentence, never its text. */
+export function aiConfigErrorMessage(
+  code: AdminErrorCode | string,
+  field: string | undefined,
+  reason: string | undefined,
+  bounds: { priceMax: number; capCeilingMicroUsd: number },
+  requestId?: string,
+): string {
+  const C = ADMIN_COPY.aiConfig;
+  if (code === "forbidden") return C.capOwnerOnly;
+  if (code !== "invalid_input") return adminErrorMessage(code, requestId);
+  if (field === "capMicroUsd" && reason === "capInvalid")
+    return C.capInvalid(formatUsd(bounds.capCeilingMicroUsd));
+  if (field === "tryOnEnabled" && reason === "flagInvalid") return C.errors.invalidTryOn;
+  const price = /^prices\.(photo_fill|suggest|outfit_render)$/.exec(field ?? "");
+  if (price && reason === "priceInvalid")
+    return C.priceInvalid(C.priceLabels[price[1] as keyof typeof C.priceLabels], bounds.priceMax);
+  return C.errors.invalidShape;
+}
 
 export function adminErrorMessage(code: AdminErrorCode | string, requestId?: string): string {
   return Object.prototype.hasOwnProperty.call(ADMIN_ERRORS, code)

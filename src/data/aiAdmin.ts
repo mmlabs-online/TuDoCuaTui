@@ -27,6 +27,9 @@ export class AiAdminError extends Error {
     public status: number,
     public code: AdminErrorCode,
     public requestId?: string,
+    /** From a 400 `invalid_input`: which field and why (strings only; never shown raw). */
+    public field?: string,
+    public reason?: string,
   ) {
     super(code);
     this.name = "AiAdminError";
@@ -49,6 +52,20 @@ export interface AdminSpend {
   capMicroUsd: number;
   spentMicroUsd: number;
   remainingMicroUsd: number;
+}
+
+export type AiPriceKind = "photo_fill" | "suggest" | "outfit_render";
+export const AI_PRICE_KINDS: readonly AiPriceKind[] = ["photo_fill", "suggest", "outfit_render"];
+export interface AiConfigInput {
+  prices: Record<AiPriceKind, number>;
+  capMicroUsd: number;
+  tryOnEnabled: boolean;
+}
+export interface AiConfigView extends AiConfigInput {
+  capCeilingMicroUsd: number;
+  priceMax: number;
+  updatedAt: string;
+  canRaiseCap: boolean;
 }
 
 export interface AdminGrantSettings {
@@ -109,6 +126,8 @@ export interface AiAdminClient {
     welcomeAmount: number;
     monthlyAmount: number;
   }): Promise<AdminGrantSettings>;
+  getAiConfig(): Promise<AiConfigView>;
+  putAiConfig(input: AiConfigInput): Promise<AiConfigView>;
   listPending(): Promise<AdminPendingAccount[]>;
   approvePending(userId: string): Promise<AdminApproveResult>;
   addCredits(userId: string, amount: number, requestKey: string): Promise<AdminGrantResult>;
@@ -135,6 +154,31 @@ const toSettings = (j: unknown): AdminGrantSettings => {
   )
     throw bad();
   return { welcomeAmount: j.welcomeAmount, monthlyAmount: j.monthlyAmount, updatedAt: j.updatedAt };
+};
+
+const toAiConfig = (j: unknown): AiConfigView => {
+  if (
+    !isObj(j) ||
+    !isObj(j.prices) ||
+    !AI_PRICE_KINDS.every((k) => isInt((j.prices as Record<string, unknown>)[k])) ||
+    !isInt(j.capMicroUsd) ||
+    !isInt(j.capCeilingMicroUsd) ||
+    !isInt(j.priceMax) ||
+    typeof j.tryOnEnabled !== "boolean" ||
+    typeof j.updatedAt !== "string" ||
+    typeof j.canRaiseCap !== "boolean"
+  )
+    throw bad();
+  const p = j.prices as Record<AiPriceKind, number>;
+  return {
+    prices: { photo_fill: p.photo_fill, suggest: p.suggest, outfit_render: p.outfit_render },
+    capMicroUsd: j.capMicroUsd,
+    capCeilingMicroUsd: j.capCeilingMicroUsd,
+    priceMax: j.priceMax,
+    tryOnEnabled: j.tryOnEnabled,
+    updatedAt: j.updatedAt,
+    canRaiseCap: j.canRaiseCap,
+  };
 };
 
 /** Owner admin routes through the Node API. The key is only ever in the PUT body. */
@@ -176,6 +220,8 @@ export function createHttpAiAdmin(
         res.status,
         isServerErrorCode(code) || isAdminOnlyCode(code) ? code : "internal",
         requestId,
+        typeof e?.field === "string" ? e.field : undefined,
+        typeof e?.reason === "string" ? e.reason : undefined,
       );
     }
     return json;
@@ -245,6 +291,19 @@ export function createHttpAiAdmin(
     getGrantSettings: async () => toSettings(await call("GET", "/admin/credits/settings")),
     putGrantSettings: async ({ welcomeAmount, monthlyAmount }) =>
       toSettings(await call("PUT", "/admin/credits/settings", { welcomeAmount, monthlyAmount })),
+    getAiConfig: async () => toAiConfig(await call("GET", "/admin/ai-config")),
+    putAiConfig: async ({ prices, capMicroUsd, tryOnEnabled }) =>
+      toAiConfig(
+        await call("PUT", "/admin/ai-config", {
+          prices: {
+            photo_fill: prices.photo_fill,
+            suggest: prices.suggest,
+            outfit_render: prices.outfit_render,
+          },
+          capMicroUsd,
+          tryOnEnabled,
+        }),
+      ),
     listPending: async () => {
       const j = await call("GET", "/admin/credits/pending");
       if (!isObj(j) || !Array.isArray(j.accounts)) throw bad();
