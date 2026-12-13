@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import type { AiAdminClient } from "@/data/aiAdmin";
 import { ADMIN_COPY as COPY } from "./copy";
+import { AuditSection } from "./AuditSection";
 import { CharactersSection } from "./CharactersSection";
 import { CreditsSection } from "./CreditsSection";
 import { GrantSettingsSection } from "./GrantSettingsSection";
@@ -42,6 +43,7 @@ export function AdminModal({
         <GrantSettingsSection client={client} />
         <CharactersSection client={client} />
         <KeysSection client={client} canEditKeys={isOwner} />
+        <AuditSection client={client} />
       </div>
     </Modal>
   );

@@ -110,6 +110,27 @@ export const ADMIN_COPY = {
       cancel: "Huỷ",
     },
   },
+  audit: {
+    title: "Nhật ký quản trị",
+    empty: "Chưa có hoạt động nào",
+    more: "Xem thêm",
+    moreFailed: "Không tải thêm được. Thử lại",
+    actor: (id: string) => `bởi ${id}`,
+    target: (id: string) => `cho ${id}`,
+    unknown: (action: string) => action,
+    actions: {
+      "ai_key.replaced": (provider: string) => `Đã thay key ${provider}`,
+      "ai_key.deleted": (provider: string) => `Đã xoá key ${provider}`,
+      "credit_settings.updated": (o: string, n: string) =>
+        `Đã đổi cài đặt tặng credit: ${o} → ${n}`,
+      "welcome.approved": (amount: string) => `Đã duyệt tài khoản mới (${amount} credit)`,
+      "credits.manual_added": (amount: string) => `Đã cộng ${amount} credit`,
+      "character.generated": (character: string, version: string) =>
+        `Đã tạo ảnh gốc ${character} (${version})`,
+    },
+    settings: (welcome: string, monthly: string) => `chào mừng ${welcome}, hằng tháng ${monthly}`,
+    noValue: "?",
+  },
 } as const;
 
 export const PROVIDER_LABELS: Record<AdminKeyProvider, string> = {
