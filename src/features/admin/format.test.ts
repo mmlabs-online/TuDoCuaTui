@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { dateLabel, formatUsd, periodLabel, spendLevel, spendPercent } from "./format";
+import {
+  dateLabel,
+  dateTimeLabel,
+  formatUsd,
+  periodLabel,
+  spendLevel,
+  spendPercent,
+} from "./format";
 
 describe("formatUsd", () => {
   it("formats micro-USD as dollars with cents", () => {
@@ -43,5 +50,13 @@ describe("dateLabel", () => {
   });
   it("returns an empty string for invalid input", () => {
     expect(dateLabel("soon")).toBe("");
+  });
+});
+
+describe("dateTimeLabel", () => {
+  it("UTC+7, rolls over midnight, invalid gives empty", () => {
+    expect(dateTimeLabel("2026-12-13T10:05:00Z")).toBe("13/12/2026 17:05");
+    expect(dateTimeLabel("2026-12-13T17:30:00Z")).toBe("14/12/2026 00:30");
+    expect(dateTimeLabel("nope")).toBe("");
   });
 });

@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import { AiAdminError, type AdminSpend, type AiAdminClient } from "@/data/aiAdmin";
+import {
+  AiAdminError,
+  type AdminAuditEntry,
+  type AdminAuditPage,
+  type AdminSpend,
+  type AiAdminClient,
+} from "@/data/aiAdmin";
 import { AdminModal } from "./AdminModal";
 import { ADMIN_COPY as COPY, adminErrorMessage } from "./copy";
 
@@ -70,6 +76,7 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
     ready: true as const,
     updatedAt: "2026-12-13T00:00:00Z",
   })),
+  listAudit: vi.fn(async () => ({ entries: [], nextBefore: null })),
   ...o,
 });
 async function open(client: AiAdminClient, { isOwner = true } = {}) {
@@ -511,5 +518,98 @@ describe("AdminModal credits", () => {
     );
     expect(keys(client)).toEqual(["key-a", "key-b"]);
     uuid.mockRestore();
+  });
+});
+
+describe("AdminModal audit", () => {
+  const entry = (id: number, o: Partial<AdminAuditEntry> = {}): AdminAuditEntry => ({
+    id: String(id),
+    createdAt: "2026-12-13T10:00:00Z",
+    actorUserId: U1,
+    action: "credits.manual_added",
+    targetUserId: U2,
+    oldValue: null,
+    newValue: { amount: 50 },
+    ...o,
+  });
+  const audit = () => section("admin-audit-title");
+  const ids = () =>
+    [...audit().querySelectorAll<HTMLElement>("[data-audit-id]")].map((e) => e.dataset.auditId);
+  const page = (entries: AdminAuditEntry[], nextBefore: string | null): AdminAuditPage => ({
+    entries,
+    nextBefore,
+  });
+
+  it("latest first, Xem thêm appends with listAudit(nextBefore) and hides at the end", async () => {
+    const listAudit = vi.fn(async (before?: string) =>
+      before === undefined ? page([entry(30), entry(29)], "29") : page([entry(28)], null),
+    );
+    await open(fake({ listAudit }));
+    expect(ids()).toEqual(["30", "29"]);
+    expect(
+      within(audit()).getAllByText(COPY.audit.actions["credits.manual_added"]("50")),
+    ).toHaveLength(2);
+    fireEvent.click(btn(audit(), COPY.audit.more));
+    await waitFor(() => expect(ids()).toEqual(["30", "29", "28"]));
+    expect(listAudit).toHaveBeenLastCalledWith("29");
+    expect(within(audit()).queryByRole("button", { name: COPY.audit.more })).toBeNull();
+  });
+
+  it("key entry shows the provider and nothing from the values", async () => {
+    const e = entry(5, {
+      action: "ai_key.replaced",
+      targetUserId: null,
+      newValue: { provider: "gemini", keyHint: "••••abcd", extra: "SECRET-X" },
+    });
+    await open(fake({ listAudit: vi.fn(async () => page([e], null)) }));
+    expect(within(audit()).getByText(COPY.audit.actions["ai_key.replaced"]("Gemini"))).toBeTruthy();
+    expect(audit().textContent).not.toContain("abcd");
+    expect(audit().textContent).not.toContain("SECRET-X");
+  });
+
+  it("empty state; load error retries; forbidden shows no retry", async () => {
+    await open(fake());
+    expect(within(audit()).getByText(COPY.audit.empty)).toBeTruthy();
+    cleanup();
+
+    const listAudit = vi
+      .fn()
+      .mockRejectedValueOnce(new AiAdminError(500, "internal"))
+      .mockResolvedValue(page([entry(1)], null));
+    await open(fake({ listAudit }));
+    expect(within(audit()).getByRole("alert").textContent).toContain(adminErrorMessage("internal"));
+    fireEvent.click(btn(audit(), COPY.retry));
+    await waitFor(() => expect(ids()).toEqual(["1"]));
+    cleanup();
+
+    await open(fake({ listAudit: vi.fn(async () => fail(403, "forbidden")()) }));
+    expect(within(audit()).getByText(adminErrorMessage("forbidden"))).toBeTruthy();
+    expect(within(audit()).queryByRole("button", { name: COPY.retry })).toBeNull();
+  });
+
+  it("Xem thêm is single-flight; a failure keeps loaded entries and shows an alert", async () => {
+    const d = deferred<AdminAuditPage>();
+    const listAudit = vi.fn(async (before?: string) =>
+      before === undefined ? page([entry(3)], "3") : d.promise,
+    );
+    await open(fake({ listAudit }));
+    const more = btn(audit(), COPY.audit.more);
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(listAudit).toHaveBeenCalledTimes(2);
+    d.reject(new AiAdminError(500, "internal"));
+    await waitFor(() =>
+      expect(within(audit()).getByRole("alert").textContent).toContain(
+        adminErrorMessage("internal"),
+      ),
+    );
+    expect(ids()).toEqual(["3"]);
+  });
+
+  it("an audit failure does not affect the other sections", async () => {
+    await open(fake({ listAudit: vi.fn(async () => fail(500, "internal")()) }));
+    expect(within(audit()).getByRole("alert")).toBeTruthy();
+    expect(row("gemini")).toBeTruthy();
+    expect(userInput()).toBeTruthy();
   });
 });
