@@ -52,5 +52,6 @@ Expose one route that returns an item's sticker from the cache for free or draws
 - Manual: none.
 
 ## Notes / answers from Ming
+2026-12-13: retired by D59 (Ming 2026-12-12); not runnable. Moved to the "Retired (D59)" section of the board (Ming agreed 2026-12-13).
 
 ## Handoff

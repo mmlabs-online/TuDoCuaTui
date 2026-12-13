@@ -45,5 +45,6 @@ Show a suggested outfit as a collage of the user's own item photos in the same l
 - Manual: one-off Playwright check at 390px/dark.
 
 ## Notes / answers from Ming
+2026-12-13: deferred by D59 (Ming 2026-12-12); not runnable. Moved to the "Retired (D59)" section of the board (Ming agreed 2026-12-13).
 
 ## Handoff

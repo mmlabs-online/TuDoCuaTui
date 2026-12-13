@@ -45,5 +45,6 @@ Let the user pick a preset chibi avatar by hair, skin and body, so outfits can b
 - Manual: one-off Playwright check at 390px/dark.
 
 ## Notes / answers from Ming
+2026-12-13: retired by D59 (Ming 2026-12-12); not runnable. Moved to the "Retired (D59)" section of the board (Ming agreed 2026-12-13).
 
 ## Handoff
