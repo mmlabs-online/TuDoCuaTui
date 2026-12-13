@@ -1,5 +1,6 @@
 // @ts-check
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
+import { handleAdminAudit } from "./ai/adminAuditRoutes.js";
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
@@ -80,6 +81,9 @@ function match(parts) {
   if (parts.length === 6 && a === "admin" && b === "characters" && c && parts[5] === "generate") {
     return { route: "/api/admin/characters/:id/generate", allow: "POST" };
   }
+  if (parts.length === 4 && a === "admin" && b === "audit") {
+    return { route: "/api/admin/audit", allow: "GET" };
+  }
   if (parts.length === 4 && a === "admin" && b === "spend") {
     return { route: "/api/admin/spend", allow: "GET" };
   }
@@ -109,6 +113,7 @@ function match(parts) {
  *   ownerSub: import("./user.js").UserId | null,
  *   creditAdmin: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter: import("./ai/spend.js").SpendMeter | null,
+ *   adminAudit: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
  *   characters: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   characterSlots: { tryAcquire(userId: string): (() => void) | null },
  *   ai: import("./ai/routes.js").AiContext | null,
@@ -135,6 +140,7 @@ export async function handleApi(
     ownerSub,
     creditAdmin,
     spendMeter,
+    adminAudit,
     characters,
     characterSlots,
     ai,
@@ -192,6 +198,17 @@ export async function handleApi(
   }
   if (m.route === "/api/weather") {
     return await handleWeather(req, res, { weather, userId, query, id, log });
+  }
+  if (m.route === "/api/admin/audit") {
+    return await handleAdminAudit(req, res, {
+      query,
+      userId,
+      isAdmin,
+      ownerSub,
+      adminAudit,
+      id,
+      log,
+    });
   }
   if (m.route.startsWith("/api/admin/credits") || m.route === "/api/admin/spend") {
     return await handleAdminCredits(req, res, {

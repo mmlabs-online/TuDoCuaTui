@@ -46,22 +46,32 @@ describe("createCreditAdmin", () => {
   it("approveWelcome and addManual throw on an invalid userId before connect()", async () => {
     const { pool, connects } = recordingPool();
     const a = createCreditAdmin(pool);
-    await expect(a.approveWelcome("nope")).rejects.toThrow("userId required");
-    await expect(a.approveWelcome("AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")).rejects.toThrow(
+    await expect(a.approveWelcome("nope", OWNER_A)).rejects.toThrow("userId required");
+    await expect(a.approveWelcome("AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA", OWNER_A)).rejects.toThrow(
       "userId required",
     );
-    await expect(a.addManual("nope", 5, "k")).rejects.toThrow("userId required");
+    await expect(a.addManual("nope", 5, "k", OWNER_A)).rejects.toThrow("userId required");
+    expect(connects()).toBe(0);
+  });
+
+  it("approveWelcome, addManual and updateSettings throw on an invalid actor before connect()", async () => {
+    const { pool, connects } = recordingPool();
+    const a = createCreditAdmin(pool);
+    const s = { welcomeAmount: 1, monthlyAmount: 1 };
+    await expect(a.approveWelcome(OWNER_A, "nope")).rejects.toThrow("actorUserId required");
+    await expect(a.addManual(OWNER_A, 5, "k", "nope")).rejects.toThrow("actorUserId required");
+    await expect(a.updateSettings(s, "nope")).rejects.toThrow("actorUserId required");
     expect(connects()).toBe(0);
   });
 
   it("approveWelcome and addManual take the advisory lock as the first statement after the set_config", async () => {
     const { pool, calls } = recordingPool();
     const a = createCreditAdmin(pool);
-    await a.approveWelcome(OWNER_A);
+    await a.approveWelcome(OWNER_A, OWNER_A);
     expect(calls[1]).toMatch(/^select set_config\('tudo\.maintenance'/);
     expect(calls[2]).toMatch(/pg_advisory_xact_lock/);
     calls.length = 0;
-    await a.addManual(OWNER_A, 5, "k");
+    await a.addManual(OWNER_A, 5, "k", OWNER_A);
     expect(calls[2]).toMatch(/pg_advisory_xact_lock/);
   });
 });
