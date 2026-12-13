@@ -1,8 +1,8 @@
-import { CATEGORY_TO_DB, STATUS_TO_DB } from "@/data/mappers";
+import { CATEGORY_TO_DB, COLOR_TO_DB, STATUS_TO_DB } from "@/data/mappers";
 import type { AiSuggestResult } from "@/data/aiOutfits";
 import type { OccasionId } from "@/constants/occasions";
 import { fitsOccasion, tagOccasions } from "@/features/outfits/occasion";
-import { fitsStyle } from "@/features/outfits/style";
+import { fitsStyle, itemColorIds } from "@/features/outfits/style";
 import type { Item } from "@/types/item";
 
 /** Month index 0–11 (Jan–Dec, UTC+7) → season label. */
@@ -56,13 +56,15 @@ export function weatherKind(w?: WeatherInput): { cold: boolean; hot: boolean; ra
   };
 }
 
-export type OutfitReason = "season" | "cold" | "hot" | "rain";
+export type OutfitReason = "season" | "cold" | "hot" | "rain" | "color";
 export type Outfit = { main: Item[]; pieces: Item[]; reasons: OutfitReason[] };
 export type Suggestion = {
   season: string;
   seasons: string[];
   outfits: Outfit[];
   fallback: boolean;
+  /** Colours were selected but no outfit has one in a main piece (F-712.3). */
+  colorMiss: boolean;
 };
 export type SuggestOptions = {
   now: number;
@@ -71,11 +73,13 @@ export type SuggestOptions = {
   count?: number;
   weather?: WeatherInput;
   occasion?: OccasionId;
+  /** Selected dominant colour ids (F-712.3): a soft preference, never drops an outfit. */
+  colors?: readonly string[];
 };
 
 const ONE_PIECE = ["dress", "set", "ao_dai"];
 
-type Ranked = { item: Item; avoided: number; summerPenalty: number };
+type Ranked = { item: Item; avoided: number; summerPenalty: number; colorMiss: number };
 
 function shuffle<T>(list: T[], rand: () => number): T[] {
   const a = [...list];
@@ -159,6 +163,17 @@ function ruleRole(item: Item): string | null {
   return !role || role === "bikini" || role === "other" ? null : role;
 }
 
+/** Colour ids on active outfit-role items (the colours the picker may offer); "hoatiet" is data here. */
+export function presentColorIds(items: readonly Item[]): Set<string> {
+  const known = new Set(Object.values(COLOR_TO_DB));
+  const out = new Set<string>();
+  for (const item of items) {
+    if (!ruleRole(item)) continue;
+    for (const c of itemColorIds(item)) if (known.has(c)) out.add(c);
+  }
+  return out;
+}
+
 export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Suggestion {
   const { now, seed, count = 3 } = opts;
   const avoid = new Set(opts.avoid ?? []);
@@ -167,6 +182,10 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
     opts,
   );
   const rand = mulberry32(seed);
+  const sel = new Set(opts.colors ?? []);
+  const hit = (i: Item) => (itemColorIds(i).some((c) => sel.has(c)) ? 0 : 1);
+  const colorCount = (u: Ranked[]) =>
+    new Set(u.flatMap((r) => itemColorIds(r.item)).filter((c) => sel.has(c))).size;
 
   const rank = (role: string): Ranked[] =>
     shuffle(pools[role] ?? [], rand)
@@ -174,8 +193,12 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
         item,
         avoided: avoid.has(item.id) ? 1 : 0,
         summerPenalty: cold && item.seasons.includes("Hạ") ? 1 : 0,
+        colorMiss: sel.size ? hit(item) : 0,
       }))
-      .sort((a, b) => a.avoided - b.avoided || a.summerPenalty - b.summerPenalty);
+      .sort(
+        (a, b) =>
+          a.avoided - b.avoided || a.summerPenalty - b.summerPenalty || a.colorMiss - b.colorMiss,
+      );
 
   const units: Ranked[][] = [];
   for (const role of ONE_PIECE) for (const r of rank(role)) units.push([r]);
@@ -203,6 +226,7 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
     .sort(
       (a, b) =>
         Math.max(...a.u.map((r) => r.avoided)) - Math.max(...b.u.map((r) => r.avoided)) ||
+        colorCount(b.u) - colorCount(a.u) ||
         a.key - b.key,
     )
     .slice(0, count)
@@ -226,11 +250,14 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
     if (cold) reasons.push("cold");
     if (hot) reasons.push("hot");
     if (rain) reasons.push("rain");
+    if (sel.size && main.some((i) => hit(i) === 0)) reasons.push("color");
     const pieces = [...main];
     for (const list of [shoes, outer, accessory]) pieces.push(...pick(list, k, pieces));
     return { main, pieces, reasons };
   });
-  return { season, seasons, outfits, fallback };
+  const colorMiss =
+    sel.size > 0 && outfits.length > 0 && !outfits.some((o) => o.reasons.includes("color"));
+  return { season, seasons, outfits, fallback, colorMiss };
 }
 
 /** Most candidates sent to the AI per call (F-707.1; server limit lowered in F-707.2). */
@@ -250,18 +277,26 @@ export const aiPoolSeed = (now: number, shuffles: number): number =>
  */
 export function candidatePool(
   items: readonly Item[],
-  opts: { now: number; seed: number; weather?: WeatherInput; occasion?: OccasionId },
+  opts: {
+    now: number;
+    seed: number;
+    weather?: WeatherInput;
+    occasion?: OccasionId;
+    colors?: readonly string[];
+  },
 ): Item[] {
   const { cold, outerWanted, pools } = eligibility(items, opts);
   const { occasion } = opts;
   const rand = mulberry32(opts.seed);
   const tagged = (i: Item) => (occasion && tagOccasions(i.tags).has(occasion) ? 0 : 1);
   const summer = (i: Item) => (cold && i.seasons.includes("Hạ") ? 1 : 0);
+  const sel = new Set(opts.colors ?? []);
+  const colorMiss = (i: Item) => (sel.size && !itemColorIds(i).some((c) => sel.has(c)) ? 1 : 0);
   const lists = POOL_ROLES.filter((r) => r !== "outer" || outerWanted).map((r) =>
     shuffle(
       [...(pools[r] ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
       rand,
-    ).sort((a, b) => summer(a) - summer(b) || tagged(a) - tagged(b)),
+    ).sort((a, b) => summer(a) - summer(b) || tagged(a) - tagged(b) || colorMiss(a) - colorMiss(b)),
   );
   const out: Item[] = [];
   for (let k = 0; out.length < AI_CANDIDATE_CAP && lists.some((l) => k < l.length); k++) {

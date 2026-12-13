@@ -16,6 +16,8 @@ export interface AiSuggestInput {
   avoidIds?: string[];
   /** Left out when none; the server rejects null. */
   occasion?: OccasionId;
+  /** 1-3 colour ids (F-712.3); left out when none, the server rejects an empty list. */
+  colors?: string[];
 }
 
 /** What `POST /api/ai/suggest-outfits` answers: ids ordered main → outer → shoes → accessory. */
@@ -50,7 +52,7 @@ export function createHttpAiOutfits(
   const authedFetch = createAuthedFetch({ fetchFn, ...auth });
   return {
     suggest: async (
-      { candidateIds, season, weather, avoidIds, occasion },
+      { candidateIds, season, weather, avoidIds, occasion, colors },
       signal,
       opKey = crypto.randomUUID(),
     ) => {
@@ -70,6 +72,7 @@ export function createHttpAiOutfits(
             weather: { cold, hot, rain },
             ...(avoidIds?.length ? { avoidIds } : {}),
             ...(occasion ? { occasion } : {}),
+            ...(colors?.length ? { colors } : {}),
           }),
           cache: "no-store",
           credentials: "same-origin",
