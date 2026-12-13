@@ -137,6 +137,29 @@ describe("admin credit routes: non-owner", () => {
   });
 });
 
+describe("admin credit routes: admin non-owner", () => {
+  it("passes every credits/spend route (same status as the owner)", async () => {
+    const f = await spinUp();
+    const cases: [string, string, string | undefined][] = [
+      ["GET", "/api/admin/credits/settings", undefined],
+      [
+        "PUT",
+        "/api/admin/credits/settings",
+        JSON.stringify({ welcomeAmount: 500, monthlyAmount: 100 }),
+      ],
+      ["GET", "/api/admin/credits/pending", undefined],
+      ["POST", `/api/admin/credits/pending/${OWNER_B}/approve`, undefined],
+      ["GET", "/api/admin/spend", undefined],
+    ];
+    for (const [m, p, body] of cases) {
+      const owner = await f.call(m, p, { body });
+      const admin = await f.call(m, p, { user: "b", body, headers: { "x-test-admin": "1" } });
+      expect(admin.status, `${m} ${p}`).toBe(owner.status);
+      expect(admin.status).not.toBe(403);
+    }
+  });
+});
+
 describe("admin credit routes: owner", () => {
   it("GET and PUT settings", async () => {
     const { call } = await spinUp();

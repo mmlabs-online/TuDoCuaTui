@@ -9,7 +9,7 @@
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { withUser } from "../db.js";
 import { sendError, sendJson } from "../http.js";
-import { isOwner } from "../me.js";
+import { canAdmin } from "../me.js";
 import { rejectUnread } from "../photos.js";
 import { buildCharacterPrompt, CHARACTERS, isCharacterId, promptVersionOf } from "./characters.js";
 import { listCharacterRows, storeCharacterFile } from "./characterStore.js";
@@ -53,7 +53,7 @@ export async function handleCharacters(req, res, { pool, userId, id, log }) {
  * @param {import("node:http").IncomingMessage} req
  * @param {import("node:http").ServerResponse} res
  * @param {{
- *   parts: string[], userId: string, ownerSub: string | null,
+ *   parts: string[], userId: string, ownerSub: string | null, isAdmin?: boolean,
  *   characters: ReturnType<typeof import("./characterStore.js").createCharacterStore> | null,
  *   characterSlots: { tryAcquire(userId: string): (() => void) | null },
  *   ai: import("./routes.js").AiContext | null,
@@ -64,9 +64,9 @@ export async function handleCharacters(req, res, { pool, userId, id, log }) {
 export async function handleAdminCharacters(
   req,
   res,
-  { parts, userId, ownerSub, characters, characterSlots, ai, drive, id, log },
+  { parts, userId, ownerSub, isAdmin, characters, characterSlots, ai, drive, id, log },
 ) {
-  if (!isOwner(userId, ownerSub)) {
+  if (!canAdmin(userId, ownerSub, isAdmin)) {
     log({ event: "admin_characters", id, action: "auth", code: "forbidden" });
     return sendError(res, 403, "forbidden");
   }

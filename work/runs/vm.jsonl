@@ -1,0 +1,1 @@
+{"v":1,"run_id":"claude-vm-20261213T071922Z-6e6ce8","tool":"claude","device":"vm","project":"TuDoCuaTui-b-F-1200","ticket":null,"batch":"2026-12-13-1","status":null,"batch_phase":"WAITING-MERGE","started_at":null,"ended_at":"2026-12-13T07:19:22Z","outputs":[],"needs_ming":{"value":true,"reason":"merge PR #146 (F-1200), then /run-batch --resume"}}

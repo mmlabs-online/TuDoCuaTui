@@ -10,13 +10,21 @@ import { KeysSection } from "./KeysSection";
 import { PendingSection } from "./PendingSection";
 import { SpendSection } from "./SpendSection";
 
-export function AdminModal({ client, onClose }: { client: AiAdminClient; onClose: () => void }) {
+export function AdminModal({
+  client,
+  isOwner,
+  onClose,
+}: {
+  client: AiAdminClient;
+  isOwner: boolean;
+  onClose: () => void;
+}) {
   const [prefill, setPrefill] = useState<{ userId: string; nonce: number } | null>(null);
   return (
     <Modal wide onClose={onClose}>
       <div className="modal-header">
         <div>
-          <p className="eyebrow">{COPY.eyebrow}</p>
+          <p className="eyebrow">{isOwner ? COPY.eyebrow : COPY.eyebrowAdmin}</p>
           <h2>{COPY.title}</h2>
         </div>
         <button className="icon-btn" onClick={onClose} aria-label={COPY.close}>
@@ -31,7 +39,7 @@ export function AdminModal({ client, onClose }: { client: AiAdminClient; onClose
         />
         <CreditsSection client={client} prefill={prefill} />
         <GrantSettingsSection client={client} />
-        <KeysSection client={client} />
+        <KeysSection client={client} canEditKeys={isOwner} />
       </div>
     </Modal>
   );
