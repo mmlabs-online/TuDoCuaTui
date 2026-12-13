@@ -284,7 +284,7 @@ Locked by Ming on 2026-11-21; open questions answered on 2026-11-22 and recorded
 |---|---|
 | Cached suggestion, or viewing an existing render | 0 |
 | AI photo fill | 1 |
-| New AI suggestion | 3 (F-712.2, D62(5)) |
+| New AI suggestion | 3 (F-712.2, D62(5); stored in `ai_config.price_suggest`, set to 3 by migration `20261213170000`) |
 | Draw or redraw a try-on render | 13 (OQ-17 answered 2026-12-12; D53 priced a sticker at 10) |
 | Welcome grant | +300 |
 | Monthly grant (no rollover) | +60 |
@@ -495,7 +495,7 @@ Each has a proposed default. None of these defaults is a decision until Ming con
 | Add credits manually to one account | Built | F-706.5 `/api/admin/credits/users/:userId/grants`, F-706.6.2 screen |
 | This month's spend against the cap | Built (read only) | F-706.5 `/api/admin/spend` |
 | Characters: generate the reference render | API built, **no admin screen** | F-711.3 `/api/admin/characters`, `/api/admin/characters/:id/generate`; ids and labels in `src/constants/characters.ts` and `server/ai/characters.js` |
-| Credit price per action | **Not built**: code constant `CREDIT_PRICES` in `server/ai/creditMath.js` (photo fill 1, suggestion 3, render 13; D53, D59(5), D62(5)) | New: F-1201 |
+| Credit price per action | Price stored in `ai_config` (F-1201.1; photo fill 1, suggestion 3 via migration `20261213170000`, render 13); `CREDIT_PRICES` in `server/ai/creditMath.js` is the default/fallback (D53, D59(5), D62(5)). Admin screen: not built | New: F-1201 |
 | Spend cap amount | **Not built**: code constant `MONTHLY_CAP_MICRO_USD` ($20, D53) | New: F-1201 (OQ-25) |
 | Try-on on/off | **Not built** as a switch. Today try-on is off only when the OpenAI key is unset or the cap is reached | New: F-1201 |
 | Provider or model choice | **Not configurable**, by decision: text provider per D52, image model per D59(1); a model needs a priced row (D53) | Non-goal v1 (OQ-24) |

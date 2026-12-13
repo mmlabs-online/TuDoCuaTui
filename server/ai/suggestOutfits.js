@@ -26,6 +26,7 @@ import {
   validateSuggestions,
 } from "./outfitSuggest.js";
 import { hashJson, parseOpKey, runPaidCall } from "./paidCall.js";
+import { KIND_CEILINGS } from "./spendPrices.js";
 import {
   cacheOccasion,
   isUsableCached,
@@ -108,14 +109,20 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       }
     }
     if (!ai.limiter.check(userId, "suggest")) return fail(429, "rate_limited");
-    const { prompt, aliases } = buildSuggestPrompt(rows, {
+    const { prompt, aliases, colorsById } = buildSuggestPrompt(rows, {
       season,
       weather,
       avoidIds,
       occasion,
     });
     const categories = new Map(rows.map((x) => [x.id, x.category]));
-    const colors = new Map(rows.map((x) => [x.id, x.colors]));
+    const schema = buildSuggestSchema(aliases);
+    // Guard: the reserved ceiling must cover what is sent (bytes >= tokens; 1,000 margin + 500 Claude tool overhead).
+    // Otherwise the spend meter would under-reserve: answer before any credit or spend is reserved.
+    const ceiling = KIND_CEILINGS.suggest?.inputTokens ?? 0;
+    if (Buffer.byteLength(prompt) + Buffer.byteLength(JSON.stringify(schema)) + 1500 > ceiling) {
+      return fail(503, "server_misconfigured");
+    }
     await runPaidCall({
       ai,
       userId,
@@ -150,10 +157,10 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
           key: apiKey,
           model,
           prompt,
-          schema: buildSuggestSchema(aliases),
+          schema,
         });
         if (!r.ok) return { ok: false, code: r.code };
-        const valid = validateSuggestions(r.input, aliases, categories, colors);
+        const valid = validateSuggestions(r.input, aliases, categories, colorsById);
         if (!valid.ok) return { ok: false, code: valid.code };
         return { ok: true, result: { outfits: valid.outfits } };
       },

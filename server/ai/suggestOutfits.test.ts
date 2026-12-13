@@ -2,7 +2,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { importKek } from "./crypto.js";
 import { SUGGEST_MODELS } from "./shared.js";
@@ -24,6 +24,24 @@ import { SUGGEST_CATEGORIES } from "./outfitSuggest.js";
 
 const URL_ = "/api/ai/suggest-outfits";
 const JSON_H = { "Content-Type": "application/json" };
+// Lets one test lower the suggest input ceiling to prove the runtime guard; null = the real value.
+const ceilingOverride = vi.hoisted(() => ({ value: null as number | null }));
+vi.mock("./spendPrices.js", async (orig) => {
+  const real = await orig<typeof import("./spendPrices.js")>();
+  return {
+    ...real,
+    KIND_CEILINGS: {
+      ...real.KIND_CEILINGS,
+      suggest: {
+        ...real.KIND_CEILINGS.suggest,
+        get inputTokens() {
+          return ceilingOverride.value ?? real.KIND_CEILINGS.suggest!.inputTokens;
+        },
+      },
+    },
+  };
+});
+
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const NAME_SENTINEL = "Áo-TÊN-RIÊNG-123";
 const REASON = "Áo mới chưa mặc, hợp trời lạnh";
@@ -261,6 +279,21 @@ describe("shared key and credits", () => {
     expect(s.spend.reserves).toEqual([
       { provider: "gemini", model: SUGGEST_MODELS.gemini, kind: "suggest" },
     ]);
+  });
+
+  it("prompt larger than the suggest input ceiling -> 503 server_misconfigured, no reserve, no spend, no provider call", async () => {
+    const s = await start();
+    ceilingOverride.value = 1_500;
+    try {
+      const res = await post(s.base);
+      expect(res.status).toBe(503);
+      expect(await err(res)).toBe("server_misconfigured");
+    } finally {
+      ceilingOverride.value = null;
+    }
+    expect(s.state.fetches).toHaveLength(0);
+    expect(s.credits.log).toEqual([]);
+    expect(s.spend.reserves).toEqual([]);
   });
 
   it("an alias outside the sent set is dropped; an outfit that breaks the rules is dropped", async () => {

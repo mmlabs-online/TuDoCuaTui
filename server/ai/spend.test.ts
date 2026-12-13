@@ -120,7 +120,7 @@ describe("spend meter (no database)", () => {
     expect(spendPricesSrc).not.toMatch(re);
   });
 
-  it("only app.js imports spend.js (the AI spend cap, F-706.4, and the default meter for GET /api/admin/spend, F-706.5); only spend.js imports spendPrices.js; only spend.js and db.js mention withSpendMeter", () => {
+  it("only app.js imports spend.js (the AI spend cap, F-706.4, and the default meter for GET /api/admin/spend, F-706.5); only spend.js imports spendPrices.js (plus the suggest size guard); only spend.js and db.js mention withSpendMeter", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
@@ -129,7 +129,11 @@ describe("spend meter (no database)", () => {
         new RegExp(`from\\s+["'][^"']*/${name}\\.js["']`).test(readFileSync(f, "utf8")),
       );
     expect(importers("spend").map((f) => path.basename(f))).toEqual(["app.js"]);
-    expect(importers("spendPrices").map((f) => path.basename(f))).toEqual(["spend.js"]);
+    // suggestOutfits.js only reads KIND_CEILINGS.suggest for its prompt-size guard (F-712.2); it never prices or reserves.
+    expect(importers("spendPrices").map((f) => path.basename(f))).toEqual([
+      "spend.js",
+      "suggestOutfits.js",
+    ]);
 
     const withSpendMeterUsers = files.filter((f) =>
       readFileSync(f, "utf8").includes("withSpendMeter"),

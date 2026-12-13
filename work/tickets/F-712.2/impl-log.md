@@ -56,3 +56,30 @@
 ### Scope self-check
 - Could the diff be smaller? No; the chain, config and tests are one change.
 - Diff size: about +867 / -165 lines across 28 tracked files plus 2 new (`shared.test.ts`, this log), mostly tests.
+
+## Attempt 2 (REWORK: review Attempt 1, security B1, Ming decision 2026-12-13 option (a))
+
+### Files touched
+- `server/ai/outfitSuggest.js` — `buildSuggestPrompt` sends only colours in `COLOR_IDS` and seasons in `SEASONS`, deduped; returns `colorsById` (the same filtered colours) for the style check. Required by B1.
+- `server/ai/suggestOutfits.js` — uses `colorsById`; guard before `runPaidCall`: `Buffer.byteLength(prompt) + Buffer.byteLength(JSON.stringify(schema)) + 1500 > KIND_CEILINGS.suggest.inputTokens` -> 503 `server_misconfigured`, no reserve, no spend. Required by B1.
+- `server/ai/spendPrices.js` — `KIND_CEILINGS.suggest.inputTokens` 15,000 -> 25,000 and comment. Required by B1.
+- `server/ai/spendPrices.test.ts` — true worst-case ceiling test (name/material at limits in 4-byte chars plus `"`, all 16 colours, 4 seasons, longest category `accessory`, all in avoid, occasion, schema + 1,000 + 500, rounded up to 1,000, <= 32,000; asserts equality with the constant); allow-list test.
+- `server/ai/suggestOutfits.test.ts` — guard test (ceiling lowered through a mocked getter): 503, no fetch, no credit reserve, no spend reserve.
+- `server/ai/spend.test.ts` — import invariant now lists `suggestOutfits.js` as a second importer of `spendPrices.js` (read-only guard).
+- `db/migrations/20261213170000_ai_config_suggest_price.sql` — NEW; `price_suggest = 3 where price_suggest = 1`, under `set_config('tudo.maintenance','ai-config-admin', true)` because `ai_config` is forced (update policy). No role/grant statements. Issue 1.
+- `server/ai/aiConfig.db.test.ts` — RESET uses `price_suggest = 3`; new test re-runs the migration (1 -> 3, 7 stays 7). Skipped without a DB.
+- `server/migrator.db.test.ts` — beforeCredit drops the new file too; migration count 22 -> 23. Skipped without a DB.
+- `db/migrations/README.md` — one line for the new migration.
+- `docs/feature-list.md` — credit table row and admin-config row now say the price lives in `ai_config` (suggest 3 via the migration). Issue 2.
+
+### A6 capacity (corrected)
+- True worst-case prompt + schema about 23.4 KB (earlier 12,722 bytes measured with 2-byte chars, no escaping, 4 colours); + 1,000 + 500 rounded up gives `inputTokens` **25,000** (cap 32,000). Capacity per suggest call: about 25,000 in / 4,096 out, replacing the 15,000 figure. Real prompts are far smaller; only the reservation is pessimistic.
+
+### Checks
+- format:check: exit 0 (461 files); typecheck: exit 0
+- test: Test Files 188 passed | 25 skipped; Tests 2717 passed | 445 skipped (DB tests skipped, no TEST_DATABASE_URL)
+- build: exit 0, built in 382ms
+
+### Follow-ups
+- Run the DB tests (`aiConfig.db.test.ts`, `migrator.db.test.ts`) with TEST_DATABASE_URL before merge; they could not run here.
+- Applying the migration on the real DB is Ming's step; it overwrites price_suggest only if it is still 1.
