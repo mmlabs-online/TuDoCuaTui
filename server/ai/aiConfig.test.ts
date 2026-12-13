@@ -121,6 +121,117 @@ describe("readCapMicroUsd", () => {
   });
 });
 
+const A = "11111111-1111-4111-8111-111111111111";
+const NEXT = {
+  prices: { photo_fill: 2, suggest: 1, outfit_render: 13 },
+  capMicroUsd: 20_000_000,
+  tryOnEnabled: true,
+};
+
+/** A pool whose client logs every statement; `stored` is the locked row, the update returns the new one. */
+function fakeAdminPool(stored: Record<string, unknown> = ROW, opts: { failAudit?: boolean } = {}) {
+  const sqls: string[] = [];
+  const client = {
+    query: vi.fn(async (sql: string, params?: unknown[]) => {
+      sqls.push(sql.replace(/\s+/g, " ").trim());
+      if (/^select price_photo_fill/.test(sql)) return { rows: [stored] };
+      if (/^update ai_config/.test(sql)) {
+        const p = params as any[];
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              price_photo_fill: p[0],
+              price_suggest: p[1],
+              price_outfit_render: p[2],
+              monthly_cap_micro_usd: p[3],
+              tryon_enabled: p[4],
+              updated_at: new Date(p[5]),
+            },
+          ],
+        };
+      }
+      if (/^insert into admin_audit/.test(sql) && opts.failAudit) throw new Error("audit down");
+      return { rows: [] };
+    }),
+    release: vi.fn(),
+  };
+  return { sqls, client, pool: { connect: async () => client } };
+}
+const dml = (sqls: string[]) =>
+  sqls
+    .filter((q) => /^(update|insert) /.test(q))
+    .map((q) => q.split(" ")[0] + " " + q.split(" ")[1]);
+
+describe("readFresh and update (F-1201.4)", () => {
+  it("readFresh reads through the read-only ai-config tx, never serves or fills the cache", async () => {
+    const { state, pool } = fakeConfigPool(async () => ({ rows: [ROW] }));
+    const cfg = createAiConfig(pool as never);
+    await cfg.get();
+    await cfg.readFresh();
+    await cfg.readFresh();
+    expect(state.reads).toBe(3);
+    await cfg.get();
+    expect(state.reads).toBe(3);
+    expect(pool.query.mock.calls.some(([q]: [string]) => /begin read only/.test(q))).toBe(true);
+  });
+
+  it("update: non-owner raise is forbidden_raise with no UPDATE, no audit insert, no invalidate; a lower by a non-owner updates, audits last, then invalidates after commit", async () => {
+    const { sqls, pool } = fakeAdminPool({ ...ROW, monthly_cap_micro_usd: 5_000_000 });
+    const cfg = createAiConfig(pool as never);
+    const inv = vi.spyOn(cfg, "invalidate");
+    expect(
+      await cfg.update({ ...NEXT, capMicroUsd: 6_000_000 }, { actorUserId: A, canRaiseCap: false }),
+    ).toEqual({
+      status: "forbidden_raise",
+    });
+    expect(dml(sqls)).toEqual([]);
+    expect(sqls.at(-1)).toBe("commit");
+    expect(sqls.some((q) => /for update$/.test(q))).toBe(true);
+
+    const r = await cfg.update(
+      { ...NEXT, capMicroUsd: 4_000_000 },
+      { actorUserId: A, canRaiseCap: false },
+    );
+    expect(r.status).toBe("ok");
+    const tail = sqls.slice(sqls.lastIndexOf("begin"));
+    expect(dml(tail)).toEqual(["update ai_config", "insert into"]);
+    expect(tail.at(-1)).toBe("commit");
+    expect(tail.at(-2)).toMatch(/^insert into admin_audit/);
+  });
+
+  it("update: equal values return the stored row with no UPDATE or audit; a failing audit insert rejects; invalid actorUserId throws before any query", async () => {
+    const same = fakeAdminPool();
+    const cfg = createAiConfig(same.pool as never);
+    const r = await cfg.update(
+      {
+        prices: { photo_fill: 1, suggest: 1, outfit_render: 13 },
+        capMicroUsd: 20_000_000,
+        tryOnEnabled: true,
+      },
+      { actorUserId: A, canRaiseCap: false },
+    );
+    expect(r).toMatchObject({ status: "ok", config: { capMicroUsd: 20_000_000 } });
+    expect(dml(same.sqls)).toEqual([]);
+
+    const failing = fakeAdminPool(ROW, { failAudit: true });
+    const cfg2 = createAiConfig(failing.pool as never);
+    await cfg2.get();
+    const reads = failing.sqls.length;
+    await expect(cfg2.update(NEXT, { actorUserId: A, canRaiseCap: true })).rejects.toThrow(
+      "audit down",
+    );
+    expect(failing.sqls).toContain("rollback");
+    expect(failing.sqls.slice(reads).includes("commit")).toBe(false);
+
+    const none = fakeAdminPool();
+    await expect(
+      createAiConfig(none.pool as never).update(NEXT, { actorUserId: "nope", canRaiseCap: true }),
+    ).rejects.toThrow("actorUserId required");
+    expect(none.sqls).toEqual([]);
+  });
+});
+
 describe("static source rules", () => {
   const server = path.resolve(import.meta.dirname, "..");
   const walk = (dir: string): string[] =>

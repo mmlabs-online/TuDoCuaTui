@@ -5,6 +5,7 @@ import {
   createPool,
   withAdminAudit,
   withAiConfig,
+  withAiConfigAdmin,
   ping,
   withCreditAdmin,
   withMaintenance,
@@ -215,6 +216,21 @@ describe("withAiConfig", () => {
       {
         sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
         params: ["ai-config"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+  });
+});
+
+describe("withAiConfigAdmin", () => {
+  it("begins read-write, sets tudo.maintenance 'ai-config-admin' with app.user_id blank, commits", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAiConfigAdmin(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["ai-config-admin"],
       },
     ]);
     expect(calls.at(-1)?.sql).toBe("commit");

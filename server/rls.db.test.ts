@@ -416,7 +416,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         permissive: "PERMISSIVE",
         qual: null,
         with_check:
-          "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['app-keys'::text, 'credit-admin'::text, 'character-admin'::text]))",
+          "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['app-keys'::text, 'credit-admin'::text, 'character-admin'::text, 'ai-config-admin'::text]))",
       },
       {
         tablename: "admin_audit",
