@@ -274,4 +274,46 @@ describe("createHttpAiAdmin", () => {
       expect(await failure(client.generateCharacter("nu"))).toMatchObject({ status, code });
     }
   });
+  describe("listAudit", () => {
+    const e = (id: unknown = "12", o: object = {}) => ({
+      id,
+      createdAt: "2026-12-13T10:00:00Z",
+      actorUserId: "a",
+      action: "welcome.approved",
+      targetUserId: "t",
+      oldValue: null,
+      newValue: { amount: 300 },
+      ...o,
+    });
+    it("GET /admin/audit, no query on first page, ?before=<id> on next", async () => {
+      const body = { entries: [e("12"), e("11", { targetUserId: null })], nextBefore: "11" };
+      const { fetchFn, client } = make(() => json(body));
+      expect(await client.listAudit()).toEqual(body);
+      expect(call(fetchFn)[0]).toBe("/api/admin/audit");
+      expect(call(fetchFn)[1].method).toBe("GET");
+      await client.listAudit("11");
+      expect(call(fetchFn, 1)[0]).toBe("/api/admin/audit?before=11");
+    });
+    it("malformed page throws internal", async () => {
+      for (const body of [
+        {},
+        { entries: {}, nextBefore: null },
+        { entries: [e(12)], nextBefore: null },
+        { entries: [e("012")], nextBefore: null },
+        { entries: [e("12", { createdAt: "nope" })], nextBefore: null },
+        { entries: [e("12", { newValue: "x" })], nextBefore: null },
+        { entries: [e("12", { targetUserId: 5 })], nextBefore: null },
+        { entries: [], nextBefore: 5 },
+        { entries: [], nextBefore: "x1" },
+        { entries: [] },
+      ])
+        expect((await failure(make(() => json(body)).client.listAudit())).code).toBe("internal");
+    });
+    it("non-digit before is rejected without a request", async () => {
+      const { fetchFn, client } = make(() => json({ entries: [], nextBefore: null }));
+      for (const b of ["", "0", "1&limit=9", "-1", "1234567890123456789"])
+        expect((await failure(client.listAudit(b))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -282,7 +282,7 @@ describe("suggestWithClaude", () => {
     });
     expect(init.body as string).not.toContain(SENTINEL);
     const body = JSON.parse(init.body as string);
-    expect(body.max_tokens).toBe(1024);
+    expect(body.max_tokens).toBe(2048);
     expect(body.messages).toEqual([{ role: "user", content: [{ type: "text", text: prompt }] }]);
     expect(init.body as string).not.toContain('"image"');
     expect(body.tools).toHaveLength(1);

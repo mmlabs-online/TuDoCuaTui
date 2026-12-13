@@ -234,7 +234,7 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
 }
 
 /** Most candidates sent to the AI per call (F-707.1; server limit lowered in F-707.2). */
-export const AI_CANDIDATE_CAP = 20;
+export const AI_CANDIDATE_CAP = 30;
 const POOL_ROLES = ["top", "bottom", "dress", "set", "ao_dai", "shoes", "outer", "accessory"];
 
 /** UTC+7 day number, so the pool seed is stable within a day. */

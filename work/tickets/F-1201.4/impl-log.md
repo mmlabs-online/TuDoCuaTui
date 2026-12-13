@@ -60,3 +60,10 @@ None.
 
 ### Scope self-check
 Only the listed issue was fixed; no product code changed.
+
+## Attempt 3 (merge main, migration renamed)
+
+- Merged `origin/main` (`--no-ff`). Main added `20261213170000_ai_config_suggest_price.sql` (F-712.2), the same version as this branch's migration, which the migrator keys by version.
+- Renamed (`git mv`) `db/migrations/20261213170000_ai_config_audit.sql` to `db/migrations/20261213180000_ai_config_audit.sql`. The content is unchanged and still only alters the `admin_audit_insert` policy, which the suggest-price data migration does not touch. `plan.md` is left as is (it names the old version).
+- Conflicts resolved: `db/migrations/README.md` (both entries, audit one renamed), `server/migrator.db.test.ts` (both constants and copies, audit renamed; applied-migration count 23 to 24), `work/backlog.md` (main's rows, F-1201.4 kept at BACKLOG).
+- Checks (with TEST_DATABASE_URL set, OPENAI_API_KEY unset): typecheck exit 0; format:check exit 0; `pnpm test` 216 files, 3195 tests passed; build exit 0.

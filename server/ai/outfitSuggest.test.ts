@@ -69,21 +69,21 @@ describe("parseSuggestBody", () => {
     for (const occasion of cases) expect(parseSuggestBody(body({ occasion }))).toEqual(bad);
   });
 
-  it("accepts 20 candidate ids, rejects 21 (also when they dedupe to 20)", () => {
+  it("accepts 30 candidate ids, rejects 31 (also when they dedupe to 30)", () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => uid(i + 1));
-    expect(parseSuggestBody(body({ candidateIds: many(20) })).ok).toBe(true);
-    expect(parseSuggestBody(body({ candidateIds: many(21) }))).toEqual(bad);
-    expect(parseSuggestBody(body({ candidateIds: [...many(20), uid(1)] }))).toEqual(bad);
+    expect(parseSuggestBody(body({ candidateIds: many(30) })).ok).toBe(true);
+    expect(parseSuggestBody(body({ candidateIds: many(31) }))).toEqual(bad);
+    expect(parseSuggestBody(body({ candidateIds: [...many(30), uid(1)] }))).toEqual(bad);
   });
 
   it("an unknown key next to occasion is still rejected", () => {
     expect(parseSuggestBody(body({ occasion: "di_lam", extra: 1 }))).toEqual(bad);
   });
 
-  it("SUGGEST_OCCASIONS / OCCASION_PROMPT have exactly the five ids; cap is 20", () => {
+  it("SUGGEST_OCCASIONS / OCCASION_PROMPT have exactly the five ids; cap is 30", () => {
     expect(SUGGEST_OCCASIONS).toEqual(["di_lam", "di_choi", "hen_ho", "du_tiec", "du_lich"]);
     expect(Object.keys(OCCASION_PROMPT)).toEqual(SUGGEST_OCCASIONS);
-    expect(SUGGEST_LIMITS.candidates).toBe(20);
+    expect(SUGGEST_LIMITS.candidates).toBe(30);
   });
 
   it("rejects everything else", () => {
@@ -97,7 +97,7 @@ describe("parseSuggestBody", () => {
       { candidateIds: [uid(1)], weather: W },
       { candidateIds: [uid(1)], season: "winter" },
       body({ candidateIds: [] }),
-      body({ candidateIds: many(21) }),
+      body({ candidateIds: many(31) }),
       body({ candidateIds: ["nope"] }),
       body({ candidateIds: [5] }),
       body({ candidateIds: "x" }),

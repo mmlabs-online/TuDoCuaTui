@@ -1,5 +1,6 @@
 // @vitest-environment node
 // The app-wide AI config (F-1201.1) against real Postgres, run as the NOSUPERUSER owner role so RLS and FORCE apply.
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createPool, withAiConfig, withMaintenance, withSpendMeter, withUser } from "../db.js";
@@ -14,7 +15,7 @@ import { createCreditLedger } from "./credits.js";
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
 const T0 = Date.parse("2026-11-15T05:00:00Z");
 const RESET =
-  "update ai_config set price_photo_fill = 1, price_suggest = 1, price_outfit_render = 13, monthly_cap_micro_usd = 20000000, tryon_enabled = true";
+  "update ai_config set price_photo_fill = 1, price_suggest = 3, price_outfit_render = 13, monthly_cap_micro_usd = 20000000, tryon_enabled = true";
 
 describe.skipIf(!dbAvailable)("ai_config (real Postgres, owner role)", () => {
   let db: TestDb;
@@ -57,6 +58,20 @@ describe.skipIf(!dbAvailable)("ai_config (real Postgres, owner role)", () => {
     });
     expect(await codeOf(admin.query("insert into ai_config default values"))).toBe("23505");
     expect(await codeOf(admin.query("insert into ai_config (id) values (false)"))).toBe("23514");
+  });
+
+  it("migration 20261213170000 sets price_suggest 3 only where it is still 1 (re-run on the forced table)", async () => {
+    expect((await rows("select price_suggest from ai_config"))[0].price_suggest).toBe(3);
+    const sql = readFileSync(
+      path.join(realDir, "20261213170000_ai_config_suggest_price.sql"),
+      "utf8",
+    );
+    await admin.query("update ai_config set price_suggest = 1");
+    await admin.query(sql);
+    expect((await rows("select price_suggest from ai_config"))[0].price_suggest).toBe(3);
+    await admin.query("update ai_config set price_suggest = 7");
+    await admin.query(sql);
+    expect((await rows("select price_suggest from ai_config"))[0].price_suggest).toBe(7);
   });
 
   it("check constraints: each price -1 / 101, cap -1 / 20000001 -> 23514; 0 and the maxima accepted", async () => {
