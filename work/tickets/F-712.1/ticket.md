@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | data, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-13T07:30:00Z |
 | PR | — |
 
 ## Goal
@@ -62,6 +62,7 @@ users stop getting ugly or unreasonable combinations.
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier)
+- Plan approved (2026-12-13): Ming "duyệt plan F-712.1"; defaults A1–A9 accepted.
 - 2026-12-13 (brainstorm): "Ưu tiên phối đồ và hợp lí, ignore hoàn toàn việc mặc nhiều lần hay 1 lần, không quan tâm đồ đã lâu không mặc".
 
 ## Handoff
