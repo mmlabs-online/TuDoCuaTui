@@ -2,7 +2,9 @@
 // POST /api/ai/suggest-outfits: candidate item ids -> up to 3 AI-picked outfits (DB ids only), using the shared key
 // (F-706.4). The candidates are reloaded from the DB (own, active, outfit categories), so a foreign or unknown id
 // never reaches the provider. Text only: no photos. A paid call (suggest) unless fewer than 2 candidates remain,
-// which answers [] for free. Max 20 candidates, optional occasion (F-707.2). The Idempotency-Key header is required.
+// which answers [] for free. Max 30 candidates (F-712.2), optional occasion (F-707.2).
+// The provider is Claude or Gemini by TUDO_SUGGEST_PROVIDER with one fallback to the other (F-712.2, D62); every
+// ai_suggest line carries provider, fallback and primaryCode (fixed enums). The Idempotency-Key header is required.
 // Same-day cache (F-707.3): a repeat with the same wardrobe fingerprint, occasion and weather bucket is answered from
 // suggest_cache before the limiter and the paid call (0 credits, no provider call). A shuffle (non-empty avoidIds)
 // skips the lookup, pays, and replaces the row. The result is stored after the commit even if the client left, and
@@ -13,6 +15,7 @@ import { readJson, sendError, sendJson } from "../http.js";
 import { loadSuggestCandidates } from "../items.js";
 import { rejectUnread } from "../photos.js";
 import { vnToday } from "../validate.js";
+import { suggestWithClaude } from "./claude.js";
 import { suggestWithGemini } from "./gemini.js";
 import {
   buildSuggestPrompt,
@@ -37,9 +40,15 @@ import {
  */
 export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log, now }) {
   const started = Date.now();
+  // Updated by runPaidCall before each provider call; null provider = no call was made.
+  let meta = {
+    provider: /** @type {string | null} */ (null),
+    fallback: false,
+    primaryCode: /** @type {string | null} */ (null),
+  };
   /** @param {string} code @param {Record<string, unknown>} [extra] */
   const done = (code, extra) =>
-    log({ event: "ai_suggest", id, code, ms: Date.now() - started, ...extra });
+    log({ event: "ai_suggest", id, code, ms: Date.now() - started, ...meta, ...extra });
   /** @param {number} status @param {string} code @param {Record<string, string>} [headers] */
   const reject = (status, code, headers) => {
     done(code);
@@ -119,6 +128,9 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       reject,
       fail,
       done,
+      onAttempt: (a) => {
+        meta = a;
+      },
       getInput: async () => ({
         ok: true,
         hash: hashJson({
@@ -132,8 +144,8 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       }),
       onCommitted: cache ? (result) => cache.put(userId, cacheKey, result) : undefined,
       // No abort signal: a client that leaves after dispatch must not lose the paid result (F-707.3).
-      call: async ({ key: apiKey, model }) => {
-        const r = await suggestWithGemini({
+      call: async ({ provider, key: apiKey, model }) => {
+        const r = await (provider === "claude" ? suggestWithClaude : suggestWithGemini)({
           fetch: ai.fetch,
           key: apiKey,
           model,

@@ -490,9 +490,9 @@ describe("candidatePool", () => {
     expect(aiPoolSeed(morning, 1)).not.toBe(aiPoolSeed(morning, 0));
   });
 
-  it("caps at 20", () => {
+  it("caps at 30", () => {
     expect(pool(many("Áo", 60))).toHaveLength(AI_CANDIDATE_CAP);
-    expect(AI_CANDIDATE_CAP).toBe(20);
+    expect(AI_CANDIDATE_CAP).toBe(30);
   });
 
   it("round-robin keeps every role under the cap", () => {
@@ -534,7 +534,7 @@ describe("candidatePool", () => {
 
     it("occasion: items tagged for it come first within a role for every seed", () => {
       const tagged = mk("Áo", { tags: ["hẹn hò"], wearCount: 3, lastWorn: iso(JULY, 2) });
-      const rest = many("Áo", 25, { wearCount: 0, lastWorn: "" });
+      const rest = many("Áo", 35, { wearCount: 0, lastWorn: "" });
       for (let seed = 1; seed <= 10; seed++) {
         const got = candidatePool([...rest, tagged], { now: JULY, seed, occasion: "hen_ho" });
         expect(got[0].id).toBe(tagged.id);

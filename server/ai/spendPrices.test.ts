@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AI_MODELS, defaultModelOf, type AiProvider } from "./catalog.js";
 import { GEMINI_PARAMS, GEMINI_TAG_INSTRUCTION, MAX_OUTPUT_TOKENS } from "./gemini.js";
-import { buildSuggestPrompt, buildSuggestSchema } from "./outfitSuggest.js";
+import { buildSuggestPrompt, buildSuggestSchema, SUGGEST_LIMITS } from "./outfitSuggest.js";
 import {
   estimateMicroUsd,
   IMAGE_TOKENS_MAX,
@@ -131,9 +131,11 @@ describe("spendPrices (pure)", () => {
     const geminiRequirement =
       MAX_OUTPUT_TOKENS + Math.max(...entries.map((e) => e.maxThinkingTokens));
 
-    const claudeMaxTokensMatch = /max_tokens:\s*(\d+)/.exec(claudeSrc);
-    expect(claudeMaxTokensMatch).not.toBeNull();
-    const claudeMaxTokens = Number(claudeMaxTokensMatch![1]);
+    // max_tokens is a parameter now (F-712.2): the default for tagging and the explicit value for suggest.
+    const claudeMaxTokens = Math.max(
+      ...[...claudeSrc.matchAll(/maxTokens(?: = |: )(\d+)/g)].map((m) => Number(m[1])),
+    );
+    expect(claudeMaxTokens).toBeGreaterThan(0);
 
     for (const kind of ["photo_fill", "suggest"] as const) {
       const ceiling = KIND_CEILINGS[kind]!;
@@ -166,12 +168,18 @@ describe("spendPrices (pure)", () => {
     });
   });
 
-  it("KIND_CEILINGS.suggest.inputTokens >= UTF-8 bytes of buildSuggestPrompt with 40 worst-case candidates + JSON.stringify(buildSuggestSchema(aliases)) + 1000", () => {
-    const candidates = Array.from({ length: 40 }, (_, i) => ({
+  it("KIND_CEILINGS.suggest.inputTokens >= UTF-8 bytes of buildSuggestPrompt with 30 worst-case candidates (every one in avoid) + JSON.stringify(buildSuggestSchema(aliases)) + 1000 margin + 500 Claude tool overhead", () => {
+    const candidates = Array.from({ length: SUGGEST_LIMITS.candidates }, (_, i) => ({
       id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
-      name: "Đầm dạ hội lụa tơ tằm dệt kim thiết kế đính đá đặc biệt sang trọng", // ~65 char vietnamese
+      name: "Đầm dạ hội lụa tơ tằm dệt kim thiết kế đính đá đặc biệt sang trọng".slice(
+        0,
+        SUGGEST_LIMITS.name,
+      ),
       category: "dress",
-      material: "Lụa tơ tằm thượng hạng kết hợp sợi tơ dệt kim đan chéo",
+      material: "Lụa tơ tằm thượng hạng kết hợp sợi tơ dệt kim đan chéo".slice(
+        0,
+        SUGGEST_LIMITS.material,
+      ),
       colors: ["đen", "trắng", "đỏ", "xanh navy", "vàng kim", "hồng phấn"],
       seasons: ["xuân", "hạ", "thu", "đông"],
       tags: ["tiệc tối", "cao cấp", "dạ hội", "sự kiện", "trang trọng", "vintage"],
@@ -181,13 +189,28 @@ describe("spendPrices (pure)", () => {
     const { prompt, aliases } = buildSuggestPrompt(candidates, {
       season: "đông",
       weather: { cold: true, hot: false, rain: true },
-      avoidIds: [candidates[0].id, candidates[1].id],
+      avoidIds: candidates.map((c) => c.id),
+      occasion: "di_lam",
     });
     const schema = buildSuggestSchema(aliases);
     const bytes =
       Buffer.byteLength(prompt, "utf8") + Buffer.byteLength(JSON.stringify(schema), "utf8");
 
-    expect(KIND_CEILINGS.suggest!.inputTokens).toBeGreaterThanOrEqual(bytes + 1000);
+    expect(KIND_CEILINGS.suggest!.inputTokens).toBeGreaterThanOrEqual(bytes + 1000 + 500);
+  });
+
+  it("suggest estimates for claude-sonnet-5-5 and gemini-3.8-flash follow the formula with the ceiling", () => {
+    const { inputTokens, outputTokens } = KIND_CEILINGS.suggest!;
+    for (const [provider, model, p] of [
+      ["claude", "claude-sonnet-5-5", PRICES["claude:claude-sonnet-5-5"]],
+      ["gemini", "gemini-3.8-flash", PRICES["gemini:gemini-3.8-flash"]],
+    ] as const) {
+      expect(estimateMicroUsd(provider, model, "suggest")).toBe(
+        Math.ceil(
+          (inputTokens * p.inMicroUsdPerMTok + outputTokens * p.outMicroUsdPerMTok) / 1_000_000,
+        ),
+      );
+    }
   });
 
   it("KIND_CEILINGS.photo_fill.inputTokens >= IMAGE_TOKENS_MAX + bytes of TAG_INSTRUCTION/GEMINI_TAG_INSTRUCTION + tag schema JSON + 1000", () => {

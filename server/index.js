@@ -48,7 +48,7 @@ try {
   process.exit(2);
 }
 
-/** @type {{ kek: import("./ai/crypto.js").AiKek } | null} */
+/** @type {{ kek: import("./ai/crypto.js").AiKek, suggestProvider: "claude" | "gemini" } | null} */
 let ai = null;
 try {
   const r = await initAi(process.env, { importKek });

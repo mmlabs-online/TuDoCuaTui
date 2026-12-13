@@ -153,11 +153,12 @@ describe("cap helpers (F-706.9)", () => {
     expect(wouldRefuse(0, null, MONTHLY_CAP_MICRO_USD)).toBe(true);
   });
 
-  it("cheapestEstimate: gemini shared model is the photo_fill estimate; unknown model is null; USER_KINDS", () => {
+  it("cheapestEstimate: gemini shared model is the smaller of the photo_fill and suggest estimates; unknown model is null; USER_KINDS", () => {
     const photo = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill");
     expect(photo).toBe(15040);
-    expect(estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest")).toBeGreaterThan(photo!);
-    expect(cheapestEstimate("gemini", SHARED_TEXT.model)).toBe(photo);
+    // F-712.2: the suggest ceiling (30 candidates) is now below the photo ceiling, so it is the cheaper kind.
+    const suggest = estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest");
+    expect(cheapestEstimate("gemini", SHARED_TEXT.model)).toBe(Math.min(photo!, suggest!));
     expect(cheapestEstimate("gemini", "no-such-model")).toBeNull();
     expect([...USER_KINDS]).toEqual(["photo_fill", "suggest"]);
   });

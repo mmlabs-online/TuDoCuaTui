@@ -9,6 +9,7 @@ import { createCreditLedger } from "./ai/credits.js";
 import { createCreditAdmin } from "./ai/creditAdmin.js";
 import { createSpendMeter } from "./ai/spend.js";
 import { createAiStore } from "./ai/store.js";
+import { kindTargets } from "./ai/shared.js";
 import { createSuggestCache } from "./ai/suggestCache.js";
 import { createLimiter } from "./ai/rateLimit.js";
 import { handleApi } from "./api.js";
@@ -26,7 +27,7 @@ import { serveStatic } from "./static.js";
  * @param {{
  *   pool: { query(text: string, values?: unknown[]): Promise<any>, connect?(): Promise<any> } | null,
  *   distDir: string,
- *   ai?: { kek: import("./ai/crypto.js").AiKek, store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, aiConfig?: ReturnType<typeof import("./ai/aiConfig.js").createAiConfig>, suggestCache?: ReturnType<typeof import("./ai/suggestCache.js").createSuggestCache>, fetch?: typeof globalThis.fetch } | null,
+ *   ai?: { kek: import("./ai/crypto.js").AiKek, suggestProvider?: "claude" | "gemini", store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, aiConfig?: ReturnType<typeof import("./ai/aiConfig.js").createAiConfig>, suggestCache?: ReturnType<typeof import("./ai/suggestCache.js").createSuggestCache>, fetch?: typeof globalThis.fetch } | null,
  *   creditAdmin?: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter?: import("./ai/spend.js").SpendMeter | null,
  *   adminAudit?: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
@@ -103,6 +104,8 @@ export function createApp({
     suggestSlots: createInFlight({ perUser: 1, total: 2, exempt: ownerSub }),
     // Renders in flight: 1 per user, 2 in total (each holds up to ~9 MiB of garment bytes; F-711.4).
     renderSlots: createInFlight({ perUser: 1, total: 2, exempt: ownerSub }),
+    // Provider chain per kind (F-712.2): resolved once from TUDO_SUGGEST_PROVIDER.
+    targets: kindTargets(ai.suggestProvider ?? "claude"),
     bodyTimeouts,
     fetch: ai.fetch ?? globalThis.fetch,
   };

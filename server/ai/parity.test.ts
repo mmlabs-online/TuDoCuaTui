@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as sharedCatalog from "../../src/shared/ai/catalog.ts";
 import { AI_ERROR_STATUS as sharedStatus } from "../../src/shared/ai/errors.ts";
@@ -11,6 +12,7 @@ import * as catalog from "./catalog.js";
 import * as mask from "./mask.js";
 import {
   passesStyleRules,
+  SUGGEST_LIMITS,
   SUGGEST_NEUTRAL_COLORS,
   SUGGEST_OCCASIONS,
   SUGGEST_PATTERN_COLOR,
@@ -128,5 +130,16 @@ describe("style rules mirror src/features/outfits/style.ts", () => {
     for (const lists of table) {
       expect(passesStyleRules(lists)).toBe(clientPassesStyleRules(lists));
     }
+  });
+
+  it("AI_CANDIDATE_CAP equals SUGGEST_LIMITS.candidates (30)", () => {
+    // Read as text: importing suggest.ts would pull the browser data layer into the server typecheck.
+    const src = readFileSync(
+      new URL("../../src/features/outfits/suggest.ts", import.meta.url),
+      "utf8",
+    );
+    const cap = /export const AI_CANDIDATE_CAP = (\d+);/.exec(src);
+    expect(Number(cap?.[1])).toBe(SUGGEST_LIMITS.candidates);
+    expect(SUGGEST_LIMITS.candidates).toBe(30);
   });
 });

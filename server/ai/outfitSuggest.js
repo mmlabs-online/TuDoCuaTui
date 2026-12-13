@@ -6,7 +6,7 @@ import { isUuid, SEASONS } from "../validate.js";
 import { cleanText } from "./tagging.js";
 
 export const SUGGEST_LIMITS = {
-  candidates: 20,
+  candidates: 30,
   avoid: 40,
   outfits: 3,
   items: 5,

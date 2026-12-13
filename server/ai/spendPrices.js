@@ -14,14 +14,15 @@ export const IMAGE_TOKENS_MAX = 10_000;
 /**
  * Pessimistic token ceilings per operation kind.
  * Output: Gemini MAX_OUTPUT_TOKENS (2048) + largest maxThinkingTokens in GEMINI_PARAMS (2048, assumes Gemini 3
- * thinking is billed on top of maxOutputTokens; not verified, T-033). Claude max_tokens (1024) is lower.
- * Suggest input: UTF-8 bytes of largest prompt + schema (40 candidates today, 20 after F-707.2).
+ * thinking is billed on top of maxOutputTokens; not verified, T-033). Claude max_tokens (default 1024; suggest 2048) is not higher.
+ * Suggest input: UTF-8 bytes of largest prompt + schema (30 candidates, F-712.2) + margin + Claude tool overhead.
+ * Suggest output: Gemini 2048 + 2048 thinking; Claude max_tokens 2048 (F-712.2).
  * Photo fill input: IMAGE_TOKENS_MAX + largest tag instruction bytes + tag schema JSON + 1000 margin.
  * sticker: null means priced per image only.
  */
 export const KIND_CEILINGS = Object.freeze({
   photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 4_096 }),
-  suggest: Object.freeze({ inputTokens: 32_000, outputTokens: 4_096 }),
+  suggest: Object.freeze({ inputTokens: 15_000, outputTokens: 4_096 }),
   sticker: null,
   // F-711.2: 1 reference + up to 4 garments, 2,000 tokens each (F-705 measured about 1,350 for the 1024x1536
   // reference and 208..900 for smaller images), 1,000 text; output was a constant 1,132 (F-705 result.md:125-131).

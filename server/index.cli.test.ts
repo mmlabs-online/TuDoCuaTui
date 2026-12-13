@@ -208,6 +208,15 @@ describe("entry point", () => {
     expect(r.stderr + r.stdout).not.toContain("not-a-kek-value");
   });
 
+  it("TUDO_SUGGEST_PROVIDER invalid or empty -> exit 2, stderr names the variable, never the value (also with AI_KEK unset)", () => {
+    for (const v of ["bogus-provider", ""]) {
+      const r = run({ ...ISS, TUDO_SUGGEST_PROVIDER: v });
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain("config error: TUDO_SUGGEST_PROVIDER must be claude or gemini");
+      if (v) expect(r.stderr + r.stdout).not.toContain(v);
+    }
+  });
+
   it("partial Google config exits 2 with 'config error: ...' and no values", () => {
     const r = run({
       ...ISS,

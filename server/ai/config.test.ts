@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { AiConfigError, initAi, loadAiConfig } from "./config.js";
+import { AiConfigError, initAi, loadAiConfig, loadSuggestProvider } from "./config.js";
 
 const valid = randomBytes(32).toString("base64");
 
@@ -34,6 +34,29 @@ describe("loadAiConfig", () => {
   });
 });
 
+describe("loadSuggestProvider", () => {
+  it("unset -> claude; claude; gemini", () => {
+    expect(loadSuggestProvider({})).toBe("claude");
+    expect(loadSuggestProvider({ TUDO_SUGGEST_PROVIDER: "claude" })).toBe("claude");
+    expect(loadSuggestProvider({ TUDO_SUGGEST_PROVIDER: "gemini" })).toBe("gemini");
+  });
+
+  it('"", "Claude", " claude", "openai" -> AiConfigError naming the variable, never the value', () => {
+    for (const v of ["", "Claude", " claude", "openai"]) {
+      let err: unknown;
+      try {
+        loadSuggestProvider({ TUDO_SUGGEST_PROVIDER: v });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(AiConfigError);
+      const msg = (err as Error).message;
+      expect(msg).toContain("TUDO_SUGGEST_PROVIDER");
+      if (v === "openai") expect(msg).not.toContain(v);
+    }
+  });
+});
+
 describe("initAi", () => {
   const kek = {} as never;
   const deps = () => ({ importKek: vi.fn(async () => kek) });
@@ -41,7 +64,10 @@ describe("initAi", () => {
   it("valid -> configured", async () => {
     const d = deps();
     const env: Record<string, string | undefined> = { AI_KEK: valid };
-    expect(await initAi(env, d)).toEqual({ ai: { kek }, line: "ai configured" });
+    expect(await initAi(env, d)).toEqual({
+      ai: { kek, suggestProvider: "claude" },
+      line: "ai configured",
+    });
     expect(d.importKek).toHaveBeenCalledWith(valid);
     expect("AI_KEK" in env).toBe(false);
   });
@@ -59,5 +85,20 @@ describe("initAi", () => {
     const env: Record<string, string | undefined> = { AI_KEK: "not-a-kek" };
     await expect(initAi(env, deps())).rejects.toBeInstanceOf(AiConfigError);
     expect("AI_KEK" in env).toBe(false);
+  });
+
+  it("returns the suggest provider; an invalid one throws even when AI_KEK is unset, and AI_KEK is removed", async () => {
+    const d = deps();
+    const on = await initAi({ AI_KEK: valid, TUDO_SUGGEST_PROVIDER: "gemini" }, d);
+    expect(on.ai).toEqual({ kek, suggestProvider: "gemini" });
+    for (const env of [
+      { TUDO_SUGGEST_PROVIDER: "bogus" },
+      { AI_KEK: valid, TUDO_SUGGEST_PROVIDER: "" },
+    ] as Record<string, string | undefined>[]) {
+      const d2 = deps();
+      await expect(initAi(env, d2)).rejects.toBeInstanceOf(AiConfigError);
+      expect("AI_KEK" in env).toBe(false);
+      expect(d2.importKek).not.toHaveBeenCalled();
+    }
   });
 });
