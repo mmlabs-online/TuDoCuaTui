@@ -51,6 +51,22 @@ const ALLOW = [
     reason: "orphan sweep re-check before a delete",
   },
   {
+    file: "render-sweep.js",
+    includes: "from tryon_renders",
+    reason:
+      "render sweep: one Drive folder, the DB of all users is the authority (documentary: not matched by TABLE_RE)",
+  },
+  {
+    file: "render-sweep.js",
+    includes: "from tryon_renders where drive_file_id = $1 or id = $2",
+    reason: "render sweep re-check before a delete (documentary)",
+  },
+  {
+    file: "render-sweep.js",
+    includes: "from item_photos where id = any($1::uuid[])",
+    reason: "render sweep: stale report, matched on (user_id, id) pairs (documentary)",
+  },
+  {
     file: "photo-relocate.js",
     includes: "from item_photos where drive_file_id is not null",
     reason: "relocate: one Drive root, the DB of all users decides each file's owner",
@@ -100,12 +116,13 @@ describe("user_id scoping guard", () => {
     }
   });
 
-  it("items.js, photos.js, ai/store.js, photo-sweep.js and photo-relocate.js never call pool.query( or pool.connect( directly", () => {
+  it("items.js, photos.js, ai/store.js, photo-sweep.js, render-sweep.js and photo-relocate.js never call pool.query( or pool.connect( directly", () => {
     for (const f of [
       "items.js",
       "photos.js",
       "ai/store.js",
       "photo-sweep.js",
+      "render-sweep.js",
       "photo-relocate.js",
     ]) {
       const src = readFileSync(path.join(serverDir, f), "utf8");
@@ -122,6 +139,11 @@ describe("user_id scoping guard", () => {
     expect(where("set_config(")).toEqual(["db.js", "migrator.js"]);
     expect(where("tudo.maintenance")).toEqual(["db.js"]);
     expect(where("app.user_id")).toEqual(["db.js"]);
-    expect(where("withMaintenance")).toEqual(["db.js", "photo-relocate.js", "photo-sweep.js"]);
+    expect(where("withMaintenance")).toEqual([
+      "db.js",
+      "photo-relocate.js",
+      "photo-sweep.js",
+      "render-sweep.js",
+    ]);
   });
 });

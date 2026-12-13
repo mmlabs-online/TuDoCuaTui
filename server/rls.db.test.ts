@@ -391,7 +391,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
     }
   });
 
-  it("pg_policies: owner_only (user tables), the credit user and admin policies, photo_sweep_read and credit_settings_read (SELECT only)", async () => {
+  it("pg_policies: owner_only (user tables), the credit user and admin policies, photo_sweep_read, render_sweep_read and credit_settings_read (SELECT only)", async () => {
     const r = await admin.query(
       `select tablename, policyname, cmd, permissive, qual, with_check from pg_policies
         where schemaname = 'public' order by tablename, policyname`,
@@ -553,6 +553,14 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       row("locations"),
       row("suggest_cache"),
       row("tryon_renders"),
+      {
+        tablename: "tryon_renders",
+        policyname: "render_sweep_read",
+        cmd: "SELECT",
+        permissive: "PERMISSIVE",
+        qual: "(current_setting('tudo.maintenance'::text, true) = 'render-sweep'::text)",
+        with_check: null,
+      },
       row("wear_logs"),
     ]);
   });
@@ -609,6 +617,78 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         await c.query("rollback");
       } finally {
         c.release();
+      }
+    });
+  });
+
+  describe("maintenance (render sweep)", () => {
+    it("withMaintenance('render-sweep') sees both users' tryon_renders and the credit_settings row; 0 rows in item_photos and every other user/app table", async () => {
+      await withMaintenance(pool, "render-sweep", async (c) => {
+        expect((await c.query("select 1 from tryon_renders")).rowCount).toBe(2);
+        expect((await c.query("select 1 from credit_settings")).rowCount).toBe(1);
+        for (const t of [
+          "item_photos",
+          "items",
+          "locations",
+          "wear_logs",
+          "ai_settings",
+          "suggest_cache",
+          "ai_spend_ops",
+          "ai_app_keys",
+          ...CREDIT_USER_TABLES,
+        ]) {
+          expect((await c.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
+        }
+      });
+    });
+
+    it("the policy is SELECT-only: insert -> 42501, update and delete touch no row", async () => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin");
+        await c.query("select set_config('tudo.maintenance', 'render-sweep', true)");
+        expect(
+          await sqlState(
+            c.query(
+              `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model, claim_expires_at)
+               values ($1, $2, 'pending', array[$3::uuid], 'char_1', 1, 'model-1', now() + interval '5 minutes')`,
+              [OWNER_A, "c".repeat(64), uuid(11)],
+            ),
+          ),
+        ).toBe("42501");
+        await c.query("rollback");
+        await c.query("begin");
+        await c.query("select set_config('tudo.maintenance', 'render-sweep', true)");
+        expect((await c.query("update tryon_renders set model = 'x'")).rowCount).toBe(0);
+        expect((await c.query("delete from tryon_renders")).rowCount).toBe(0);
+        await c.query("rollback");
+      } finally {
+        c.release();
+      }
+      expect(
+        (await admin.query("select 1 from tryon_renders where model = 'model-1'")).rowCount,
+      ).toBe(2);
+    });
+
+    it("through withMaintenance a write fails with 25006 (read-only transaction)", async () => {
+      expect(
+        await sqlState(
+          withMaintenance(pool, "render-sweep", (c) => c.query("delete from tryon_renders")),
+        ),
+      ).toBe("25006");
+    });
+
+    it("any other tudo.maintenance value ('other', 'photo-sweep') reads 0 tryon_renders rows", async () => {
+      for (const value of ["other", "photo-sweep"]) {
+        const c = await pool.connect();
+        try {
+          await c.query("begin");
+          await c.query("select set_config('tudo.maintenance', $1, true)", [value]);
+          expect((await c.query("select 1 from tryon_renders")).rowCount, value).toBe(0);
+          await c.query("rollback");
+        } finally {
+          c.release();
+        }
       }
     });
   });
@@ -755,6 +835,9 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       await withMaintenance(pool, "photo-sweep", async (c) => {
         expect((await c.query("select * from ai_app_keys")).rowCount).toBe(0);
       });
+      await withMaintenance(pool, "render-sweep", async (c) => {
+        expect((await c.query("select * from ai_app_keys")).rowCount).toBe(0);
+      });
       await withSpendMeter(pool, async (c: any) => {
         expect((await c.query("select * from ai_app_keys")).rowCount).toBe(0);
       });
@@ -871,6 +954,9 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       const insert =
         "insert into credit_grants (user_id, bucket, amount, approved_at, grant_key) values ($1, 'manual', 5, now(), 'k')";
       await withMaintenance(pool, "photo-sweep", async (c) => {
+        expect((await c.query("select 1 from credit_grants")).rowCount).toBe(0);
+      });
+      await withMaintenance(pool, "render-sweep", async (c) => {
         expect((await c.query("select 1 from credit_grants")).rowCount).toBe(0);
       });
       await withSpendMeter(pool, async (c: any) => {

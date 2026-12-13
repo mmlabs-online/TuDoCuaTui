@@ -37,7 +37,7 @@ export async function ping(pool) {
   await pool.query("select 1");
 }
 
-const MAINTENANCE_TASKS = ["photo-sweep"];
+const MAINTENANCE_TASKS = ["photo-sweep", "render-sweep"];
 const inTransaction = new AsyncLocalStorage();
 
 /**
@@ -93,7 +93,8 @@ export async function withUser(pool, userId, fn, { readOnly = false } = {}) {
 }
 
 /**
- * Read-only transaction for a named maintenance task (the photo sweep): see policy photo_sweep_read.
+ * Read-only transaction for a named maintenance task (the photo sweep, the render sweep): see policies
+ * photo_sweep_read and render_sweep_read.
  * @template T
  * @param {{ connect?(): Promise<any> }} pool @param {string} task
  * @param {(client: any) => Promise<T>} fn @returns {Promise<T>}

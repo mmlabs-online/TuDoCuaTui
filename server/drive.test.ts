@@ -5,6 +5,7 @@ import {
   DriveConfigError,
   DriveError,
   loadDriveConfig,
+  renderFilesQuery,
   subfoldersQuery,
   taggedFilesQuery,
   userFolderQuery,
@@ -566,6 +567,16 @@ describe("listFiles and taggedFilesQuery", () => {
       `'${fakeConfig.folderId}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder' and appProperties has { key='app' and value='tudo' }`,
     );
     expect(() => taggedFilesQuery("bad'id")).toThrow(DriveError);
+  });
+
+  it("renderFilesQuery: exact app=tudo-render query; rejects a bad folder id; differs from taggedFilesQuery", () => {
+    const q = renderFilesQuery(fakeConfig.folderId);
+    expect(q).toBe(
+      `'${fakeConfig.folderId}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder' and appProperties has { key='app' and value='tudo-render' }`,
+    );
+    expect(q).not.toBe(Q);
+    expect(Q).not.toContain("tudo-render");
+    expect(() => renderFilesQuery("bad'id")).toThrow(DriveError);
   });
 
   it("userFolderQuery/subfoldersQuery: exact strings; reject bad root or non-uuid user", () => {
