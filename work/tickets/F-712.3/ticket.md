@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data, security |
 | Gate | plan-approval |
 | Depends on | F-712.2 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-13 |
 | Claimed by | claude@2026-12-13T09:32:14Z |
 | PR | — |
