@@ -19,7 +19,7 @@ const view = (o: Partial<CreditView> = {}): CreditView => ({
   capReached: false,
   costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
   provider: "openai" as CreditView["provider"],
-  render: { provider: "openai", capReached: false },
+  render: { provider: "openai", capReached: false, enabled: true },
   ...o,
 });
 const loaded = (o: Partial<CreditView> = {}): AiLoad => ({ state: "loaded", view: view(o) });
@@ -43,8 +43,8 @@ describe("aiRenderAvailability", () => {
 
   it("cost 0 with a render is free under every gate", () => {
     const loads: AiLoad[] = [
-      loaded({ render: { provider: null, capReached: false } }),
-      loaded({ render: { provider: "openai", capReached: true } }),
+      loaded({ render: { provider: null, capReached: false, enabled: true } }),
+      loaded({ render: { provider: "openai", capReached: true, enabled: true } }),
       withTotal(0, "pending"),
       withTotal(0),
       { state: "loading" },
@@ -67,6 +67,38 @@ describe("aiRenderAvailability", () => {
     });
   });
 
+  it("availability: render.enabled false -> tryon_off, ahead of the other gates", () => {
+    const off = { provider: null, capReached: true, enabled: false } as const;
+    expect(aiRenderAvailability(loaded({ render: off }), lk(), "render")).toEqual({
+      kind: "tryon_off",
+    });
+    expect(
+      aiRenderAvailability(
+        loaded({
+          render: off,
+          balance: { period: "p", monthly: 0, lasting: 0, total: 0 },
+        }),
+        lk(),
+        "render",
+      ),
+    ).toEqual({ kind: "tryon_off" });
+  });
+
+  it("cost 0 with a render stays free when try-on is off", () => {
+    const off = loaded({ render: { provider: "openai", capReached: false, enabled: false } });
+    expect(aiRenderAvailability(off, lk({ cost: 0, renderId: "r1" }), "render")).toEqual({
+      kind: "free",
+      renderId: "r1",
+    });
+  });
+
+  it("redraw availability with try-on off -> tryon_off", () => {
+    const off = loaded({ render: { provider: "openai", capReached: false, enabled: false } });
+    expect(aiRenderAvailability(off, lk({ cost: 0, renderId: "r1" }), "redraw")).toEqual({
+      kind: "tryon_off",
+    });
+  });
+
   it("paid: loading and load_error", () => {
     expect(aiRenderAvailability({ state: "loading" }, lk(), "render")).toEqual({ kind: "loading" });
     expect(aiRenderAvailability({ state: "error", code: "x" }, lk(), "render")).toEqual({
@@ -78,7 +110,7 @@ describe("aiRenderAvailability", () => {
     expect(
       aiRenderAvailability(
         loaded({
-          render: { provider: null, capReached: true },
+          render: { provider: null, capReached: true, enabled: true },
           balance: { period: "p", monthly: 0, lasting: 0, total: 0 },
         }),
         lk(),
@@ -87,7 +119,7 @@ describe("aiRenderAvailability", () => {
     ).toEqual({ kind: "ai_off" });
     expect(
       aiRenderAvailability(
-        loaded({ render: { provider: "openai", capReached: true } }),
+        loaded({ render: { provider: "openai", capReached: true, enabled: true } }),
         lk(),
         "render",
       ),
@@ -119,7 +151,7 @@ describe("aiRenderAvailability", () => {
     expect(aiRenderAvailability(withTotal(5), hit, "redraw")).toEqual({ kind: "out_of_credit" });
     expect(
       aiRenderAvailability(
-        loaded({ render: { provider: null, capReached: false } }),
+        loaded({ render: { provider: null, capReached: false, enabled: true } }),
         hit,
         "redraw",
       ),
@@ -317,6 +349,7 @@ describe("tryOnReducer: results", () => {
       ["welcome_pending", "welcome_pending"],
       ["ai_cap_reached", "cap_off"],
       ["not_configured", "not_configured"],
+      ["tryon_off", "tryon_off"],
     ];
     for (const [code, reason] of codes) {
       expect(

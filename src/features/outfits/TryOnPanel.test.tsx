@@ -23,7 +23,7 @@ const viewOf = (o: Partial<CreditView> = {}, total = 40): CreditView => ({
   capReached: false,
   costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
   provider: "gemini",
-  render: { provider: "openai", capReached: false },
+  render: { provider: "openai", capReached: false, enabled: true },
   ...o,
 });
 const loaded = (o: Partial<CreditView> = {}, total?: number): AiLoad => ({
@@ -457,18 +457,50 @@ describe("TryOnPanel: blocked states", () => {
   });
 
   it("AI off: message, button visible and disabled; a cached picture still shows", async () => {
-    await blockedCase(loaded({ render: { provider: null, capReached: false } }));
+    await blockedCase(loaded({ render: { provider: null, capReached: false, enabled: true } }));
     expect(screen.getByText(TRYON_COPY.blocked.aiOff)).toBeTruthy();
     cleanup();
     const c = makeClient();
     c.lookup.mockResolvedValue(lk({ cost: 0, renderId: "r9" }));
-    mount(c, { load: loaded({ render: { provider: null, capReached: false } }) });
+    mount(c, { load: loaded({ render: { provider: null, capReached: false, enabled: true } }) });
     await openPanel();
     expect(await screen.findByRole("img")).toBeTruthy();
   });
 
+  const OFF = { provider: "openai", capReached: false, enabled: false } as const;
+
+  it("try-on off: message replaces the draw button", async () => {
+    const c = makeClient();
+    mount(c, { load: loaded({ render: OFF }) });
+    await openPanel();
+    expect(screen.queryByRole("button", { name: /Xem trên nhân vật/ })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(TRYON_COPY.blocked.tryOnOff);
+    expect(c.render).not.toHaveBeenCalled();
+  });
+
+  it("try-on off: a cached picture still shows", async () => {
+    const c = makeClient();
+    c.lookup.mockResolvedValue(lk({ cost: 0, renderId: "r9" }));
+    mount(c, { load: loaded({ render: OFF }) });
+    await openPanel();
+    expect(await screen.findByRole("img")).toBeTruthy();
+    expect(screen.queryByText(TRYON_COPY.blocked.tryOnOff)).toBeNull();
+    expect(screen.queryByRole("button", { name: /vẽ lại/i })).toBeNull();
+  });
+
+  it("409 tryon_off from the render call shows the off state", async () => {
+    const c = makeClient();
+    localStorage.setItem(AI_RENDER_NOTICE_KEY, "1");
+    c.render.mockRejectedValueOnce(new AiSettingsError(409, "tryon_off"));
+    mount(c);
+    await openPanel();
+    fireEvent.click(costBtn());
+    expect(await screen.findByText(TRYON_COPY.blocked.tryOnOff)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: TRYON_COPY.retry })).toBeNull();
+  });
+
   it("cap reached", async () => {
-    await blockedCase(loaded({ render: { provider: "openai", capReached: true } }));
+    await blockedCase(loaded({ render: { provider: "openai", capReached: true, enabled: true } }));
     expect(screen.getByText(CREDITS_COPY.states.capOff)).toBeTruthy();
   });
 
