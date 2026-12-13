@@ -49,3 +49,27 @@ export function parseUserIdParam(raw) {
   if (typeof raw !== "string" || !UUID_RE.test(raw)) return null;
   return toUserId(raw) === raw ? raw : null;
 }
+
+/**
+ * Query string of GET /api/admin/audit (F-1202): only `before` (decimal id) and `limit` (1..50, default 20), each at most once.
+ * @param {string} query
+ * @returns {{ ok: true, value: { before: string | null, limit: number } } | Bad}
+ */
+export function parseAuditQuery(query) {
+  const sp = new URLSearchParams(query);
+  for (const k of new Set(sp.keys())) {
+    if (k !== "before" && k !== "limit") return { ok: false, field: k, reason: "unknown" };
+    if (sp.getAll(k).length > 1) return { ok: false, field: k, reason: "duplicate" };
+  }
+  const before = sp.get("before");
+  if (before !== null && !/^[1-9][0-9]{0,17}$/.test(before)) {
+    return { ok: false, field: "before", reason: "invalid" };
+  }
+  const rawLimit = sp.get("limit");
+  if (rawLimit !== null && !/^[1-9][0-9]?$/.test(rawLimit)) {
+    return { ok: false, field: "limit", reason: "invalid" };
+  }
+  const limit = rawLimit === null ? 20 : Number(rawLimit);
+  if (limit > 50) return { ok: false, field: "limit", reason: "invalid" };
+  return { ok: true, value: { before, limit } };
+}

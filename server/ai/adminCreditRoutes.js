@@ -10,7 +10,7 @@
 // Spend counts reserved plus charged estimates, the same figure the cap uses; the owner is not exempt from it (D53).
 // Logs carry fixed fields only (no user ids, amounts or request keys).
 import { readJson, sendError, sendJson } from "../http.js";
-import { isOwner } from "../me.js";
+import { canAdmin } from "../me.js";
 import { parseManualGrantBody, parseSettingsBody, parseUserIdParam } from "./adminValidate.js";
 
 const MAX_BODY_BYTES = 4096;
@@ -23,6 +23,7 @@ const MAX_BODY_BYTES = 4096;
  *   parts: string[],
  *   userId: string,
  *   ownerSub: string | null,
+ *   isAdmin?: boolean,
  *   creditAdmin: ReturnType<typeof import("./creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter: import("./spend.js").SpendMeter | null,
  *   id: string,
@@ -32,11 +33,11 @@ const MAX_BODY_BYTES = 4096;
 export async function handleAdminCredits(
   req,
   res,
-  { route, parts, userId, ownerSub, creditAdmin, spendMeter, id, log },
+  { route, parts, userId, ownerSub, isAdmin, creditAdmin, spendMeter, id, log },
 ) {
   /** @param {string} action @param {string} code */
   const note = (action, code) => log({ event: "admin_credits", id, action, code });
-  if (!isOwner(userId, ownerSub)) {
+  if (!canAdmin(userId, ownerSub, isAdmin)) {
     note("auth", "forbidden");
     return sendError(res, 403, "forbidden");
   }
@@ -71,7 +72,7 @@ export async function handleAdminCredits(
         note(action, "invalid_input");
         return sendError(res, 400, "invalid_input", { field: parsed.field, reason: parsed.reason });
       }
-      const settings = await creditAdmin.updateSettings(parsed.value);
+      const settings = await creditAdmin.updateSettings(parsed.value, userId);
       note(action, "ok");
       return sendJson(res, 200, settings);
     }
@@ -90,7 +91,7 @@ export async function handleAdminCredits(
         note(action, "invalid_input");
         return sendError(res, 400, "invalid_input", { field: "userId", reason: "idInvalid" });
       }
-      const result = await creditAdmin.approveWelcome(target);
+      const result = await creditAdmin.approveWelcome(target, userId);
       if (result.status === "not_found") {
         note(action, "not_found");
         return sendError(res, 404, "not_found");
@@ -123,6 +124,7 @@ export async function handleAdminCredits(
       target,
       parsed.value.amount,
       parsed.value.requestKey,
+      userId,
     );
     if (result.status === "unknown_user") {
       note(action, "unknown_user");

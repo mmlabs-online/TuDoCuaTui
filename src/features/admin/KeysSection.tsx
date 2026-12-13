@@ -24,7 +24,13 @@ const isAutofilled = (el: HTMLInputElement | null) => {
   }
 };
 
-export function KeysSection({ client }: { client: AiAdminClient }) {
+export function KeysSection({
+  client,
+  canEditKeys,
+}: {
+  client: AiAdminClient;
+  canEditKeys: boolean;
+}) {
   const [load, setLoad] = useState<Load>("loading");
   const [hints, setHints] = useState<Partial<Record<AdminKeyProvider, string>>>({});
   const [editing, setEditing] = useState<AdminKeyProvider | null>(null);
@@ -105,6 +111,7 @@ export function KeysSection({ client }: { client: AiAdminClient }) {
       <div className="admin-section-head">
         <h3 id="admin-keys-title">{COPY.keys.title}</h3>
       </div>
+      {!canEditKeys && <p className="ai-settings-hint">{COPY.keys.ownerOnly}</p>}
       {load === "loading" && <p className="ai-settings-hint">{COPY.loading}</p>}
       {typeof load === "object" && (
         <div role="alert" className="ai-settings-status ai-settings-error">
@@ -130,16 +137,18 @@ export function KeysSection({ client }: { client: AiAdminClient }) {
                 </span>
               </div>
               <div className="admin-key-actions">
-                <Btn
-                  className="admin-btn"
-                  disabled={busy}
-                  onClick={() => {
-                    setValue("");
-                    setEditing(provider);
-                  }}
-                >
-                  {hint ? COPY.keys.replace : COPY.keys.set}
-                </Btn>
+                {canEditKeys && (
+                  <Btn
+                    className="admin-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      setValue("");
+                      setEditing(provider);
+                    }}
+                  >
+                    {hint ? COPY.keys.replace : COPY.keys.set}
+                  </Btn>
+                )}
                 <Btn
                   className="admin-btn"
                   disabled={busy || !hint}
@@ -148,7 +157,7 @@ export function KeysSection({ client }: { client: AiAdminClient }) {
                   {COPY.keys.test}
                 </Btn>
               </div>
-              {editing === provider && (
+              {canEditKeys && editing === provider && (
                 <div className="admin-key-edit">
                   <input
                     ref={inputRef}

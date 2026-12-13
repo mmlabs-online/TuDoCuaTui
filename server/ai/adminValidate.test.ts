@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseManualGrantBody, parseSettingsBody, parseUserIdParam } from "./adminValidate.js";
+import {
+  parseAuditQuery,
+  parseManualGrantBody,
+  parseSettingsBody,
+  parseUserIdParam,
+} from "./adminValidate.js";
 
 describe("parseSettingsBody", () => {
   it("accepts {welcomeAmount, monthlyAmount} integers 1..100000", () => {
@@ -62,5 +67,40 @@ describe("parseUserIdParam", () => {
     expect(parseUserIdParam("%2e%2e")).toBeNull();
     expect(parseUserIdParam("")).toBeNull();
     expect(parseUserIdParam(undefined)).toBeNull();
+  });
+});
+
+describe("parseAuditQuery", () => {
+  it("empty query gives the defaults", () => {
+    expect(parseAuditQuery("")).toEqual({ ok: true, value: { before: null, limit: 20 } });
+  });
+
+  it("accepts before and limit", () => {
+    expect(parseAuditQuery("before=123&limit=50")).toEqual({
+      ok: true,
+      value: { before: "123", limit: 50 },
+    });
+    expect(parseAuditQuery("limit=1")).toEqual({ ok: true, value: { before: null, limit: 1 } });
+  });
+
+  it("rejects bad before, bad limit, duplicate and unknown keys", () => {
+    for (const q of [
+      "before=0",
+      "before=01",
+      "before=-1",
+      "before=abc",
+      "before=1234567890123456789",
+      "before=",
+      "limit=0",
+      "limit=51",
+      "limit=2.5",
+      "limit=",
+      "limit=007",
+      "limit=1&limit=2",
+      "before=1&before=2",
+      "page=2",
+    ]) {
+      expect(parseAuditQuery(q).ok, q).toBe(false);
+    }
   });
 });

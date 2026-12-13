@@ -8,7 +8,7 @@ import { createApp } from "../app.js";
 import { importKek } from "./crypto.js";
 import { SHARED_TEXT } from "./shared.js";
 import type { AiStore } from "./store.js";
-import { fixedAuth, headerAuth, OWNER_A } from "../test/auth.js";
+import { fixedAuth, headerAuth, OWNER_A, OWNER_D } from "../test/auth.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
 import type { UserId } from "../user.js";
@@ -591,6 +591,20 @@ describe("body timeouts and owner lane", () => {
       expect(a.status).toBe(200);
       const b2 = await post(s.base, jpeg(), as("b"));
       expect([b2.status, await err(b2)]).toEqual([503, "ai_busy"]);
+    } finally {
+      b.sock.destroy();
+      c.sock.destroy();
+    }
+  });
+
+  it("admin non-owner gets 503 ai_busy while two other users hold both shared slots", async () => {
+    const s = await start({ headerAuth: true, ownerSub: OWNER_D });
+    const b = slowPost(s.port, "b");
+    const c = slowPost(s.port, "c");
+    try {
+      await new Promise((r) => setTimeout(r, 150));
+      const a = await post(s.base, jpeg(), { "x-test-user": "a", "x-test-admin": "1" });
+      expect([a.status, await err(a)]).toEqual([503, "ai_busy"]);
     } finally {
       b.sock.destroy();
       c.sock.destroy();

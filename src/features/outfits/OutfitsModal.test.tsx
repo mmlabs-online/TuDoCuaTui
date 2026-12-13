@@ -4,7 +4,7 @@ import { AiSettingsError } from "@/data/aiSettings";
 import type { CreditView } from "@/data/aiCredits";
 import { CREDITS_COPY, aiErrorMessage } from "@/features/settings/copy";
 import type { AiSuggestInput, AiSuggestResult } from "@/data/aiOutfits";
-import { candidatePool } from "./suggest";
+import { aiPoolSeed, candidatePool } from "./suggest";
 import { OUTFITS_COPY } from "./copy";
 import { OutfitsModal, WEATHER_WAIT_MS } from "./OutfitsModal";
 import { WEATHER_PLACE_KEY } from "./weatherPlace";
@@ -64,8 +64,10 @@ test("shows 3 outfits", () => {
 });
 
 test("shows reasons", () => {
-  renderModal(dresses(1, { wearCount: 0, lastWorn: "" }));
-  expect(screen.getByText(OUTFITS_COPY.reasons.neverWorn)).toBeTruthy();
+  renderModal(dresses(1, { wearCount: 0, lastWorn: "", seasons: ["Hạ"] }));
+  expect(screen.getByText(OUTFITS_COPY.reasons.season("Hạ"))).toBeTruthy();
+  expect(screen.queryByText("Chưa mặc lần nào")).toBeNull();
+  expect(screen.queryByText("Lâu chưa mặc")).toBeNull();
 });
 
 test("Đổi gợi ý shows a different set", () => {
@@ -226,7 +228,7 @@ const sw = () =>
   screen.getByRole("switch", { name: new RegExp(OUTFITS_COPY.ai.toggle) }) as HTMLInputElement;
 const aiItems = () => [...dresses(6), mk("Giày/dép")];
 const ids = (items: Item[], weather?: Weather) =>
-  candidatePool(items, { now: NOW, weather }).map((i) => i.id);
+  candidatePool(items, { now: NOW, seed: aiPoolSeed(NOW, 0), weather }).map((i) => i.id);
 const pick = (
   items: Item[],
   from: number,
@@ -404,8 +406,8 @@ test("AI on: shows AI outfits with chip and reason", async () => {
   expect(aiCards()).toHaveLength(3);
   expect(hasChip()).toBe(3);
   expect(screen.getAllByText("Nhẹ và mát")).toHaveLength(3);
-  expect(screen.queryByText(OUTFITS_COPY.reasons.stale)).toBeNull();
-  expect(screen.queryByText(OUTFITS_COPY.reasons.neverWorn)).toBeNull();
+  expect(screen.queryByText("Lâu chưa mặc")).toBeNull();
+  expect(screen.queryByText("Chưa mặc lần nào")).toBeNull();
 });
 
 test("loading: cards stay dimmed, shuffle disabled", async () => {
@@ -854,7 +856,9 @@ test("toggle-on tap: exactly 1 call carrying the selected occasion", async () =>
   const [input] = ai.outfits.suggest.mock.calls[0];
   expect(input.occasion).toBe("du_tiec");
   expect(input.candidateIds).toEqual(
-    candidatePool(items, { now: NOW, occasion: "du_tiec" }).map((i) => i.id),
+    candidatePool(items, { now: NOW, seed: aiPoolSeed(NOW, 0), occasion: "du_tiec" }).map(
+      (i) => i.id,
+    ),
   );
 });
 

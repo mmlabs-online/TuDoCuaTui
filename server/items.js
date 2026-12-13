@@ -212,7 +212,7 @@ export async function loadSuggestCandidates(pool, userId, ids, categories) {
     userId,
     (c) =>
       c.query(
-        `select id, name, category, colors, seasons, material, wear_count, last_worn
+        `select id, name, category, colors, seasons, material
          from items_with_stats
          where user_id = $1 and id = any($2::uuid[]) and status = 'active' and category = any($3)`,
         [userId, ids, categories],

@@ -9,7 +9,17 @@ import { CATEGORY_TO_DB, COLOR_TO_DB, SEASON_TO_DB } from "../../src/data/mapper
 import { CATEGORIES, COLOR_IDS, SEASONS } from "../validate.js";
 import * as catalog from "./catalog.js";
 import * as mask from "./mask.js";
-import { SUGGEST_OCCASIONS } from "./outfitSuggest.js";
+import {
+  passesStyleRules,
+  SUGGEST_NEUTRAL_COLORS,
+  SUGGEST_OCCASIONS,
+  SUGGEST_PATTERN_COLOR,
+} from "./outfitSuggest.js";
+import {
+  NEUTRAL_COLOR_IDS,
+  PATTERN_COLOR_ID,
+  passesStyleRules as clientPassesStyleRules,
+} from "../../src/features/outfits/style.ts";
 import * as validate from "./validate.js";
 
 describe("server/ai mirrors src/shared/ai", () => {
@@ -91,5 +101,32 @@ describe("server/ai mirrors src/shared/ai", () => {
 
   it("occasion enum equals the client", () => {
     expect(SUGGEST_OCCASIONS).toEqual([...OCCASION_IDS]);
+  });
+});
+
+describe("style rules mirror src/features/outfits/style.ts", () => {
+  it("neutral and pattern ids are equal and are colour ids", () => {
+    expect(SUGGEST_NEUTRAL_COLORS).toEqual([...NEUTRAL_COLOR_IDS]);
+    expect(SUGGEST_PATTERN_COLOR).toBe(PATTERN_COLOR_ID);
+    for (const c of [...SUGGEST_NEUTRAL_COLORS, SUGGEST_PATTERN_COLOR]) {
+      expect(COLOR_IDS).toContain(c);
+    }
+  });
+
+  it("passesStyleRules agrees on a fixture table", () => {
+    const table: string[][][] = [
+      [],
+      [["den"], ["trang", "navy"]],
+      [["do"], ["vang"], ["tim"]],
+      [["do"], ["vang"], ["tim"], ["cam"]],
+      [["do"], ["do", "den"], ["vang"]],
+      [["hoatiet", "do", "vang", "tim"]],
+      [["hoatiet"], ["hoatiet", "den"]],
+      [["hoatiet", "hoatiet"]],
+      [["do"], ["vang"], ["tim"], ["unknown"]],
+    ];
+    for (const lists of table) {
+      expect(passesStyleRules(lists)).toBe(clientPassesStyleRules(lists));
+    }
   });
 });
