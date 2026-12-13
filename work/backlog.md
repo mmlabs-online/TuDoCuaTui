@@ -154,6 +154,9 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-711.6 | "Xem trên nhân vật" try-on screen | MERGED | P1 | M | ui, ux, data | F-711.5, F-711.5.1; Ming M-57 | none | 0 | 2026-12-12 |
 | F-711.6.2 | Try-on logic (no UI) | MERGED | P1 | M | ui, data | F-711.6; Ming M-57 | none | 0 | 2026-12-13 |
 | F-711.6.3 | "Xem trên nhân vật" try-on UI | MERGED | P1 | M | ui, ux, data | F-711.6.2; Ming M-57 | none | 0 | 2026-12-13 |
+| F-712.1 | Style-first outfit suggestions (drop wear signals, styling rules, rule check) | BACKLOG | P1 | M | data, security | — | plan-approval | 0 | 2026-12-13 |
+| F-712.2 | Suggestion provider switch (Claude Sonnet 5.5 / Gemini 3.8 Flash) with fallback | BACKLOG | P1 | M | architecture, security, data | F-712.1 | plan-approval | 0 | 2026-12-13 |
+| F-712.3 | Dominant colour picker for outfit suggestions | BACKLOG | P1 | M | ui, ux, data, security | F-712.2 | plan-approval | 0 | 2026-12-13 |
 | F-1200 | Admin role from mmlabs Identity | DONE | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 | F-1202 | Admin audit log | BLOCKED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
 | F-1202.2 | Admin audit screen | BACKLOG | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
