@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | REWORK |
 | Priority | P1 |
 | Size | M |
 | Areas | architecture, security, data |
 | Gate | plan-approval |
 | Depends on | F-712.1 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-13 |
 | Claimed by | — |
 | PR | — |
@@ -76,6 +76,8 @@ Waiting for Ming: plan approval (High tier)
 - 2026-12-13 (brainstorm): "flexible giữa Claude sonnet 5.5 và gemini"; "admin chọn + tự động dự phòng, biến môi trường, 3.8 flash"; "tăng 3 credit".
 
 Waiting for Ming: AC3 price decision (review attempt 1): (a) migration setting `ai_config.price_suggest` to 3, or (b) price stays a Ming setting (AC3 reworded, ming-todo SQL step).
+
+- 2026-12-13 Ming: "thêm migration đặt giá 3 credit" → option (a): a new migration sets `ai_config.price_suggest` to 3 (only where it is still 1). Plan amendment approved (High path: `db/migrations/**`).
 
 ## Handoff
 
