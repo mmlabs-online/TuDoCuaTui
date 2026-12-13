@@ -434,6 +434,40 @@ describe("candidates", () => {
     expect(sent).not.toContain("i5");
   });
 
+  it("prompt sent to the provider carries no wear data", async () => {
+    const wardrobe = WARDROBE.map((r) => ({ ...r, wear_count: 7, last_worn: "2026-11-01" }));
+    const s = await start({ wardrobe });
+    expect((await post(s.base)).status).toBe(200);
+    const sent = String(s.state.fetches[0].init.body);
+    expect(sent).not.toMatch(/wearCount|daysSinceWorn|wear_count|last_worn/);
+  });
+
+  it("an outfit breaking the style rules is dropped; if none survive -> 502 provider_bad_response", async () => {
+    const wardrobe = [
+      row(1, "top", { colors: ["hoatiet"] }),
+      row(2, "bottom", { colors: ["hoatiet"] }),
+      row(3, "dress", { colors: ["do"] }),
+      row(4, "shoes", { colors: ["trang"] }),
+    ];
+    const mixed = {
+      outfits: [
+        { items: ["i1", "i2"], reason: REASON },
+        { items: ["i3", "i4"], reason: REASON },
+      ],
+    };
+    const s = await start({ wardrobe, fetch: () => geminiAnswer(mixed) });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    const out = (await res.json()) as { outfits: { itemIds: string[] }[] };
+    expect(out.outfits.map((o) => o.itemIds)).toEqual([[uid(3), uid(4)]]);
+    const bad = await start({
+      wardrobe,
+      fetch: () => geminiAnswer({ outfits: [{ items: ["i1", "i2"], reason: REASON }] }),
+    });
+    const r = await post(bad.base);
+    expect([r.status, await err(r)]).toEqual([502, "provider_bad_response"]);
+  });
+
   it("fewer than 2 candidates: 200 [] with no reserve and no key open", async () => {
     const s = await start();
     const one = { ...BODY, candidateIds: [uid(1), uid(98), uid(99)] };

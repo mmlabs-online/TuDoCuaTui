@@ -12,6 +12,12 @@ describe("OUTFITS_COPY", () => {
     expect(OUTFITS_COPY.openItem("Áo dài lụa")).toBe("Mở Áo dài lụa");
   });
 
+  it("reasons has no neverWorn / stale", () => {
+    expect(Object.keys(OUTFITS_COPY.reasons).sort()).toEqual(
+      ["cold", "hot", "rain", "season", "seasonFit"].sort(),
+    );
+  });
+
   it("weather summary", () => {
     expect(OUTFITS_COPY.weather.summary("Hà Nội", 18.4, 23.6, 70)).toBe(
       "Hà Nội · 18–24°C · Mưa 70%",

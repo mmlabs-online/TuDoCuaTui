@@ -18,8 +18,6 @@ export const OUTFITS_COPY = {
         : `Tủ đồ chưa có đồ cho mùa ${s} — gợi ý có thể chưa phù hợp.`,
   outfitLabel: (n: number) => `Bộ ${n}`,
   reasons: {
-    neverWorn: "Chưa mặc lần nào",
-    stale: "Lâu chưa mặc",
     season: (s: string) => `Hợp mùa ${s}`,
     seasonFit: "Hợp mùa",
     cold: COLD,

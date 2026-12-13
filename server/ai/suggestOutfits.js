@@ -103,10 +103,10 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       season,
       weather,
       avoidIds,
-      today,
       occasion,
     });
     const categories = new Map(rows.map((x) => [x.id, x.category]));
+    const colors = new Map(rows.map((x) => [x.id, x.colors]));
     await runPaidCall({
       ai,
       userId,
@@ -141,7 +141,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
           schema: buildSuggestSchema(aliases),
         });
         if (!r.ok) return { ok: false, code: r.code };
-        const valid = validateSuggestions(r.input, aliases, categories);
+        const valid = validateSuggestions(r.input, aliases, categories, colors);
         if (!valid.ok) return { ok: false, code: valid.code };
         return { ok: true, result: { outfits: valid.outfits } };
       },
