@@ -24,6 +24,7 @@ const SPEND = {
 
 function fakes() {
   const calls: string[] = [];
+  const actors: string[] = [];
   const state = { approve: "approved" as string, manual: "created" as string, fail: false };
   const guard = () => {
     if (state.fail) throw new Error("db down");
@@ -34,8 +35,9 @@ function fakes() {
       guard();
       return { ...SETTINGS };
     },
-    async updateSettings(s: { welcomeAmount: number; monthlyAmount: number }) {
+    async updateSettings(s: { welcomeAmount: number; monthlyAmount: number }, actor: string) {
       calls.push("updateSettings");
+      actors.push(`settings:${actor}`);
       guard();
       return { ...s, updatedAt: SETTINGS.updatedAt };
     },
@@ -44,8 +46,9 @@ function fakes() {
       guard();
       return [{ userId: OWNER_B, amount: 300, createdAt: SETTINGS.updatedAt }];
     },
-    async approveWelcome(userId: string) {
+    async approveWelcome(userId: string, actor: string) {
       calls.push(`approve:${userId}`);
+      actors.push(`approve:${actor}`);
       guard();
       return state.approve === "not_found"
         ? { status: "not_found" as const }
@@ -55,8 +58,9 @@ function fakes() {
             approvedAt: SETTINGS.updatedAt,
           };
     },
-    async addManual(userId: string, amount: number, key: string) {
+    async addManual(userId: string, amount: number, key: string, actor: string) {
       calls.push(`addManual:${userId}:${amount}:${key}`);
+      actors.push(`grant:${actor}`);
       guard();
       return state.manual === "created" || state.manual === "replay"
         ? { status: state.manual as "created" | "replay", grant: { ...GRANT, amount } }
@@ -70,7 +74,7 @@ function fakes() {
       return { ...SPEND };
     },
   };
-  return { creditAdmin, spendMeter, calls, state };
+  return { creditAdmin, spendMeter, calls, actors, state };
 }
 
 async function spinUp(opts: { pool?: boolean; log?: Record<string, unknown>[] } = {}) {
@@ -215,6 +219,18 @@ describe("admin credit routes: owner", () => {
     expect(await bad.json()).toEqual({
       error: { code: "invalid_input", field: "userId", reason: "idInvalid" },
     });
+  });
+
+  it("settings, approve and grants pass the token user id as actor", async () => {
+    const f = await spinUp();
+    await f.call("PUT", "/api/admin/credits/settings", {
+      body: JSON.stringify({ welcomeAmount: 500, monthlyAmount: 100 }),
+    });
+    await f.call("POST", `/api/admin/credits/pending/${OWNER_B}/approve`);
+    await f.call("POST", `/api/admin/credits/users/${OWNER_B}/grants`, {
+      body: JSON.stringify({ amount: 40, requestKey: "key-1" }),
+    });
+    expect(f.actors).toEqual([`settings:${OWNER_A}`, `approve:${OWNER_A}`, `grant:${OWNER_A}`]);
   });
 
   it("POST manual grant: 201, replay 200, 409, 404 unknown_user, 400", async () => {

@@ -2,6 +2,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { OWNER_A } from "../test/auth.js";
 import { importKek } from "./crypto.js";
 import { createAppKeyStore, isAppKeyProvider } from "./appKeys.js";
 
@@ -34,14 +35,14 @@ describe("appKeys unit", () => {
     const store = createAppKeyStore({} as any, kek);
 
     // invalid provider
-    expect(await store.put("unknown", "sk-valid-key-format-1234567890")).toEqual({
+    expect(await store.put("unknown", "sk-valid-key-format-1234567890", OWNER_A)).toEqual({
       ok: false,
       status: 400,
       code: "invalid_provider",
     });
 
     // invalid key format (too short)
-    expect(await store.put("claude", "short")).toEqual({
+    expect(await store.put("claude", "short", OWNER_A)).toEqual({
       ok: false,
       status: 400,
       code: "invalid_key_format",
@@ -51,7 +52,7 @@ describe("appKeys unit", () => {
   it("delete rejects invalid provider", async () => {
     const kek = await importKek(b64(32));
     const store = createAppKeyStore({} as any, kek);
-    expect(await store.delete("unknown")).toEqual({
+    expect(await store.delete("unknown", OWNER_A)).toEqual({
       ok: false,
       status: 400,
       code: "invalid_provider",

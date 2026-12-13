@@ -299,6 +299,7 @@ describe("character routes", () => {
         driveFileId: "newFile0123456789",
         promptVersion: 1,
         model: SHARED_IMAGE.model,
+        actorUserId: OWNER_A,
       }),
     );
     expect(t.drive.deleteFile).not.toHaveBeenCalled();

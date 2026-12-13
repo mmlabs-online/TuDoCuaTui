@@ -3,6 +3,7 @@ import pg from "pg";
 import { describe, expect, it } from "vitest";
 import {
   createPool,
+  withAdminAudit,
   ping,
   withCreditAdmin,
   withMaintenance,
@@ -279,5 +280,20 @@ describe("withCreditAdmin", () => {
       "nested transaction",
     );
     expect(connects()).toBe(2);
+  });
+});
+
+describe("withAdminAudit", () => {
+  it("runs begin read only and sets tudo.maintenance 'admin-audit' with app.user_id blank", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAdminAudit(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin read only", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["admin-audit"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
   });
 });

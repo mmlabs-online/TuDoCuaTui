@@ -382,6 +382,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         "suggest_cache",
         "tryon_renders",
         "character_refs",
+        "admin_audit",
       ].sort(),
     );
     for (const x of r.rows) {
@@ -407,6 +408,23 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       with_check: owner,
     });
     expect(r.rows).toEqual([
+      {
+        tablename: "admin_audit",
+        policyname: "admin_audit_insert",
+        cmd: "INSERT",
+        permissive: "PERMISSIVE",
+        qual: null,
+        with_check:
+          "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['app-keys'::text, 'credit-admin'::text, 'character-admin'::text]))",
+      },
+      {
+        tablename: "admin_audit",
+        policyname: "admin_audit_read",
+        cmd: "SELECT",
+        permissive: "PERMISSIVE",
+        qual: "(current_setting('tudo.maintenance'::text, true) = 'admin-audit'::text)",
+        with_check: null,
+      },
       {
         tablename: "ai_app_keys",
         policyname: "ai_app_keys_delete",

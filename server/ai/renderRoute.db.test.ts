@@ -222,7 +222,7 @@ describe.skipIf(!dbAvailable)(
       logs = [];
       fetches = [];
       respond = okResponse;
-      await createAppKeyStore(pool, kek).put("openai", OPENAI_KEY);
+      await createAppKeyStore(pool, kek).put("openai", OPENAI_KEY, OWNER_A);
       sd.files.set(CHAR_FILE, webp(1024, 1536, 5000));
       await admin.query(
         `insert into character_refs (id, version, prompt_version, model, drive_file_id, mime_type, bytes)

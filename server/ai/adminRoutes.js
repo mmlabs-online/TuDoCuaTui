@@ -91,7 +91,14 @@ export async function handleAdminAiKeys(
       log({ event: "admin_ai_keys", id, action: "put", provider, code: parsed.code });
       return sendError(res, 400, parsed.code);
     }
-    const result = await appKeys.put(provider, parsed.apiKey);
+    /** @type {Awaited<ReturnType<typeof appKeys.put>>} */
+    let result;
+    try {
+      result = await appKeys.put(provider, parsed.apiKey, userId);
+    } catch {
+      log({ event: "admin_ai_keys", id, action: "put", provider, code: "db_unavailable" });
+      return sendError(res, 503, "db_unavailable");
+    }
     if (!result.ok) {
       log({ event: "admin_ai_keys", id, action: "put", provider, code: result.code });
       return sendError(res, result.status, result.code);
@@ -106,7 +113,14 @@ export async function handleAdminAiKeys(
       log({ event: "admin_ai_keys", id, action: "delete", provider, code: "owner_only" });
       return sendError(res, 403, "forbidden");
     }
-    const result = await appKeys.delete(provider);
+    /** @type {Awaited<ReturnType<typeof appKeys.delete>>} */
+    let result;
+    try {
+      result = await appKeys.delete(provider, userId);
+    } catch {
+      log({ event: "admin_ai_keys", id, action: "delete", provider, code: "db_unavailable" });
+      return sendError(res, 503, "db_unavailable");
+    }
     if (!result.ok) {
       log({ event: "admin_ai_keys", id, action: "delete", provider, code: result.code });
       return sendError(res, result.status, result.code);
