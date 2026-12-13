@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T08:20:10Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/149 |
 
 ## Goal
 Let admins see both try-on characters and generate or regenerate their reference render from the admin screen.
@@ -49,3 +49,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 (planner×1 sonnet 61k, implementer×1 opus 59k, reviewer×1 opus 44k).
+- Done: built in parallel with F-1201.1 (depends only on merged F-1200); review PASS; PR #149 (medium; merge approved by Ming in the batch round).
+- In progress / next: CI, then agent squash-merge under the batch merge rule.
+- Gotchas: BUG-018 flake may fail CI's renderRoute.db test; re-run failed jobs if so.
