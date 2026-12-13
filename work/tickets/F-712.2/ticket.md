@@ -12,7 +12,7 @@
 | Attempts | 2 |
 | Created | 2026-12-13 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/152 |
 
 ## Goal
 Outfit suggestions run on a stronger model chosen by the owner (Claude Sonnet 5.5 or Gemini 3.8 Flash), and keep
@@ -92,3 +92,9 @@ Waiting for Ming: AC3 price decision (review attempt 1): (a) migration setting `
 - Done: attempt 1 implemented (checks green); review REWORK (AC3: live price comes from `ai_config.price_suggest`, default 1, since F-1201.1 merged); security 🔴 B1 (spend ceiling not a worst case). M-69 reworded per security S2.
 - In progress / next: Ming picks (a) or (b) for the price; then REWORK attempt 2 fixes B1, the price per Ming's choice, and the docs lines (review 🟡).
 - Gotchas: Ming items collided twice with main (M-72, M-73); approval item is now M-74.
+
+### 2026-12-13 — claude — DONE
+- Agent calls this resume: 7 (implementer×2 default 62k+32k; reviewer×2 default 80k+51k; security-ai-generated-code-auditor×2 default 62k+49k; planner×1 sonnet 32k; in/out split not reported). Ticket total: 13 calls, ~1.05M tokens.
+- Done: rework 2 (price migration per Ming, B1 allow-lists + worst-case ceiling + runtime guard, docs) and rework 3 (DB test fixes, S4; ceiling 26,000); plan Amendment 1; review PASS attempt 3 with all DB tests green; security PASS; PR #152.
+- In progress / next: Ming reviews and merges PR #152; then M-75 (apply migration) and M-69 before storing a Claude key; then F-712.3.
+- Gotchas: S5 version clash with F-1201.4's planned migration; flaky timing tests (OutfitsModal, TryOnPanel, renderRoute.db). Board on `main` not updated.
