@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57 |
 | Attempts | 1 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T09:00:00Z |
+| Claimed by | |
 | PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/142 |
 
 ## Goal
@@ -55,3 +55,9 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 - Done: attempt 1 PASS (one should-fix: stale picture after a shuffle on rule-based cards). PR https://github.com/mmlabs-online/TuDoCuaTui/pull/142 opened.
 - In progress / next: Ming merges; optional quick follow-up for the should-fix. F-711 try-on stays off until D59(2)(a)–(d).
 - Gotchas: diff ~1,550 lines (over the 1,300 guard); reviewer judged no split needed.
+
+### 2026-12-13 — claude — DONE (attempt 2)
+- Agent calls: implementer×1 opus 44k, reviewer×1 opus.
+- Done: Ming asked to fix the review should-fix in PR #142. A finished panel whose pieces changed now re-runs only the free lookup; new test failed before the fix. Two nits fixed. Attempt 2 PASS; PR #142 updated.
+- In progress / next: Ming merges PR #142.
+- Gotchas: nit — the failed-render variant of the shuffle fix has no test.

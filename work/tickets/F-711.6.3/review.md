@@ -75,3 +75,46 @@ The diff is about 790 production lines and about 710 test lines, plus about 110 
 - Ming verification after merge (the PR should carry these):
   - After the D59 (2) preconditions are met and the key is set: one real render on a phone at 390px, light and dark. The notice shows once, the balance drops by 13, and viewing the same outfit again shows "· 0 credit" with no change to the balance.
   - Before the preconditions: the panel shows "Tính năng này chưa sẵn sàng." with the button visible and disabled.
+
+## Attempt 2 — 2026-12-13
+Verdict: PASS
+
+Scope: commit d7450c0, reviewed with `git diff a02de15 HEAD`. This is the rework Ming asked for, for Issue 1 from attempt 1.
+
+### Checks (run by the reviewer)
+- `pnpm typecheck`: exit 0.
+- `pnpm format:check`: "All matched files use the correct format."
+- `pnpm test` with TEST_DATABASE_URL pointing at a throwaway Postgres 16 cluster (port 55456, scram-sha-256 for TCP) and OPENAI_API_KEY unset: Test Files 204 passed (204), Tests 2991 passed (2991). The ai_busy flake did not show up. The cluster was stopped and dropped afterwards.
+- `pnpm build`: exit 0.
+- These match impl-log attempt 2: same totals, and its cluster was on port 55455.
+
+### Issue 1 (stale picture after a shuffle): fixed
+- `useTryOn.ts:177-185` adds a second effect, keyed on `finishedKind` (`done`/`failed`/null) and `selection`. When the panel is `done` or `failed` and the shown selection differs from the card's selection (compared with `selectionKey`), it dispatches `OPEN`. The shown selection is `s.selection`, except for a render-phase failure, where it is `s.back.selection`.
+- When the render resolves, `finishedKind` goes from null to `done`, so the effect re-checks the selection that was skipped while the panel was `generating`. That was the gap.
+- **Only the free lookup, never a paid render.** The new effect dispatches only `OPEN`. In the reducer (`tryOn.ts:215-222`), `OPEN` always returns `looking` (or the same `generating` state), and in `run` a `looking` state starts `runLookup` only. `send` runs only when the next state is `generating`, which `OPEN` never produces. The test also asserts `render` was called once.
+- **No double lookup.** If the selection changes while the panel is `done`, the existing effect runs first, because it is declared first. It dispatches `OPEN`, which moves `stateRef` to `looking`, and then the new effect returns early. Once the state is `looking`, `finishedKind` is null, so the effect cannot loop.
+
+### Regression evidence
+- The new test is `TryOnPanel.test.tsx` > "pieces change while generating". It covers:
+  - no lookup while the panel is generating
+  - one lookup for `["a","b","d"]` after the render resolves
+  - `render` called once
+- I put back `useTryOn.ts` from a02de15 and ran the test file. It failed with `AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times` (Tests 1 failed | 32 passed). I then restored the file. `git status --short` was empty afterwards, so the tree is clean.
+
+### Nits from attempt 1
+- `useMemo([key])` deps: there is now a comment at `TryOnPanel.tsx:36` saying the deps are intentional. Handled.
+- Redraw key: the redraw test now checks that the stored key for the redraw fingerprint equals the key passed to `render`, and that there is no entry for the normal-render fingerprint. If the two fingerprints were equal, the first `find` would hit the redraw entry and the test would fail, so the test effectively asserts that they differ. Handled.
+- The other attempt-1 nits (StrictMode wrapper, the impl-log "not committed" line, the `characterName` fallback) were not in scope for this rework. They stay as nits.
+
+### Scope
+- Changed files: `useTryOn.ts` (+10), `TryOnPanel.tsx` (+1 comment), `TryOnPanel.test.tsx` (+34), and the work files (`impl-log.md`, `ticket.md` state, `backlog.md` state). Nothing else changed. `server/`, `db/` and High paths are untouched.
+- `backlog.md` was changed on the ticket branch. The attempt-1 commits did the same, so the orchestrator should reconcile the board on `main` (D16).
+
+### Rules (CLAUDE.md)
+No violations. R7: the change stays within Issue 1's fix instruction. R8: checks are green and there is a regression test. R1, R3 and R6 are not affected.
+
+### Nits (do not block)
+- The new effect also covers the `failed` state (a render that failed while the pieces changed), but only the `done` path is tested. A second case, where `render` rejects and then a second lookup runs, would pin it.
+
+### Follow-ups (out of scope)
+- Unchanged from attempt 1, including the Ming verification after merge items. The PR should carry them.
