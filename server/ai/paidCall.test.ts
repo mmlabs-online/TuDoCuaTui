@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { BODY_TIMEOUTS } from "../photos.js";
+import { failingAiConfig, fakeAiConfig } from "../test/aiConfig.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
+import { estimateMicroUsd } from "./spendPrices.js";
 import { OPENAI_EDITS_TIMEOUT_MS } from "./openai.js";
 import {
+  FALLBACK_CODES,
   hashBytes,
   hashJson,
   mapReserve,
@@ -14,7 +17,7 @@ import {
   runPaidCall,
   settleOutcome,
 } from "./paidCall.js";
-import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
+import { kindTargets, SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 
 describe("mapReserve", () => {
   it("insufficient->402 credits_exhausted, welcome_pending->402 welcome_pending, op_key_mismatch->400 bad_request", () => {
@@ -110,9 +113,9 @@ describe("hashes", () => {
 });
 
 describe("price and timeout invariants", () => {
-  it("kinds map to CREDIT_PRICES (D53: photo fill 1, suggest 1)", () => {
+  it("kinds map to CREDIT_PRICES (D53: photo fill 1; D62(5): suggest 3)", () => {
     expect(CREDIT_PRICES.photo_fill).toBe(1);
-    expect(CREDIT_PRICES.suggest).toBe(1);
+    expect(CREDIT_PRICES.suggest).toBe(3);
     expect(SHARED_TEXT).toEqual({ provider: "gemini", model: "gemini-3.5-flash-lite" });
   });
 
@@ -157,7 +160,10 @@ function setup(
   o: {
     credits?: ReturnType<typeof fakeCredits>;
     spend?: ReturnType<typeof fakeSpend>;
+    suggestProvider?: "claude" | "gemini";
+    onAttempt?: (a: { provider: string; fallback: boolean; primaryCode: string | null }) => void;
     call?: (p: {
+      provider: string;
       key: string;
       model: string;
       signal: AbortSignal;
@@ -166,6 +172,7 @@ function setup(
     commitStatus?: string;
     kind?: "photo_fill" | "suggest" | "outfit_render";
     appKeys?: ReturnType<typeof fakeAppKeys>;
+    aiConfig?: { get(): Promise<any>; invalidate(): void } | null;
     onCommitted?: (result: unknown) => Promise<void>;
     present?: (result: any) => unknown;
   } = {},
@@ -173,6 +180,7 @@ function setup(
   const credits = o.credits ?? fakeCredits({ balance: 5 });
   const spend = o.spend ?? fakeSpend();
   const appKeys = o.appKeys ?? fakeAppKeys();
+  const aiConfig = o.aiConfig === undefined ? fakeAiConfig() : o.aiConfig;
   const { res, out } = fakeRes();
   const logs: Record<string, unknown>[] = [];
   const answers: [string, number, string][] = [];
@@ -181,7 +189,13 @@ function setup(
   }
   const run = (opKey = "k1") =>
     runPaidCall({
-      ai: { credits, spend, appKeys } as never,
+      ai: {
+        credits,
+        spend,
+        appKeys,
+        aiConfig,
+        targets: kindTargets(o.suggestProvider ?? "claude"),
+      } as never,
       userId: "u1",
       opKey,
       kind: o.kind ?? "photo_fill",
@@ -193,13 +207,14 @@ function setup(
       fail: (status, code) => answers.push(["fail", status, code]),
       done: (code) => logs.push({ done: code }),
       onCommitted: o.onCommitted,
+      onAttempt: o.onAttempt,
       present: o.present,
       getInput: o.input ?? (async () => ({ ok: true, hash: "h".repeat(64), input: "in" })),
       call:
         o.call ??
         (async ({ key, model }) => ({ ok: true, result: { key: key === SHARED_KEY, model } })),
     });
-  return { credits, spend, appKeys, res, out, logs, answers, run };
+  return { credits, spend, appKeys, aiConfig, res, out, logs, answers, run };
 }
 
 describe("runPaidCall with fakes", () => {
@@ -350,21 +365,44 @@ describe("onCommitted hook (F-707.3)", () => {
 });
 
 describe("per-kind provider target (F-711.2)", () => {
-  it("photo_fill and suggest: open gemini, reserve spend on SHARED_TEXT, call with SHARED_TEXT.model", async () => {
-    for (const kind of ["photo_fill", "suggest"] as const) {
-      let model = "";
+  it("photo_fill: open gemini, reserve spend on SHARED_TEXT, call with SHARED_TEXT.model and provider", async () => {
+    let seen = { provider: "", model: "" };
+    const t = setup({
+      kind: "photo_fill",
+      call: async (p) => {
+        seen = { provider: p.provider, model: p.model };
+        return { ok: true, result: {} };
+      },
+    });
+    await t.run();
+    expect(t.appKeys.calls).toEqual(["gemini"]);
+    expect(t.spend.reserves).toEqual([
+      { provider: "gemini", model: SHARED_TEXT.model, kind: "photo_fill" },
+    ]);
+    expect(seen).toEqual({ provider: "gemini", model: SHARED_TEXT.model });
+    expect(t.credits.log).toEqual(["reserve:photo_fill", "commit"]);
+  });
+
+  it("suggest: opens both keys, reserves 3 credits and the primary's spend, calls the primary only", async () => {
+    for (const [p, model] of [
+      ["claude", "claude-sonnet-5-5"],
+      ["gemini", "gemini-3.8-flash"],
+    ] as const) {
+      const seen: string[] = [];
       const t = setup({
-        kind,
-        call: async (p) => {
-          model = p.model;
+        kind: "suggest",
+        suggestProvider: p,
+        call: async (c) => {
+          seen.push(`${c.provider}:${c.model}`);
           return { ok: true, result: {} };
         },
       });
       await t.run();
-      expect(t.appKeys.calls).toEqual(["gemini"]);
-      expect(t.spend.reserves).toEqual([{ provider: "gemini", model: SHARED_TEXT.model, kind }]);
-      expect(model).toBe(SHARED_TEXT.model);
-      expect(t.credits.log).toEqual([`reserve:${kind}`, "commit"]);
+      expect(t.appKeys.calls).toEqual(p === "claude" ? ["claude", "gemini"] : ["gemini", "claude"]);
+      expect(t.spend.reserves).toEqual([{ provider: p, model, kind: "suggest" }]);
+      expect(seen).toEqual([`${p}:${model}`]);
+      expect(t.credits.log).toEqual(["reserve:suggest", "commit"]);
+      expect(t.credits.state.balance).toBe(5 - 3 + 0);
     }
   });
 
@@ -450,6 +488,60 @@ describe("per-kind provider target (F-711.2)", () => {
   });
 });
 
+describe("config-driven price and try-on switch (F-1201.1)", () => {
+  it("outfit_render with tryOnEnabled false -> 409 tryon_off; appKeys.open, credits.reserve, spend.reserve and call never invoked", async () => {
+    let called = 0;
+    const appKeys = fakeAppKeys();
+    const open = vi.spyOn(appKeys, "open");
+    const t = setup({
+      kind: "outfit_render",
+      appKeys,
+      aiConfig: fakeAiConfig({ tryOnEnabled: false }),
+      call: async () => {
+        called++;
+        return { ok: true, result: {} };
+      },
+    });
+    await t.run();
+    expect(t.answers).toEqual([["fail", 409, "tryon_off"]]);
+    expect(open).not.toHaveBeenCalled();
+    expect(t.credits.log).toEqual([]);
+    expect(t.spend.settles).toEqual([]);
+    expect(called).toBe(0);
+  });
+
+  it("photo_fill and suggest proceed with tryOnEnabled false", async () => {
+    for (const kind of ["photo_fill", "suggest"] as const) {
+      const t = setup({ kind, aiConfig: fakeAiConfig({ tryOnEnabled: false }) });
+      await t.run();
+      expect(t.out.status).toBe(200);
+    }
+  });
+
+  it("credits.reserve receives the configured price (photo_fill 4, outfit_render 0)", async () => {
+    const a = setup({ aiConfig: fakeAiConfig({ prices: { photo_fill: 4 } }) });
+    await a.run();
+    expect(a.credits.state.lastPrice).toBe(4);
+    const b = setup({
+      kind: "outfit_render",
+      aiConfig: fakeAiConfig({ prices: { outfit_render: 0 } }),
+    });
+    await b.run();
+    expect(b.credits.state.lastPrice).toBe(0);
+    expect(b.out.status).toBe(200);
+  });
+
+  it("aiConfig.get rejects -> runPaidCall rejects before any reserve; aiConfig null -> 503 db_unavailable", async () => {
+    const t = setup({ aiConfig: failingAiConfig(new Error("boom")) });
+    await expect(t.run()).rejects.toThrow("boom");
+    expect(t.credits.log).toEqual([]);
+    expect(t.spend.settles).toEqual([]);
+    const n = setup({ aiConfig: null });
+    await n.run();
+    expect(n.answers).toEqual([["fail", 503, "db_unavailable"]]);
+  });
+});
+
 describe("present hook and getInput({replay}) (F-711.4)", () => {
   it("present transforms the fresh answer; credits.commit still gets the raw result", async () => {
     const t = setup({
@@ -496,5 +588,252 @@ describe("present hook and getInput({replay}) (F-711.4)", () => {
     expect(t.out.body).toEqual({ a: 1 });
     await t.run();
     expect(t.out.body).toEqual({ a: 1 });
+  });
+});
+
+describe("suggest fallback chain (F-712.2, D62(4))", () => {
+  const ok = { ok: true as const, result: { outfits: [] } };
+  const fail = (code: string) => ({ ok: false as const, code });
+  /** Primary (claude) answers `first`, then gemini answers `second`. */
+  const scripted = (first: { ok: boolean; code?: string }, second = ok as any) => {
+    const providers: string[] = [];
+    return {
+      providers,
+      call: async (p: { provider: string }) => {
+        providers.push(p.provider);
+        return providers.length === 1 ? (first as any) : second;
+      },
+    };
+  };
+
+  it("FALLBACK_CODES is the frozen D62(4) set", () => {
+    expect([...FALLBACK_CODES].sort()).toEqual([
+      "provider_bad_response",
+      "provider_rate_limited",
+      "provider_unavailable",
+    ]);
+    expect(Object.isFrozen(FALLBACK_CODES)).toBe(true);
+  });
+
+  it("fallback matrix: three codes -> exactly one fallback call; the others -> none", async () => {
+    const rows: [string, number][] = [
+      ["provider_unavailable", 2],
+      ["provider_rate_limited", 2],
+      ["provider_bad_response", 2],
+      ["invalid_key", 1],
+      ["key_forbidden", 1],
+      ["model_unavailable", 1],
+      ["bad_request", 1],
+    ];
+    for (const [code, calls] of rows) {
+      const s = scripted(fail(code));
+      const t = setup({ kind: "suggest", call: s.call });
+      await t.run();
+      expect(s.providers.length, code).toBe(calls);
+      expect(s.providers, code).toEqual(calls === 2 ? ["claude", "gemini"] : ["claude"]);
+      if (calls === 1) {
+        expect(t.credits.ops.get("u1:k1"), code).toMatchObject({
+          state: "refunded",
+          errorCode: code,
+        });
+      }
+    }
+  });
+
+  it("fallback: two spend reserves with their own provider/model; first settled with its code, second ok; one commit", async () => {
+    const s = scripted(fail("provider_rate_limited"));
+    const attempts: unknown[] = [];
+    const t = setup({
+      kind: "suggest",
+      call: s.call,
+      onAttempt: (a) => attempts.push(a),
+    });
+    await t.run();
+    expect(t.spend.reserves).toEqual([
+      { provider: "claude", model: "claude-sonnet-5-5", kind: "suggest" },
+      { provider: "gemini", model: "gemini-3.8-flash", kind: "suggest" },
+    ]);
+    expect(t.spend.settles.map((x) => x.outcome)).toEqual(["provider_rate_limited", "ok"]);
+    expect(t.credits.log).toEqual(["reserve:suggest", "commit"]);
+    expect(t.credits.state.balance).toBe(2);
+    expect(t.out.status).toBe(200);
+    expect(attempts).toEqual([
+      { provider: "claude", fallback: false, primaryCode: null },
+      { provider: "gemini", fallback: true, primaryCode: "provider_rate_limited" },
+    ]);
+  });
+
+  it("both fail: two settles, one refund with the last code, answered with the last code", async () => {
+    const s = scripted(fail("provider_unavailable"), fail("provider_bad_response"));
+    const t = setup({ kind: "suggest", call: s.call });
+    await t.run();
+    expect(t.spend.settles.map((x) => x.outcome)).toEqual([
+      "provider_unavailable",
+      "provider_bad_response",
+    ]);
+    expect(t.credits.log).toEqual(["reserve:suggest", "refund"]);
+    expect(t.credits.ops.get("u1:k1")).toMatchObject({
+      state: "refunded",
+      errorCode: "provider_bad_response",
+    });
+    expect(t.credits.state.balance).toBe(5);
+    expect(t.answers).toEqual([["fail", 502, "provider_bad_response"]]);
+  });
+
+  it("primary key not_configured or key_unreadable -> no primary reserve or call; the fallback runs once", async () => {
+    for (const k of [null, "unreadable"] as const) {
+      const s = scripted(ok);
+      const attempts: unknown[] = [];
+      const t = setup({
+        kind: "suggest",
+        appKeys: fakeAppKeys({ keys: { claude: k } }),
+        call: s.call,
+        onAttempt: (a) => attempts.push(a),
+      });
+      await t.run();
+      expect(s.providers).toEqual(["gemini"]);
+      expect(t.spend.reserves.map((r) => r.provider)).toEqual(["gemini"]);
+      expect(attempts).toEqual([
+        {
+          provider: "gemini",
+          fallback: true,
+          primaryCode: k === null ? "not_configured" : "key_unreadable",
+        },
+      ]);
+      expect(t.out.status).toBe(200);
+    }
+  });
+
+  it("a failing last live target has no fallback after it (primary key missing, gemini fails)", async () => {
+    const s = scripted(fail("provider_unavailable"));
+    const t = setup({
+      kind: "suggest",
+      appKeys: fakeAppKeys({ keys: { claude: null } }),
+      call: s.call,
+    });
+    await t.run();
+    expect(s.providers).toEqual(["gemini"]);
+    expect(t.answers).toEqual([["fail", 502, "provider_unavailable"]]);
+    expect(t.credits.state.balance).toBe(5);
+  });
+
+  it("both keys missing -> stop with the primary's code, nothing reserved", async () => {
+    const t = setup({
+      kind: "suggest",
+      appKeys: fakeAppKeys({ key: null }),
+    });
+    await t.run();
+    expect(t.answers).toEqual([["fail", 409, "not_configured"]]);
+    expect(t.credits.log).toEqual([]);
+    expect(t.spend.reserves).toEqual([]);
+  });
+
+  it("credits_exhausted / welcome_pending on the credit reserve -> no spend reserve and no provider call", async () => {
+    for (const [credits, code] of [
+      [fakeCredits({ balance: 0 }), "credits_exhausted"],
+      [fakeCredits({ balance: 0, welcomePending: true }), "welcome_pending"],
+    ] as const) {
+      const s = scripted(ok);
+      const t = setup({ kind: "suggest", credits, call: s.call });
+      await t.run();
+      expect(t.answers).toEqual([["fail", 402, code]]);
+      expect(s.providers).toEqual([]);
+      expect(t.spend.reserves).toEqual([]);
+    }
+  });
+
+  it("cap_reached on the primary reserve -> ai_cap_reached, refunded, no provider call", async () => {
+    const s = scripted(ok);
+    const t = setup({ kind: "suggest", spend: fakeSpend({ cap: true }), call: s.call });
+    await t.run();
+    expect(t.answers).toEqual([["fail", 503, "ai_cap_reached"]]);
+    expect(s.providers).toEqual([]);
+    expect(t.credits.state.balance).toBe(5);
+  });
+
+  it("fallback reserve cap_reached -> ai_cap_reached, refunded, no second call; unpriced -> server_misconfigured", async () => {
+    const s = scripted(fail("provider_unavailable"));
+    const t = setup({ kind: "suggest", spend: fakeSpend({ capOn: 2 }), call: s.call });
+    await t.run();
+    expect(s.providers).toEqual(["claude"]);
+    expect(t.answers).toEqual([["fail", 503, "ai_cap_reached"]]);
+    expect(t.spend.settles.map((x) => x.outcome)).toEqual(["provider_unavailable"]);
+    expect(t.credits.state.balance).toBe(5);
+
+    const spend = fakeSpend();
+    const real = spend.reserve;
+    let n = 0;
+    spend.reserve = async (p) => (++n === 2 ? ({ status: "unpriced" } as never) : real(p));
+    const s2 = scripted(fail("provider_unavailable"));
+    const u = setup({ kind: "suggest", spend, call: s2.call });
+    await u.run();
+    expect(s2.providers).toEqual(["claude"]);
+    expect(u.answers).toEqual([["fail", 503, "server_misconfigured"]]);
+    expect(u.credits.state.balance).toBe(5);
+  });
+
+  it("res destroyed after the primary failed -> no fallback call, refund with the primary's code", async () => {
+    const providers: string[] = [];
+    const t: ReturnType<typeof setup> = setup({
+      kind: "suggest",
+      call: async (p) => {
+        providers.push(p.provider);
+        t.res.destroyed = true;
+        return { ok: false, code: "provider_unavailable" };
+      },
+    });
+    await t.run();
+    expect(providers).toEqual(["claude"]);
+    expect(t.spend.reserves.length).toBe(1);
+    expect(t.credits.ops.get("u1:k1")).toMatchObject({
+      state: "refunded",
+      errorCode: "provider_unavailable",
+    });
+    expect(t.answers).toEqual([["fail", 502, "provider_unavailable"]]);
+  });
+
+  it("DB error between attempts -> refund internal once, rethrow", async () => {
+    const spend = fakeSpend();
+    const real = spend.reserve;
+    let n = 0;
+    spend.reserve = async (p) => {
+      if (++n === 2) throw new Error("db down");
+      return real(p);
+    };
+    const s = scripted(fail("provider_unavailable"));
+    const t = setup({ kind: "suggest", spend, call: s.call });
+    await expect(t.run()).rejects.toThrow("db down");
+    expect(t.credits.log.filter((l) => l === "refund")).toHaveLength(1);
+    expect(t.credits.ops.get("u1:k1")).toMatchObject({ state: "refunded", errorCode: "internal" });
+    expect(t.spend.settles.map((x) => x.outcome)).toEqual(["provider_unavailable"]);
+  });
+
+  it("single-target kinds (photo_fill, outfit_render): one key open, one reserve, call gets the provider; a provider failure never falls back", async () => {
+    for (const [kind, provider] of [
+      ["photo_fill", "gemini"],
+      ["outfit_render", "openai"],
+    ] as const) {
+      const seen: string[] = [];
+      const t = setup({
+        kind,
+        credits: fakeCredits({ balance: 20 }),
+        call: async (p) => {
+          seen.push(p.provider);
+          return { ok: false, code: "provider_unavailable" };
+        },
+      });
+      await t.run();
+      expect(seen, kind).toEqual([provider]);
+      expect(t.appKeys.calls, kind).toEqual([provider]);
+      expect(t.spend.reserves.length, kind).toBe(1);
+    }
+  });
+
+  it("the suggest estimates for both targets exist (D53: unpriced models are refused)", () => {
+    for (const p of ["claude", "gemini"] as const) {
+      for (const tg of kindTargets(p).suggest) {
+        expect(estimateMicroUsd(tg.provider, tg.model, "suggest")).not.toBeNull();
+      }
+    }
   });
 });

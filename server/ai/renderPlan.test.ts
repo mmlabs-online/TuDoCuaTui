@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
+import { RESERVATION_TTL_MS } from "./creditMath.js";
 import { OPENAI_EDITS_TIMEOUT_MS } from "./openai.js";
 import {
   GARMENT_READ_DEADLINE_MS,
   isStaleRender,
+  needsDraw,
   parseRenderBody,
   parseRenderQuery,
   planGarments,
@@ -242,18 +243,22 @@ describe("parseRenderQuery (F-711.5.1)", () => {
   });
 });
 
-describe("renderCost (F-711.5.1)", () => {
+describe("needsDraw and renderCost (F-711.5.1, F-1201.1)", () => {
   const g = [{}];
-  it("no garments -> 0; latest and not redraw -> 0; latest and redraw -> price; no latest -> price", () => {
-    expect(renderCost({ garments: [], latest: null }, { redraw: false })).toBe(0);
-    expect(renderCost({ garments: [], latest: { id: "x" } }, { redraw: true })).toBe(0);
-    expect(renderCost({ garments: g, latest: { id: "x" } }, { redraw: false })).toBe(0);
-    expect(renderCost({ garments: g, latest: { id: "x" } }, { redraw: true })).toBe(
-      CREDIT_PRICES.outfit_render,
-    );
-    expect(renderCost({ garments: g, latest: null }, { redraw: false })).toBe(
-      CREDIT_PRICES.outfit_render,
-    );
-    expect(CREDIT_PRICES.outfit_render).toBe(13);
+  it("needsDraw: no garments false; latest and no redraw false; latest + redraw true; no latest true", () => {
+    expect(needsDraw({ garments: [], latest: null }, { redraw: false })).toBe(false);
+    expect(needsDraw({ garments: [], latest: { id: "x" } }, { redraw: true })).toBe(false);
+    expect(needsDraw({ garments: g, latest: { id: "x" } }, { redraw: false })).toBe(false);
+    expect(needsDraw({ garments: g, latest: { id: "x" } }, { redraw: true })).toBe(true);
+    expect(needsDraw({ garments: g, latest: null }, { redraw: false })).toBe(true);
+  });
+
+  it("renderCost uses the given price, incl. 0 (a price-0 render still needs a draw)", () => {
+    expect(renderCost({ garments: [], latest: null }, { redraw: false }, 13)).toBe(0);
+    expect(renderCost({ garments: g, latest: { id: "x" } }, { redraw: false }, 13)).toBe(0);
+    expect(renderCost({ garments: g, latest: { id: "x" } }, { redraw: true }, 13)).toBe(13);
+    expect(renderCost({ garments: g, latest: null }, { redraw: false }, 5)).toBe(5);
+    expect(renderCost({ garments: g, latest: null }, { redraw: false }, 0)).toBe(0);
+    expect(needsDraw({ garments: g, latest: null }, { redraw: false })).toBe(true);
   });
 });

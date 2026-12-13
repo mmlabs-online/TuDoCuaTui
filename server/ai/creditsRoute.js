@@ -3,9 +3,9 @@
 // reached and which shared provider is configured (F-706.9, for F-706.7). Read-only toward providers: it never opens
 // the shared key, reserves, commits or refunds. The body carries no spend numbers, no sticker cost and no key data.
 // F-711.5.1: costs.outfit_render and render {provider, capReached} tell the try-on screen whether the image AI is on.
+// F-1201.1: costs and render.enabled (the try-on switch) come from the AI config, cached for a short TTL.
 import { dbLogFields, mapDbError } from "../errors.js";
 import { sendError, sendJson } from "../http.js";
-import { CREDIT_PRICES } from "./credits.js";
 import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 
 /**
@@ -15,12 +15,12 @@ import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
  */
 export async function handleAiCredits(req, res, { ai, userId, id, log }) {
   if (!ai) return sendError(res, 503, "server_misconfigured");
-  const { credits, spend, appKeys } = ai;
-  if (!credits || !spend || !appKeys) return sendError(res, 503, "db_unavailable");
+  const { credits, spend, appKeys, aiConfig } = ai;
+  if (!credits || !spend || !appKeys || !aiConfig) return sendError(res, 503, "db_unavailable");
   try {
     // balance() is a write transaction on purpose: it applies the lazy grants (idempotent, on conflict do nothing)
     // and takes the per-user lock, so clients fetch on mount and after a paid call, never on a timer.
-    const [b, capReached, hasKey, hasImageKey, imageCapReached] = await Promise.all([
+    const [b, capReached, hasKey, hasImageKey, imageCapReached, cfg] = await Promise.all([
       credits.balance(userId),
       spend.capReached({ provider: SHARED_TEXT.provider, model: SHARED_TEXT.model }),
       appKeys.has(SHARED_TEXT.provider),
@@ -30,6 +30,7 @@ export async function handleAiCredits(req, res, { ai, userId, id, log }) {
         model: SHARED_IMAGE.model,
         kind: "outfit_render",
       }),
+      aiConfig.get(),
     ]);
     return sendJson(res, 200, {
       credits: {
@@ -37,14 +38,15 @@ export async function handleAiCredits(req, res, { ai, userId, id, log }) {
         welcome: b.welcome,
         capReached,
         costs: {
-          photo_fill: CREDIT_PRICES.photo_fill,
-          suggest: CREDIT_PRICES.suggest,
-          outfit_render: CREDIT_PRICES.outfit_render,
+          photo_fill: cfg.prices.photo_fill,
+          suggest: cfg.prices.suggest,
+          outfit_render: cfg.prices.outfit_render,
         },
         provider: hasKey ? SHARED_TEXT.provider : null,
         render: {
           provider: hasImageKey ? SHARED_IMAGE.provider : null,
           capReached: imageCapReached,
+          enabled: cfg.tryOnEnabled,
         },
       },
     });

@@ -1,13 +1,13 @@
 // @ts-check
 // Same-day cache of outfit suggestions (F-707.3). One row per user, UTC+7 day, wardrobe fingerprint, occasion and
 // weather bucket. The fingerprint hashes the loaded candidates' ids and prompt metadata (category, colors, seasons,
-// material, name) and never wear_count / last_worn (R5), so logging a wear does not spend a credit. Nothing here
+// material, name) plus the sorted dominant colours when any (F-712.3), and never wear_count / last_worn (R5), so logging a wear does not spend a credit. Nothing here
 // logs the result, names or the fingerprint.
 import { withUser } from "../db.js";
 import { hashJson } from "./paidCall.js";
 
 /** Bump to invalidate same-day rows after a prompt change. */
-export const SUGGEST_CACHE_VERSION = 1;
+export const SUGGEST_CACHE_VERSION = 2;
 
 /** @param {string} season @param {{ cold: boolean, hot: boolean, rain: boolean }} weather */
 export const weatherBucket = (season, { cold, hot, rain }) =>
@@ -18,8 +18,9 @@ export const cacheOccasion = (occasion) => occasion ?? "none";
 
 /**
  * @param {{ id: string, category: string, colors: string[], seasons: string[], material: string | null, name: string | null }[]} rows
+ * @param {string[]} [colors] selected dominant colours; order does not matter
  */
-export function suggestFingerprint(rows) {
+export function suggestFingerprint(rows, colors = []) {
   const items = [...rows]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((r) => ({
@@ -30,7 +31,11 @@ export function suggestFingerprint(rows) {
       material: r.material,
       name: r.name,
     }));
-  return hashJson({ v: SUGGEST_CACHE_VERSION, items });
+  return hashJson({
+    v: SUGGEST_CACHE_VERSION,
+    items,
+    ...(colors.length ? { colors: [...colors].sort() } : {}),
+  });
 }
 
 /**

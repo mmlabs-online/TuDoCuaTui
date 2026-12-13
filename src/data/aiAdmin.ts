@@ -1,3 +1,4 @@
+import { isTryOnCharacterId } from "@/constants/characters";
 import { isAdminKeyProvider, type AdminKeyProvider } from "@/features/admin/adminProviders";
 import { isServerErrorCode, type AiServerErrorCode } from "@/shared/ai/errors";
 import { ApiError } from "./apiErrors";
@@ -12,6 +13,9 @@ export const ADMIN_ERROR_CODES = [
   "invalid_input",
   "unknown_user",
   "grant_key_mismatch",
+  "conflict",
+  "photos_unavailable",
+  "character_store_failed",
 ] as const;
 export type AdminErrorCode = AiServerErrorCode | (typeof ADMIN_ERROR_CODES)[number] | "network";
 
@@ -29,10 +33,11 @@ export class AiAdminError extends Error {
   }
 }
 
+export type AdminRole = "owner" | "admin" | "user";
 export interface AdminMe {
   id: string;
   email: string | null;
-  role: "owner" | "user";
+  role: AdminRole;
 }
 export interface AdminKeyInfo {
   provider: AdminKeyProvider;
@@ -65,6 +70,33 @@ export interface AdminGrantResult {
   replay: boolean;
 }
 
+export interface AdminCharacter {
+  id: string;
+  version: number | null;
+  ready: boolean;
+  updatedAt: string | null;
+}
+export interface AdminCharacterResult {
+  id: string;
+  version: number;
+  ready: true;
+  updatedAt: string;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  createdAt: string;
+  actorUserId: string;
+  action: string;
+  targetUserId: string | null;
+  oldValue: Record<string, unknown> | null;
+  newValue: Record<string, unknown> | null;
+}
+export interface AdminAuditPage {
+  entries: AdminAuditEntry[];
+  nextBefore: string | null;
+}
+
 export interface AiAdminClient {
   me(): Promise<AdminMe>;
   listKeys(): Promise<AdminKeyInfo[]>;
@@ -80,12 +112,18 @@ export interface AiAdminClient {
   listPending(): Promise<AdminPendingAccount[]>;
   approvePending(userId: string): Promise<AdminApproveResult>;
   addCredits(userId: string, amount: number, requestKey: string): Promise<AdminGrantResult>;
+  listCharacters(): Promise<AdminCharacter[]>;
+  /** Generates or regenerates the reference render (a paid provider call). Sends no body. */
+  generateCharacter(id: string): Promise<AdminCharacterResult>;
+  /** Latest first; pass the previous page's `nextBefore` to continue. */
+  listAudit(before?: string): Promise<AdminAuditPage>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const bad = () => new AiAdminError(200, "internal");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const AUDIT_ID_RE = /^[1-9][0-9]{0,17}$/;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 const toSettings = (j: unknown): AdminGrantSettings => {
@@ -159,7 +197,7 @@ export function createHttpAiAdmin(
         !isObj(j) ||
         typeof j.id !== "string" ||
         (j.email !== null && typeof j.email !== "string") ||
-        (j.role !== "owner" && j.role !== "user")
+        (j.role !== "owner" && j.role !== "admin" && j.role !== "user")
       )
         throw bad();
       return { id: j.id, email: j.email, role: j.role };
@@ -235,6 +273,73 @@ export function createHttpAiAdmin(
       const j = await call("POST", `${userPath("users", userId)}/grants`, { amount, requestKey });
       if (!isObj(j) || !isObj(j.grant) || !isInt(j.grant.amount)) throw bad();
       return { amount: j.grant.amount, replay: j.replay === true };
+    },
+    listCharacters: async () => {
+      const j = await call("GET", "/admin/characters");
+      if (!isObj(j) || !Array.isArray(j.characters)) throw bad();
+      return j.characters.map((c: unknown) => {
+        if (
+          !isObj(c) ||
+          !isTryOnCharacterId(c.id) ||
+          typeof c.ready !== "boolean" ||
+          (c.version !== null && !isInt(c.version)) ||
+          (c.updatedAt !== null && typeof c.updatedAt !== "string")
+        )
+          throw bad();
+        return { id: c.id, version: c.version, ready: c.ready, updatedAt: c.updatedAt };
+      });
+    },
+    generateCharacter: async (id) => {
+      if (!isTryOnCharacterId(id)) throw new AiAdminError(400, "invalid_input");
+      const j = await call("POST", `/admin/characters/${id}/generate`);
+      if (
+        !isObj(j) ||
+        j.id !== id ||
+        !isInt(j.version) ||
+        j.ready !== true ||
+        typeof j.updatedAt !== "string"
+      )
+        throw bad();
+      return { id, version: j.version, ready: true, updatedAt: j.updatedAt };
+    },
+    listAudit: async (before) => {
+      if (before !== undefined && (typeof before !== "string" || !AUDIT_ID_RE.test(before)))
+        throw new AiAdminError(400, "invalid_input");
+      const j = await call("GET", `/admin/audit${before === undefined ? "" : `?before=${before}`}`);
+      if (
+        !isObj(j) ||
+        !Array.isArray(j.entries) ||
+        (j.nextBefore !== null &&
+          !(typeof j.nextBefore === "string" && AUDIT_ID_RE.test(j.nextBefore)))
+      )
+        throw bad();
+      const values = (v: unknown) => {
+        if (v !== null && !isObj(v)) throw bad();
+        return v as Record<string, unknown> | null;
+      };
+      const entries = j.entries.map((e: unknown): AdminAuditEntry => {
+        if (
+          !isObj(e) ||
+          typeof e.id !== "string" ||
+          !AUDIT_ID_RE.test(e.id) ||
+          typeof e.createdAt !== "string" ||
+          Number.isNaN(Date.parse(e.createdAt)) ||
+          typeof e.actorUserId !== "string" ||
+          typeof e.action !== "string" ||
+          (e.targetUserId !== null && typeof e.targetUserId !== "string")
+        )
+          throw bad();
+        return {
+          id: e.id,
+          createdAt: e.createdAt,
+          actorUserId: e.actorUserId,
+          action: e.action,
+          targetUserId: e.targetUserId,
+          oldValue: values(e.oldValue),
+          newValue: values(e.newValue),
+        };
+      });
+      return { entries, nextBefore: j.nextBefore };
     },
   };
 }

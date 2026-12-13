@@ -10,7 +10,14 @@ describe("admin copy", () => {
       expect(adminErrorMessage(code).length).toBeGreaterThan(0);
     }
     expect(adminErrorMessage("forbidden")).toBe(ADMIN_ERRORS.forbidden);
-    for (const code of ["invalid_input", "unknown_user", "grant_key_mismatch"] as const) {
+    for (const code of [
+      "invalid_input",
+      "unknown_user",
+      "grant_key_mismatch",
+      "conflict",
+      "photos_unavailable",
+      "character_store_failed",
+    ] as const) {
       expect(adminErrorMessage(code)).toBe(ADMIN_ERRORS[code]);
       expect(adminErrorMessage(code)).not.toBe(adminErrorMessage("internal"));
     }
@@ -23,5 +30,18 @@ describe("admin copy", () => {
     for (const secret of ["AI_KEK", "ai_app_keys", "TUDO_OWNER_SUB"]) {
       expect(text).not.toContain(secret);
     }
+  });
+  it("audit copy block is complete", () => {
+    const a = ADMIN_COPY.audit;
+    for (const t of [a.title, a.empty, a.more, a.moreFailed, a.noValue])
+      expect(t.length).toBeGreaterThan(0);
+    expect(Object.keys(a.actions).sort()).toEqual([
+      "ai_key.deleted",
+      "ai_key.replaced",
+      "character.generated",
+      "credit_settings.updated",
+      "credits.manual_added",
+      "welcome.approved",
+    ]);
   });
 });

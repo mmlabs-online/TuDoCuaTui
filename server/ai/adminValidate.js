@@ -1,6 +1,8 @@
 // @ts-check
-// Pure body and param parsers for the credit admin routes (F-706.5). Strict: exact keys, integers only.
+// Pure body and param parsers for the credit admin routes (F-706.5) and the AI config admin route (F-1201.4).
+// Strict: exact keys, integers only.
 import { toUserId } from "../user.js";
+import { isValidCap, isValidPrice } from "./aiConfigRules.js";
 
 const MAX_AMOUNT = 100000;
 const KEY_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -48,4 +50,59 @@ export function parseManualGrantBody(body) {
 export function parseUserIdParam(raw) {
   if (typeof raw !== "string" || !UUID_RE.test(raw)) return null;
   return toUserId(raw) === raw ? raw : null;
+}
+
+/**
+ * Query string of GET /api/admin/audit (F-1202): only `before` (decimal id) and `limit` (1..50, default 20), each at most once.
+ * @param {string} query
+ * @returns {{ ok: true, value: { before: string | null, limit: number } } | Bad}
+ */
+export function parseAuditQuery(query) {
+  const sp = new URLSearchParams(query);
+  for (const k of new Set(sp.keys())) {
+    if (k !== "before" && k !== "limit") return { ok: false, field: k, reason: "unknown" };
+    if (sp.getAll(k).length > 1) return { ok: false, field: k, reason: "duplicate" };
+  }
+  const before = sp.get("before");
+  if (before !== null && !/^[1-9][0-9]{0,17}$/.test(before)) {
+    return { ok: false, field: "before", reason: "invalid" };
+  }
+  const rawLimit = sp.get("limit");
+  if (rawLimit !== null && !/^[1-9][0-9]?$/.test(rawLimit)) {
+    return { ok: false, field: "limit", reason: "invalid" };
+  }
+  const limit = rawLimit === null ? 20 : Number(rawLimit);
+  if (limit > 50) return { ok: false, field: "limit", reason: "invalid" };
+  return { ok: true, value: { before, limit } };
+}
+
+const PRICE_FIELDS = /** @type {const} */ (["photo_fill", "suggest", "outfit_render"]);
+
+/**
+ * @param {unknown} body
+ * @returns {{ ok: true, value: { prices: { photo_fill: number, suggest: number, outfit_render: number }, capMicroUsd: number, tryOnEnabled: boolean } } | Bad}
+ */
+export function parseAiConfigBody(body) {
+  const b = exactObject(body, ["prices", "capMicroUsd", "tryOnEnabled"]);
+  const p = b && exactObject(b.prices, [...PRICE_FIELDS]);
+  if (!b || !p) return { ok: false, field: "body", reason: "shape" };
+  for (const k of PRICE_FIELDS) {
+    if (!isValidPrice(p[k])) return { ok: false, field: `prices.${k}`, reason: "priceInvalid" };
+  }
+  const { capMicroUsd, tryOnEnabled } = b;
+  if (!isValidCap(capMicroUsd)) return { ok: false, field: "capMicroUsd", reason: "capInvalid" };
+  if (typeof tryOnEnabled !== "boolean")
+    return { ok: false, field: "tryOnEnabled", reason: "flagInvalid" };
+  return {
+    ok: true,
+    value: {
+      prices: {
+        photo_fill: /** @type {number} */ (p.photo_fill),
+        suggest: /** @type {number} */ (p.suggest),
+        outfit_render: /** @type {number} */ (p.outfit_render),
+      },
+      capMicroUsd: /** @type {number} */ (capMicroUsd),
+      tryOnEnabled,
+    },
+  };
 }

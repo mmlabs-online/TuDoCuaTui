@@ -9,6 +9,7 @@ import {
   isOccasionId,
   type OccasionId,
 } from "@/constants/occasions";
+import { normalizeOutfitColors, outfitColorChoices } from "@/constants/outfitColors";
 import { characterLabel } from "@/constants/characters";
 import { categoryIcons } from "@/constants/wardrobe";
 import { WEATHER_PLACES } from "@/constants/weather";
@@ -20,11 +21,14 @@ import { SEASON_TO_DB, type DbSeason } from "@/data/mappers";
 import type { Weather, WeatherClient } from "@/data/weather";
 import { aiAvailability } from "@/features/items/aiFill";
 import { useAiLoad } from "@/features/items/useAiLoad";
+import { ColorPicker } from "@/features/outfits/ColorPicker";
 import { OUTFITS_COPY as COPY, TRYON_COPY } from "@/features/outfits/copy";
 import { AiStateNote } from "@/features/settings/AiStateNote";
 import { CREDITS_COPY } from "@/features/settings/copy";
 import {
+  aiPoolSeed,
   candidatePool,
+  presentColorIds,
   suggestOutfits,
   toAiOutfits,
   weatherKind,
@@ -116,9 +120,21 @@ export function OutfitsModal({
   }, [weather, place]);
   const w = status === "ready" ? (data ?? undefined) : undefined;
   const [occasion, setOccasion] = useState<OccasionId | undefined>(undefined);
-  const { season, outfits, fallback } = useMemo(
-    () => suggestOutfits(items, { now, seed, avoid, weather: w, occasion }),
-    [items, now, seed, avoid, w, occasion],
+  const [colorSel, setColorSel] = useState<string[]>([]);
+  const colorChoices = useMemo(() => outfitColorChoices(presentColorIds(items)), [items]);
+  // Effective selection: what is picked and still offered (a colour that vanished from the wardrobe is dropped).
+  const colors = useMemo(
+    () =>
+      normalizeOutfitColors(
+        colorSel,
+        colorChoices.map((c) => c.id),
+      ),
+    [colorSel, colorChoices],
+  );
+  const colorsKey = colors.join(",");
+  const { season, outfits, fallback, colorMiss } = useMemo(
+    () => suggestOutfits(items, { now, seed, avoid, weather: w, occasion, colors }),
+    [items, now, seed, avoid, w, occasion, colors],
   );
 
   const { load, retry: retryLoad, refresh } = useAiLoad(ai?.credits);
@@ -149,14 +165,21 @@ export function OutfitsModal({
     );
   const [aiOn, setAiOn] = useState(false);
   const pool = useMemo(
-    () => candidatePool(items, { now, weather: w, occasion }),
-    [items, now, w, occasion],
+    () =>
+      candidatePool(items, {
+        now,
+        seed: aiPoolSeed(now, seed - now),
+        weather: w,
+        occasion,
+        colors,
+      }),
+    [items, now, seed, w, occasion, colors],
   );
   const poolKey = pool.map((i) => i.id).join(",");
   const { cold, hot, rain } = weatherKind(w);
   const seasonId: DbSeason | undefined = SEASON_TO_DB[season];
   const eligible = !!seasonId && pool.length >= 2 && outfits.length > 0;
-  const aiKey = [poolKey, seasonId, cold, hot, rain, occasion ?? ""].join("|");
+  const aiKey = [poolKey, seasonId, cold, hot, rain, occasion ?? "", colorsKey].join("|");
   const [aiOutcome, setAiOutcome] = useState<{
     key: string;
     result?: AiSuggestResult;
@@ -202,6 +225,7 @@ export function OutfitsModal({
           weather: { cold, hot, rain },
           avoidIds: aiRequest.avoid.slice(0, 40),
           ...(occasion ? { occasion } : {}),
+          ...(colors.length ? { colors } : {}),
         },
         ac.signal,
       )
@@ -235,6 +259,7 @@ export function OutfitsModal({
     hot,
     rain,
     occasion,
+    colors,
   ]);
   useEffect(() => () => abortRef.current?.abort(), []);
   const placeName = WEATHER_PLACES.find((p) => p.id === place)?.name ?? "";
@@ -309,6 +334,18 @@ export function OutfitsModal({
             </label>
           ))}
         </fieldset>
+        <ColorPicker
+          choices={colorChoices}
+          selected={colors}
+          onChange={(next) =>
+            setColorSel(
+              normalizeOutfitColors(
+                next,
+                colorChoices.map((c) => c.id),
+              ),
+            )
+          }
+        />
         {!!ai && outfits.length > 0 && availability.kind !== "loading" && (
           <label className="outfit-ai-toggle">
             <input
@@ -378,6 +415,7 @@ export function OutfitsModal({
             {fallback && (
               <p className="outfit-fallback-note">{COPY.fallbackNote(season, { cold, hot })}</p>
             )}
+            {colorMiss && !showAi && <p className="outfit-fallback-note">{COPY.colors.noMatch}</p>}
             {aiActive && (
               <p className="outfit-ai-note" role="status">
                 {aiLoading ? COPY.ai.loading : aiStale ? COPY.ai.stale : (aiNote ?? "")}

@@ -2,9 +2,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CAP_MICRO_USD as MONTHLY_CAP_MICRO_USD } from "./aiConfigRules.js";
 import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 import { cheapestEstimate, createSpendMeter, USER_KINDS, wouldRefuse } from "./spend.js";
-import { estimateMicroUsd, KIND_CEILINGS, MONTHLY_CAP_MICRO_USD } from "./spendPrices.js";
+import { estimateMicroUsd, KIND_CEILINGS } from "./spendPrices.js";
 
 const aiDir = import.meta.dirname;
 const server = path.resolve(aiDir, "..");
@@ -119,7 +120,7 @@ describe("spend meter (no database)", () => {
     expect(spendPricesSrc).not.toMatch(re);
   });
 
-  it("only app.js imports spend.js (the AI spend cap, F-706.4, and the default meter for GET /api/admin/spend, F-706.5); only spend.js imports spendPrices.js; only spend.js and db.js mention withSpendMeter", () => {
+  it("only app.js imports spend.js (the AI spend cap, F-706.4, and the default meter for GET /api/admin/spend, F-706.5); only spend.js imports spendPrices.js (plus the suggest size guard); only spend.js and db.js mention withSpendMeter", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
@@ -128,7 +129,11 @@ describe("spend meter (no database)", () => {
         new RegExp(`from\\s+["'][^"']*/${name}\\.js["']`).test(readFileSync(f, "utf8")),
       );
     expect(importers("spend").map((f) => path.basename(f))).toEqual(["app.js"]);
-    expect(importers("spendPrices").map((f) => path.basename(f))).toEqual(["spend.js"]);
+    // suggestOutfits.js only reads KIND_CEILINGS.suggest for its prompt-size guard (F-712.2); it never prices or reserves.
+    expect(importers("spendPrices").map((f) => path.basename(f))).toEqual([
+      "spend.js",
+      "suggestOutfits.js",
+    ]);
 
     const withSpendMeterUsers = files.filter((f) =>
       readFileSync(f, "utf8").includes("withSpendMeter"),
@@ -144,17 +149,20 @@ describe("spend meter (no database)", () => {
 
 describe("cap helpers (F-706.9)", () => {
   it("wouldRefuse: spent + est > CAP is true; spent + est = CAP is false; null est is true", () => {
-    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 11)).toBe(true);
-    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 10)).toBe(false);
-    expect(wouldRefuse(0, 10)).toBe(false);
-    expect(wouldRefuse(0, null)).toBe(true);
+    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 11, MONTHLY_CAP_MICRO_USD)).toBe(true);
+    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 10, MONTHLY_CAP_MICRO_USD)).toBe(false);
+    expect(wouldRefuse(0, 10, MONTHLY_CAP_MICRO_USD)).toBe(false);
+    expect(wouldRefuse(0, 1, 0)).toBe(true);
+    expect(wouldRefuse(0, 0, 0)).toBe(false);
+    expect(wouldRefuse(0, null, MONTHLY_CAP_MICRO_USD)).toBe(true);
   });
 
-  it("cheapestEstimate: gemini shared model is the photo_fill estimate; unknown model is null; USER_KINDS", () => {
+  it("cheapestEstimate: gemini shared model is the smaller of the photo_fill and suggest estimates; unknown model is null; USER_KINDS", () => {
     const photo = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill");
     expect(photo).toBe(15040);
-    expect(estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest")).toBeGreaterThan(photo!);
-    expect(cheapestEstimate("gemini", SHARED_TEXT.model)).toBe(photo);
+    // F-712.2: the suggest ceiling (30 candidates) is now below the photo ceiling, so it is the cheaper kind.
+    const suggest = estimateMicroUsd("gemini", SHARED_TEXT.model, "suggest");
+    expect(cheapestEstimate("gemini", SHARED_TEXT.model)).toBe(Math.min(photo!, suggest!));
     expect(cheapestEstimate("gemini", "no-such-model")).toBeNull();
     expect([...USER_KINDS]).toEqual(["photo_fill", "suggest"]);
   });

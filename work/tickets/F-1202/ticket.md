@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | security, db |
@@ -12,7 +12,7 @@
 | Attempts | 0 |
 | Created | 2026-12-13 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/148 |
 
 ## Goal
 Keep an append-only record of every admin action, so changes by different admins can be traced.
@@ -44,7 +44,15 @@ Keep an append-only record of every admin action, so changes by different admins
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
+Split approved (batch Q1): this ticket keeps the audit table, helper and read API (plan slice F-1202.1); the audit screen is F-1202.2.
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 5 (database-optimizer×1 opus 34k, planner×1 opus 139k, implementer×1 opus 138k, reviewer×1 opus 72k, security-auditor×1 opus 37k).
+- Done: slice F-1202.1 (audit table, helper, same-transaction writes, read API); review PASS; security PASS (🟡 owner/runtime role split). PR #148. Added M-72 (apply migration).
+- In progress / next: Ming merges PR #148 (High), then `/run-batch --resume` builds F-1201.1 (slice a).
+- Gotchas: F-1201.1 must add its maintenance value to `ADMIN_AUDIT_WRITERS` and `alter policy admin_audit_insert`; tests enforce it.

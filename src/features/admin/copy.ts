@@ -1,10 +1,13 @@
+import { CHARACTER_REF_COST_MICRO_USD } from "@/constants/characters";
 import { ADMIN_ERROR_CODES, type AdminErrorCode } from "@/data/aiAdmin";
 import { aiErrorMessage } from "@/features/settings/copy";
 import type { AdminKeyProvider } from "./adminProviders";
+import { formatUsd } from "./format";
 
 export const ADMIN_COPY = {
   open: "Quản trị AI",
   eyebrow: "CHỦ SỞ HỮU",
+  eyebrowAdmin: "QUẢN TRỊ VIÊN",
   title: "Quản trị AI",
   close: "Đóng",
   loading: "Đang tải…",
@@ -24,6 +27,7 @@ export const ADMIN_COPY = {
     title: "Key AI dùng chung",
     saved: (hint: string) => `Đã lưu: ${hint}`,
     none: "Chưa có key",
+    ownerOnly: "Chỉ chủ sở hữu mới đặt hoặc thay key.",
     set: "Đặt key",
     replace: "Thay key",
     test: "Kiểm tra",
@@ -85,6 +89,48 @@ export const ADMIN_COPY = {
     save: "Lưu",
     saved: "Đã lưu cài đặt",
   },
+  characters: {
+    title: "Nhân vật thử đồ",
+    ready: "Đã có",
+    missing: "Chưa tạo",
+    version: (n: number) => `v${n}`,
+    date: (d: string) => `Cập nhật ${d}`,
+    noDate: "—",
+    generate: "Tạo",
+    regenerate: "Tạo lại",
+    generateLabel: (name: string) => `Tạo ảnh gốc cho ${name}`,
+    regenerateLabel: (name: string) => `Tạo lại ảnh gốc cho ${name}`,
+    working: "Đang tạo…",
+    done: (name: string) => `Đã tạo ảnh gốc cho ${name}`,
+    confirm: {
+      title: (name: string) => `Tạo ảnh gốc cho ${name}?`,
+      cost: `Ước tính tối đa khoảng ${formatUsd(CHARACTER_REF_COST_MICRO_USD)} cho mỗi lần tạo.`,
+      note: "Ảnh thử đồ đã tạo vẫn giữ nguyên cho đến khi người dùng vẽ lại.",
+      confirm: "Tạo",
+      cancel: "Huỷ",
+    },
+  },
+  audit: {
+    title: "Nhật ký quản trị",
+    empty: "Chưa có hoạt động nào",
+    more: "Xem thêm",
+    moreFailed: "Không tải thêm được. Thử lại",
+    actor: (id: string) => `bởi ${id}`,
+    target: (id: string) => `cho ${id}`,
+    unknown: (action: string) => action,
+    actions: {
+      "ai_key.replaced": (provider: string) => `Đã thay key ${provider}`,
+      "ai_key.deleted": (provider: string) => `Đã xoá key ${provider}`,
+      "credit_settings.updated": (o: string, n: string) =>
+        `Đã đổi cài đặt tặng credit: ${o} → ${n}`,
+      "welcome.approved": (amount: string) => `Đã duyệt tài khoản mới (${amount} credit)`,
+      "credits.manual_added": (amount: string) => `Đã cộng ${amount} credit`,
+      "character.generated": (character: string, version: string) =>
+        `Đã tạo ảnh gốc ${character} (${version})`,
+    },
+    settings: (welcome: string, monthly: string) => `chào mừng ${welcome}, hằng tháng ${monthly}`,
+    noValue: "?",
+  },
 } as const;
 
 export const PROVIDER_LABELS: Record<AdminKeyProvider, string> = {
@@ -98,6 +144,9 @@ export const ADMIN_ERRORS: Record<(typeof ADMIN_ERROR_CODES)[number], string> = 
   not_found: "Không tìm thấy",
   invalid_input: "Dữ liệu không hợp lệ, kiểm tra lại mã tài khoản và số credit",
   unknown_user: "Tài khoản này chưa có sổ credit (chưa từng đăng nhập) hoặc mã bị sai",
+  conflict: "Nhân vật đang được cập nhật ở nơi khác. Làm mới rồi thử lại",
+  photos_unavailable: "Kho ảnh chưa sẵn sàng, chưa tạo được nhân vật",
+  character_store_failed: "Không lưu được ảnh nhân vật. Ảnh cũ vẫn giữ nguyên, thử lại sau",
   grant_key_mismatch: "Yêu cầu trước đó khác nội dung. Bấm Cộng credit lần nữa để gửi yêu cầu mới",
 };
 

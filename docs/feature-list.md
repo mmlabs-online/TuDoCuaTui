@@ -251,7 +251,7 @@ Set up the real Supabase project and verify PR #1.
 - A checkbox in the import modal; when on, each photo is tagged during import.
 
 #### F-704 · Outfit suggestion · P2 · M3 · L
-- "Hôm nay mặc gì?": suggests 3 outfits from active items using season, weather (optional) and stale items first.
+- "Hôm nay mặc gì?": suggests 3 outfits from active items using season, weather (optional) and stale items first. **Changed by D62 (F-712):** style first; wear data no longer used.
 - Status: F-704.1 to F-704.5 are MERGED and T-032 is an open tidy-up. F-707 extends this flow and does not re-spec it.
 
 #### AI stylist (F-705 to F-711) · overview
@@ -284,7 +284,7 @@ Locked by Ming on 2026-11-21; open questions answered on 2026-11-22 and recorded
 |---|---|
 | Cached suggestion, or viewing an existing render | 0 |
 | AI photo fill | 1 |
-| New AI suggestion | 1 |
+| New AI suggestion | 3 (F-712.2, D62(5); stored in `ai_config.price_suggest`, set to 3 by migration `20261213170000`) |
 | Draw or redraw a try-on render | 13 (OQ-17 answered 2026-12-12; D53 priced a sticker at 10) |
 | Welcome grant | +300 |
 | Monthly grant (no rollover) | +60 |
@@ -329,11 +329,11 @@ The admin can adjust the grant numbers and add credits manually.
 - **F-707.4 Occasion UI:** occasion picker in the outfits modal; AI runs only on an explicit action.
 - **AC:**
   - Occasion is validated against the enum; free text is rejected with 400.
-  - At most 20 candidates reach the provider, enforced on the server (target about 15 to 20, down from 40).
+  - At most 20 candidates reach the provider, enforced on the server (target about 15 to 20, down from 40). F-712.2: 30.
   - The suggestion request contains no image data (test on the outgoing provider payload).
   - A repeat request on the same UTC+7 day with the same wardrobe fingerprint, occasion and weather bucket makes no provider call and costs 0 credits.
   - The fingerprint covers item ids and prompt metadata, not wear logs, so logging a wear does not spend a credit.
-  - The existing shuffle action is a new AI suggestion (1 credit) and replaces the cached result.
+  - The existing shuffle action is a new AI suggestion (3 credits) and replaces the cached result.
   - Changing weather or place never triggers a paid call by itself. Today the modal calls the AI automatically on these changes; this must be removed.
   - A client disconnect after dispatch does not waste the call: the result is stored and committed, and a retry with the same idempotency key gets it.
 
@@ -375,6 +375,17 @@ Direction chosen by Ming on 2026-12-11 (see F-705). **Preconditions before any u
   - No user self-photo or face photo is ever used as the character reference; no upload path for one exists.
   - Works at 390px and in dark mode (R9); Vietnamese copy stays in one place (R6).
 - **Technical notes:** the character reference is app-wide, which does not fit the `owner_only` policy (same issue as F-706), so the plan must propose a narrow access path. The existing shared-key table already allows `openai` (F-706.3), and `server/ai/openai.js` exists; the plan must check what it covers. Pure logic (cache-key builder, eligibility, garment cap) gets unit tests (R8).
+
+#### F-712 · Style-first outfit suggestions, provider switch and dominant colours · P1 · M4 · L (split) · High · D62
+Users found AI outfits ugly and unreasonable: the pool and prompt favoured never-worn and long-unworn items, and styling was one line. D62 makes style the only priority.
+- **F-712.1 Style first:** wear signals removed from the pool, prompt and rule-based suggestions; style-first prompt with colour, pattern, formality and shoe rules; server drops outfits with 2+ patterned items or more than 3 non-neutral colours.
+- **F-712.2 Provider switch:** `TUDO_SUGGEST_PROVIDER` picks Claude Sonnet 5.5 (default) or Gemini 3.8 Flash; one automatic fallback to the other on provider errors or a missing key; suggestion price 3 credits; candidate cap 30.
+- **F-712.3 Dominant colours:** pick 0–3 colours from the fixed list next to the occasion; soft preference; part of the cache key.
+- **AC:**
+  - No wear data (count, last worn) reaches the prompt or orders the candidate pool.
+  - Outfits with 2+ patterned items or more than 3 non-neutral colours never reach the user.
+  - The configured provider answers; on its provider error the other provider is called once; the user is charged 3 credits once per tap.
+  - Selected colours are validated against the fixed list (max 3) and never block a result.
 
 #### Open questions — AI stylist
 
@@ -484,7 +495,7 @@ Each has a proposed default. None of these defaults is a decision until Ming con
 | Add credits manually to one account | Built | F-706.5 `/api/admin/credits/users/:userId/grants`, F-706.6.2 screen |
 | This month's spend against the cap | Built (read only) | F-706.5 `/api/admin/spend` |
 | Characters: generate the reference render | API built, **no admin screen** | F-711.3 `/api/admin/characters`, `/api/admin/characters/:id/generate`; ids and labels in `src/constants/characters.ts` and `server/ai/characters.js` |
-| Credit price per action | **Not built**: code constant `CREDIT_PRICES` in `server/ai/creditMath.js` (photo fill 1, suggestion 1, render 13; D53, D59(5)) | New: F-1201 |
+| Credit price per action | Price stored in `ai_config` (F-1201.1; photo fill 1, suggestion 3 via migration `20261213170000`, render 13); `CREDIT_PRICES` in `server/ai/creditMath.js` is the default/fallback (D53, D59(5), D62(5)). Admin screen: not built | New: F-1201 |
 | Spend cap amount | **Not built**: code constant `MONTHLY_CAP_MICRO_USD` ($20, D53) | New: F-1201 (OQ-25) |
 | Try-on on/off | **Not built** as a switch. Today try-on is off only when the OpenAI key is unset or the cap is reached | New: F-1201 |
 | Provider or model choice | **Not configurable**, by decision: text provider per D52, image model per D59(1); a model needs a priced row (D53) | Non-goal v1 (OQ-24) |
@@ -597,6 +608,7 @@ BUG-012, BUG-013 → F-707.1 → F-707.2 → F-707.3 → F-707.4 (F-707 can run 
 F-705 (DONE 2026-12-11) → F-708, F-709 retired; F-710 deferred
 Decision replacing D58 (M-57) + F-706.4 + F-707.4 → F-711.1, F-711.2, F-711.3 → F-711.4 → F-711.5 → F-711.6
 OQ-18 = crop/blur → F-711.7 → F-711.6
+D62 → F-712.1 → F-712.2 → F-712.3 (Ming M-69 before the Claude release)
 Ming verifies OpenAI terms + sets console cap + confirms price → OpenAI shared key set (first real render)
 D60 + Ming creates the Identity role → F-1200 → F-1202 → F-1201.1 → F-1201.2; F-1200 + F-711.3 → F-1201.3
 OQ-26, OQ-27 + F-1202 → F-1203.1 → F-1203.2

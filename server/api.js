@@ -1,5 +1,7 @@
 // @ts-check
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
+import { handleAdminAiConfig } from "./ai/adminAiConfigRoutes.js";
+import { handleAdminAudit } from "./ai/adminAuditRoutes.js";
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
@@ -12,7 +14,7 @@ import { serveRender } from "./ai/renderServe.js";
 import { handleSuggestOutfits } from "./ai/suggestOutfits.js";
 import { handleTagPhoto } from "./ai/tagPhoto.js";
 import { handleBackup } from "./backup.js";
-import { isOwner, meBody } from "./me.js";
+import { canAdmin, isOwner, isOwnerOnlyRoute, meBody } from "./me.js";
 import { dbLogFields, mapDbError } from "./errors.js";
 import { readJson, sendError, sendJson } from "./http.js";
 import { deleteDriveFiles, handlePhoto, servePhoto } from "./photos.js";
@@ -80,6 +82,12 @@ function match(parts) {
   if (parts.length === 6 && a === "admin" && b === "characters" && c && parts[5] === "generate") {
     return { route: "/api/admin/characters/:id/generate", allow: "POST" };
   }
+  if (parts.length === 4 && a === "admin" && b === "audit") {
+    return { route: "/api/admin/audit", allow: "GET" };
+  }
+  if (parts.length === 4 && a === "admin" && b === "ai-config") {
+    return { route: "/api/admin/ai-config", allow: "GET, PUT" };
+  }
   if (parts.length === 4 && a === "admin" && b === "spend") {
     return { route: "/api/admin/spend", allow: "GET" };
   }
@@ -105,9 +113,11 @@ function match(parts) {
  *   pool: import("./items.js").Pool | null,
  *   userId: import("./user.js").UserId,
  *   email: string | null,
+ *   isAdmin?: boolean,
  *   ownerSub: import("./user.js").UserId | null,
  *   creditAdmin: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter: import("./ai/spend.js").SpendMeter | null,
+ *   adminAudit: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
  *   characters: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   characterSlots: { tryAcquire(userId: string): (() => void) | null },
  *   ai: import("./ai/routes.js").AiContext | null,
@@ -130,9 +140,11 @@ export async function handleApi(
     pool,
     userId,
     email,
+    isAdmin,
     ownerSub,
     creditAdmin,
     spendMeter,
+    adminAudit,
     characters,
     characterSlots,
     ai,
@@ -152,8 +164,13 @@ export async function handleApi(
   },
 ) {
   const parts = pathname.split("/");
-  // Every /api/admin/* path, method and shape is owner-only: non-owners get 403 before any route matching (F-706.5).
-  if (parts[0] === "" && parts[1] === "api" && parts[2] === "admin" && !isOwner(userId, ownerSub)) {
+  // Every /api/admin/* path, method and shape is admin-or-owner: others get 403 before any route matching (F-706.5).
+  if (
+    parts[0] === "" &&
+    parts[1] === "api" &&
+    parts[2] === "admin" &&
+    !canAdmin(userId, ownerSub, isAdmin)
+  ) {
     setRoute("/api/admin");
     log({ event: "admin", id, code: "forbidden" });
     return sendError(res, 403, "forbidden");
@@ -173,6 +190,10 @@ export async function handleApi(
   if (write && (site === "cross-site" || site === "same-site")) {
     return sendError(res, 403, "forbidden_origin");
   }
+  if (isOwnerOnlyRoute(m.route, method) && !isOwner(userId, ownerSub)) {
+    log({ event: "admin", id, code: "owner_only" });
+    return sendError(res, 403, "forbidden");
+  }
   if (m.route === "/api/backup" || m.route === "/api/restore") {
     return await handleBackup(req, res, { route: m.route, pool, userId, id, backup, log, now });
   }
@@ -182,11 +203,33 @@ export async function handleApi(
   if (m.route === "/api/weather") {
     return await handleWeather(req, res, { weather, userId, query, id, log });
   }
+  if (m.route === "/api/admin/audit") {
+    return await handleAdminAudit(req, res, {
+      query,
+      userId,
+      isAdmin,
+      ownerSub,
+      adminAudit,
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/ai-config") {
+    return await handleAdminAiConfig(req, res, {
+      userId,
+      isAdmin,
+      ownerSub,
+      aiConfig: ai?.aiConfig ?? null,
+      id,
+      log,
+    });
+  }
   if (m.route.startsWith("/api/admin/credits") || m.route === "/api/admin/spend") {
     return await handleAdminCredits(req, res, {
       route: m.route,
       parts,
       userId,
+      isAdmin,
       ownerSub,
       creditAdmin,
       spendMeter,
@@ -198,6 +241,7 @@ export async function handleApi(
     return await handleAdminAiKeys(req, res, {
       parts,
       userId,
+      isAdmin,
       ownerSub,
       appKeys: ai?.appKeys ?? null,
       id,
@@ -210,6 +254,7 @@ export async function handleApi(
     return await handleAdminCharacters(req, res, {
       parts,
       userId,
+      isAdmin,
       ownerSub,
       characters,
       characterSlots,
@@ -232,7 +277,8 @@ export async function handleApi(
     }
     return await handleRender(req, res, { ai, pool, drive, folders, userId, id, log });
   }
-  if (m.route === "/api/auth/me") return sendJson(res, 200, meBody({ userId, email, ownerSub }));
+  if (m.route === "/api/auth/me")
+    return sendJson(res, 200, meBody({ userId, email, ownerSub, isAdmin }));
   const itemId = parts[3];
   if (itemId !== undefined && !isUuid(itemId)) {
     return sendError(res, 400, "invalid_input", { field: "id", reason: "idInvalid" });

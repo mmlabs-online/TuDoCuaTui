@@ -64,6 +64,7 @@ export const AI_ERROR_STATUS = {
   ai_cap_reached: 503,
   credits_exhausted: 402,
   welcome_pending: 402,
+  tryon_off: 409,
 };
 
 /** @param {AiProvider} provider @returns {string | null} */

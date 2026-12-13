@@ -4,9 +4,11 @@ import type { OccasionId } from "@/constants/occasions";
 import { SEASON_TO_DB } from "@/data/mappers";
 import {
   AI_CANDIDATE_CAP,
+  aiPoolSeed,
   candidatePool,
   cleanReason,
   COLD_SEASONS,
+  presentColorIds,
   SEASON_BY_MONTH,
   seasonOf,
   suggestOutfits,
@@ -212,23 +214,14 @@ describe("season eligibility", () => {
 });
 
 describe("ranking and shuffle", () => {
-  it("stale and never-worn pieces come before recently worn ones", () => {
-    const recent = many("Đầm", 3, { lastWorn: iso(JULY, 2) });
-    const never = mk("Đầm", { wearCount: 0, lastWorn: "" });
-    const stale = many("Đầm", 2, { lastWorn: iso(JULY, 120) });
-    const want = [never, ...stale].map((i) => i.id).sort();
-    for (let seed = 1; seed <= 20; seed++)
-      expect(mainIds([...recent, never, ...stale], seed).sort()).toEqual(want);
-  });
-
-  it("a never-worn item added today still ranks with stale pieces", () => {
-    const recent = many("Đầm", 3, { lastWorn: iso(JULY, 2) });
-    const never = mk("Đầm", { wearCount: 0, lastWorn: "", createdAt: iso(JULY, 0) });
-    const stale = many("Đầm", 2, { lastWorn: iso(JULY, 120) });
-    const want = [never, ...stale].map((i) => i.id).sort();
-    for (let seed = 1; seed <= 20; seed++)
-      expect(mainIds([...recent, never, ...stale], seed).sort()).toEqual(want);
-    expect(run([never]).outfits[0].reasons).toEqual(["neverWorn"]);
+  it("wear data does not change the result for a fixed seed", () => {
+    const base = [...many("Áo", 4), ...many("Quần/váy", 4), ...many("Đầm", 3)];
+    const worn = base.map((i, k) =>
+      k % 2 ? { ...i, wearCount: 0, lastWorn: "" } : { ...i, wearCount: 9, lastWorn: iso(JULY, 1) },
+    );
+    for (let seed = 1; seed <= 10; seed++) {
+      expect(mainIds(worn, seed)).toEqual(mainIds(base, seed));
+    }
   });
 
   it("is deterministic for a fixed seed", () => {
@@ -257,10 +250,8 @@ describe("ranking and shuffle", () => {
 
 describe("reasons and purity", () => {
   it("reasons", () => {
-    expect(run([mk("Đầm", { wearCount: 0, lastWorn: "" })]).outfits[0].reasons).toEqual([
-      "neverWorn",
-    ]);
-    expect(run([mk("Đầm", { lastWorn: iso(JULY, 120) })]).outfits[0].reasons).toEqual(["stale"]);
+    expect(run([mk("Đầm", { wearCount: 0, lastWorn: "" })]).outfits[0].reasons).toEqual([]);
+    expect(run([mk("Đầm", { lastWorn: iso(JULY, 120) })]).outfits[0].reasons).toEqual([]);
     expect(
       run([mk("Đầm", { lastWorn: iso(JULY, 2), seasons: ["Hạ"] })]).outfits[0].reasons,
     ).toEqual(["season"]);
@@ -404,8 +395,8 @@ describe("weather", () => {
 });
 
 describe("candidatePool", () => {
-  const pool = (items: Item[], now = JULY, weather?: WeatherInput) =>
-    candidatePool(items, { now, weather });
+  const pool = (items: Item[], now = JULY, weather?: WeatherInput, seed = 1) =>
+    candidatePool(items, { now, seed, weather });
 
   it("only active items in rule categories", () => {
     const keep = mk("Áo");
@@ -448,19 +439,61 @@ describe("candidatePool", () => {
     expect(has(pool([outer, top], DEC))).toBe(true);
   });
 
-  it("orders never-worn, then longest-unworn, within a role", () => {
-    const a = mk("Áo", { id: "a", wearCount: 3, lastWorn: "2026-03-01" });
-    const b = mk("Áo", { id: "b", wearCount: 3, lastWorn: "2025-01-02" });
-    const c = mk("Áo", { id: "c", wearCount: 2, lastWorn: "" });
-    const d = mk("Áo", { id: "d", wearCount: 0, lastWorn: "", createdAt: "2026-02-01" });
-    const e = mk("Áo", { id: "e", wearCount: 0, lastWorn: "", createdAt: "2026-01-01" });
-    const f = mk("Áo", { id: "f", wearCount: 0, lastWorn: "", createdAt: "2026-01-01" });
-    expect(pool([a, b, c, d, e, f]).map((i) => i.id)).toEqual(["e", "f", "d", "c", "b", "a"]);
+  it("same items with different wear data give the same pool for the same seed", () => {
+    const plain = [...many("Áo", 12), ...many("Quần/váy", 12), ...many("Giày/dép", 4)];
+    const worn = plain.map((i, k) => ({
+      ...i,
+      wearCount: k + 1,
+      lastWorn: iso(JULY, k + 1),
+    }));
+    const unworn = plain.map((i) => ({ ...i, wearCount: 0, lastWorn: "" }));
+    for (const seed of [1, 2, 3]) {
+      expect(pool(worn, JULY, undefined, seed).map((i) => i.id)).toEqual(
+        pool(unworn, JULY, undefined, seed).map((i) => i.id),
+      );
+    }
   });
 
-  it("caps at 20", () => {
+  it("different seeds reorder; input order does not matter for a fixed seed", () => {
+    const items = [...many("Áo", 30), ...many("Quần/váy", 30)];
+    const base = pool(items, JULY, undefined, 1).map((i) => i.id);
+    expect(
+      [2, 3, 4].some(
+        (s) =>
+          pool(items, JULY, undefined, s)
+            .map((i) => i.id)
+            .join() !== base.join(),
+      ),
+    ).toBe(true);
+    const sets = new Set(
+      [1, 2, 3, 4, 5].flatMap((s) => pool(items, JULY, undefined, s).map((i) => i.id)),
+    );
+    expect(sets.size).toBeGreaterThan(AI_CANDIDATE_CAP);
+    expect(pool([...items].reverse(), JULY, undefined, 1).map((i) => i.id)).toEqual(base);
+  });
+
+  it("cold: non-Hạ before Hạ for every seed", () => {
+    const cold = { minC: 15, maxC: 20, rainChance: null };
+    const hot = many("Áo", 4, { seasons: ["Hạ", "Đông"] });
+    const ok = many("Áo", 4, { seasons: ["Đông"] });
+    for (let seed = 1; seed <= 20; seed++) {
+      const got = pool([...hot, ...ok], JULY, cold, seed).map((i) => i.id);
+      const okIds = new Set(ok.map((i) => i.id));
+      expect(got.slice(0, 4).every((id) => okIds.has(id))).toBe(true);
+    }
+  });
+
+  it("aiPoolSeed: stable within a UTC+7 day and with no shuffles; day and shuffles change it", () => {
+    const morning = Date.UTC(2026, 10, 17, 17, 30); // 00:30 on 18 Nov in UTC+7
+    const night = Date.UTC(2026, 10, 18, 16, 30); // 23:30 on 18 Nov in UTC+7
+    expect(aiPoolSeed(morning, 0)).toBe(aiPoolSeed(night, 0));
+    expect(aiPoolSeed(night + 2 * 3600_000, 0)).not.toBe(aiPoolSeed(night, 0));
+    expect(aiPoolSeed(morning, 1)).not.toBe(aiPoolSeed(morning, 0));
+  });
+
+  it("caps at 30", () => {
     expect(pool(many("Áo", 60))).toHaveLength(AI_CANDIDATE_CAP);
-    expect(AI_CANDIDATE_CAP).toBe(20);
+    expect(AI_CANDIDATE_CAP).toBe(30);
   });
 
   it("round-robin keeps every role under the cap", () => {
@@ -488,7 +521,7 @@ describe("candidatePool", () => {
 
   describe("occasion", () => {
     const occ = (items: Item[], occasion: OccasionId | undefined, now = JULY) =>
-      candidatePool(items, { now, occasion })
+      candidatePool(items, { now, seed: 1, occasion })
         .map((i) => i.id)
         .sort();
     const sorted = (list: Item[]) => list.map((i) => i.id).sort();
@@ -500,12 +533,14 @@ describe("candidatePool", () => {
       expect(occ([...work, ...trip, plain], "di_lam")).toEqual(sorted([...work, plain]));
     });
 
-    it("occasion: items tagged for it come first within a role", () => {
+    it("occasion: items tagged for it come first within a role for every seed", () => {
       const tagged = mk("Áo", { tags: ["hẹn hò"], wearCount: 3, lastWorn: iso(JULY, 2) });
-      const rest = many("Áo", 25, { wearCount: 0, lastWorn: "" });
-      const got = candidatePool([...rest, tagged], { now: JULY, occasion: "hen_ho" });
-      expect(got[0].id).toBe(tagged.id);
-      expect(got).toHaveLength(AI_CANDIDATE_CAP);
+      const rest = many("Áo", 35, { wearCount: 0, lastWorn: "" });
+      for (let seed = 1; seed <= 10; seed++) {
+        const got = candidatePool([...rest, tagged], { now: JULY, seed, occasion: "hen_ho" });
+        expect(got[0].id).toBe(tagged.id);
+        expect(got).toHaveLength(AI_CANDIDATE_CAP);
+      }
     });
 
     it("occasion: shoes, outer and accessory keep all their items when none fit", () => {
@@ -535,15 +570,15 @@ describe("candidatePool", () => {
         ...many("Đầm", 2, { tags: ["du lịch"] }),
       ];
       expect(occ(items, undefined)).toEqual(sorted(items));
-      expect(candidatePool(items, { now: JULY })).toEqual(
-        candidatePool(items, { now: JULY, occasion: undefined }),
+      expect(candidatePool(items, { now: JULY, seed: 1 })).toEqual(
+        candidatePool(items, { now: JULY, seed: 1, occasion: undefined }),
       );
     });
 
     it("occasion: does not mutate the input", () => {
       const items = [...many("Đầm", 2, { tags: ["đi làm"] }), mk("Áo"), mk("Quần/váy")];
       const copy = structuredClone(items);
-      candidatePool(items, { now: JULY, occasion: "di_lam" });
+      candidatePool(items, { now: JULY, seed: 1, occasion: "di_lam" });
       expect(items).toEqual(copy);
     });
   });
@@ -660,5 +695,132 @@ describe("toAiOutfits", () => {
   it("drops an outfit whose reason is empty after cleaning; {outfits: []} -> []", () => {
     expect(run2([o([top.id], " ​‮ "), o([bottom.id], "ok")])).toHaveLength(1);
     expect(run2([])).toEqual([]);
+  });
+});
+
+describe("style pairing (F-712.1)", () => {
+  const pat = { colors: ["Hoạ tiết"] };
+  const patterned = (o: Outfit) => o.pieces.filter((i) => i.colors.includes("Hoạ tiết")).length;
+
+  it("2 patterned tops + 2 patterned bottoms + 2 plain bottoms: no outfit has 2 patterned items", () => {
+    const items = [
+      ...many("Áo", 2, pat),
+      ...many("Quần/váy", 2, pat),
+      ...many("Quần/váy", 2, { colors: ["Đen"] }),
+    ];
+    for (let seed = 1; seed <= 50; seed++) {
+      for (const o of run(items, seed).outfits) expect(patterned(o)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("a colourful top is paired with the neutral bottom, not the one adding a 4th accent", () => {
+    const top = mk("Áo", { colors: ["Đỏ", "Vàng", "Tím"] });
+    const loud = mk("Quần/váy", { colors: ["Cam"] });
+    const calm = mk("Quần/váy", { colors: ["Đen"] });
+    for (let seed = 1; seed <= 50; seed++) {
+      const o = run([top, loud, calm], seed).outfits;
+      expect(o).toHaveLength(1);
+      expect(ids(o[0])).toEqual([top.id, calm.id]);
+    }
+  });
+
+  it("extras that break the rules are skipped for one that fits; none fits: left out", () => {
+    const dress = mk("Đầm", { colors: ["Hoạ tiết"] });
+    const loudShoes = mk("Giày/dép", { colors: ["Hoạ tiết"] });
+    const okShoes = mk("Giày/dép", { colors: ["Trắng"] });
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(run([dress, loudShoes, okShoes], seed).outfits[0].pieces.map((i) => i.id)).toEqual([
+        dress.id,
+        okShoes.id,
+      ]);
+      expect(run([dress, loudShoes], seed).outfits[0].pieces).toEqual([dress]);
+    }
+  });
+
+  it("no valid top + bottom pairing: outfits are still returned", () => {
+    const items = [...many("Áo", 2, pat), ...many("Quần/váy", 2, pat)];
+    expect(run(items).outfits.length).toBeGreaterThan(0);
+  });
+});
+
+describe("dominant colours (F-712.3)", () => {
+  const navyTops = () => many("Áo", 2, { colors: ["Navy"] });
+  const plainTops = () => many("Áo", 4, { colors: ["Đen"] });
+  const bottoms = () => many("Quần/váy", 6, { colors: ["Xám"] });
+  const pool = (
+    items: Item[],
+    seed = 1,
+    extra: Partial<Parameters<typeof candidatePool>[1]> = {},
+  ) => candidatePool(items, { now: JULY, seed, ...extra });
+
+  it("presentColorIds: active outfit-role items only (not stored, bikini, other), known ids only, includes hoatiet as data", () => {
+    const items = [
+      mk("Áo", { colors: ["Navy", "Trắng"] }),
+      mk("Đầm", { colors: ["Hoạ tiết"] }),
+      mk("Áo", { colors: ["Đỏ"], status: "Cất kho" }),
+      mk("Đồ bơi", { colors: ["Hồng"] }),
+      mk("Khác", { colors: ["Cam"] }),
+      mk("Áo", { colors: ["màu lạ"] }),
+    ];
+    expect([...presentColorIds(items)].sort()).toEqual(["hoatiet", "navy", "trang"]);
+    expect(presentColorIds([]).size).toBe(0);
+  });
+
+  it("candidatePool puts selected-colour items first within a role, other colours and neutrals still present", () => {
+    const tops = [...plainTops(), ...navyTops()];
+    for (let seed = 1; seed <= 20; seed++) {
+      const got = pool(tops, seed, { colors: ["navy"] });
+      expect(got).toHaveLength(6);
+      expect(got.slice(0, 2).every((i) => i.colors.includes("Navy"))).toBe(true);
+      expect(got.slice(2).every((i) => i.colors.includes("Đen"))).toBe(true);
+    }
+  });
+
+  it("candidatePool: occasion-tagged first, then colour; same seed same pool; no colours = previous order", () => {
+    const tagged = mk("Áo", { colors: ["Đen"], tags: ["đi làm"] });
+    const items = [...plainTops(), ...navyTops(), tagged];
+    const withColor = pool(items, 3, { occasion: "di_lam", colors: ["navy"] });
+    expect(withColor[0].id).toBe(tagged.id);
+    expect(withColor[1].colors).toEqual(["Navy"]);
+    expect(pool(items, 3, { occasion: "di_lam", colors: ["navy"] }).map((i) => i.id)).toEqual(
+      withColor.map((i) => i.id),
+    );
+    expect(pool(items, 3, { occasion: "di_lam", colors: [] }).map((i) => i.id)).toEqual(
+      pool(items, 3, { occasion: "di_lam" }).map((i) => i.id),
+    );
+  });
+
+  it("suggestOutfits prefers outfits with more selected colours in the main pieces and adds the color reason", () => {
+    const items = [...plainTops(), ...navyTops(), ...bottoms()];
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = suggestOutfits(items, { now: JULY, seed, colors: ["navy"] });
+      expect(r.outfits).toHaveLength(3);
+      expect(r.colorMiss).toBe(false);
+      expect(r.outfits[0].reasons).toContain("color");
+      expect(r.outfits[1].reasons).toContain("color");
+      expect(r.outfits[2].reasons).not.toContain("color");
+      expect(r.outfits[0].main.some((i) => i.colors.includes("Navy"))).toBe(true);
+    }
+  });
+
+  it("suggestOutfits with a colour nobody has: same outfits as without colours, colorMiss true, no color reason", () => {
+    const items = [...plainTops(), ...bottoms()];
+    for (let seed = 1; seed <= 10; seed++) {
+      const plain = suggestOutfits(items, { now: JULY, seed });
+      const r = suggestOutfits(items, { now: JULY, seed, colors: ["do"] });
+      expect(r.outfits.map(ids)).toEqual(plain.outfits.map(ids));
+      expect(r.colorMiss).toBe(true);
+      expect(r.outfits.every((o) => !o.reasons.includes("color"))).toBe(true);
+    }
+  });
+
+  it("suggestOutfits without colours is unchanged (same result for a fixed seed), colorMiss false", () => {
+    const items = [...plainTops(), ...navyTops(), ...bottoms()];
+    const a = suggestOutfits(items, { now: JULY, seed: 7 });
+    const b = suggestOutfits(items, { now: JULY, seed: 7, colors: [] });
+    expect(b).toEqual(a);
+    expect(a.colorMiss).toBe(false);
+    expect(a.outfits.every((o) => !o.reasons.includes("color"))).toBe(true);
+    expect(suggestOutfits([], { now: JULY, seed: 1, colors: ["navy"] }).colorMiss).toBe(false);
   });
 });

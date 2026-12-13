@@ -1,12 +1,9 @@
 // @ts-check
-// Model price table, token ceilings, spend cap and no-charge rules (F-706.2, D53).
+// Model price table, token ceilings and no-charge rules (the monthly cap lives in ai_config, F-1201.1) (F-706.2, D53).
 // Pure logic, no I/O.
 import { vnToday } from "../validate.js";
 
 export const PRICE_VERSION = "2026-12-08";
-
-/** App-wide monthly AI spend cap ($20 in micro-USD). */
-export const MONTHLY_CAP_MICRO_USD = 20_000_000;
 
 /**
  * Worst-case input tokens for one photo under MAX_BYTES (2 MiB, any dimensions).
@@ -17,14 +14,16 @@ export const IMAGE_TOKENS_MAX = 10_000;
 /**
  * Pessimistic token ceilings per operation kind.
  * Output: Gemini MAX_OUTPUT_TOKENS (2048) + largest maxThinkingTokens in GEMINI_PARAMS (2048, assumes Gemini 3
- * thinking is billed on top of maxOutputTokens; not verified, T-033). Claude max_tokens (1024) is lower.
- * Suggest input: UTF-8 bytes of largest prompt + schema (40 candidates today, 20 after F-707.2).
+ * thinking is billed on top of maxOutputTokens; not verified, T-033). Claude max_tokens (default 1024; suggest 2048) is not higher.
+ * Suggest input: UTF-8 bytes of the worst-case prompt + schema (30 candidates, 4-byte name/material at their limits, every colour
+ * and season, all in avoid; F-712.2) + 1,000 margin + 500 Claude tool overhead, rounded up to 1,000. suggestOutfits.js refuses a larger prompt.
+ * Suggest output: Gemini 2048 + 2048 thinking; Claude max_tokens 2048 (F-712.2).
  * Photo fill input: IMAGE_TOKENS_MAX + largest tag instruction bytes + tag schema JSON + 1000 margin.
  * sticker: null means priced per image only.
  */
 export const KIND_CEILINGS = Object.freeze({
   photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 4_096 }),
-  suggest: Object.freeze({ inputTokens: 32_000, outputTokens: 4_096 }),
+  suggest: Object.freeze({ inputTokens: 26_000, outputTokens: 4_096 }),
   sticker: null,
   // F-711.2: 1 reference + up to 4 garments, 2,000 tokens each (F-705 measured about 1,350 for the 1024x1536
   // reference and 208..900 for smaller images), 1,000 text; output was a constant 1,132 (F-705 result.md:125-131).

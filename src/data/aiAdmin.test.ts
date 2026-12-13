@@ -36,8 +36,15 @@ describe("createHttpAiAdmin", () => {
     });
   });
 
+  it("me accepts role admin", async () => {
+    const me = { id: "u1", email: null, role: "admin" };
+    expect(await make(() => json(me)).client.me()).toEqual(me);
+  });
+
   it("me rejects a body without a valid role", async () => {
-    const e = await failure(make(() => json({ id: "u1", email: null, role: "admin" })).client.me());
+    const e = await failure(
+      make(() => json({ id: "u1", email: null, role: "superuser" })).client.me(),
+    );
     expect(e.code).toBe("internal");
     await failure(make(() => json({ settings: null })).client.me());
   });
@@ -197,5 +204,116 @@ describe("createHttpAiAdmin", () => {
       const { client } = make(() => json({ error: { code } }, status));
       expect(await failure(client.addCredits(ID, 1, "k"))).toMatchObject({ status, code });
     }
+  });
+
+  it("listCharacters parses ready and not-ready characters", async () => {
+    const characters = [
+      {
+        id: "nu",
+        version: 2,
+        ready: true,
+        promptVersion: "p",
+        generatedPromptVersion: "p",
+        updatedAt: "2026-12-10T10:00:00Z",
+      },
+      {
+        id: "nam",
+        version: null,
+        ready: false,
+        promptVersion: "p",
+        generatedPromptVersion: null,
+        updatedAt: null,
+      },
+    ];
+    const { fetchFn, client } = make(() => json({ characters }));
+    expect(await client.listCharacters()).toEqual([
+      { id: "nu", version: 2, ready: true, updatedAt: "2026-12-10T10:00:00Z" },
+      { id: "nam", version: null, ready: false, updatedAt: null },
+    ]);
+    expect(call(fetchFn)[0]).toBe("/api/admin/characters");
+  });
+
+  it("listCharacters rejects a bad body or field", async () => {
+    for (const body of [
+      {},
+      { characters: [{ id: "evil", version: null, ready: false, updatedAt: null }] },
+      { characters: [{ id: "nu", version: 1.5, ready: true, updatedAt: null }] },
+      { characters: [{ id: "nu", version: 1, ready: "yes", updatedAt: null }] },
+    ])
+      expect((await failure(make(() => json(body)).client.listCharacters())).code).toBe("internal");
+  });
+
+  it("generateCharacter POSTs the exact path with no body and no Content-Type", async () => {
+    const result = { id: "nam", version: 1, ready: true, updatedAt: "2026-12-13T03:00:00Z" };
+    const { fetchFn, client } = make(() => json(result));
+    expect(await client.generateCharacter("nam")).toEqual(result);
+    const [url, init] = call(fetchFn);
+    expect(url).toBe("/api/admin/characters/nam/generate");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+  });
+
+  it("generateCharacter rejects an unknown id before any request and a malformed result", async () => {
+    const { fetchFn, client } = make(() => json({ id: "nu", version: 1, ready: false }));
+    expect((await failure(client.generateCharacter("../x"))).code).toBe("invalid_input");
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect((await failure(client.generateCharacter("nu"))).code).toBe("internal");
+  });
+
+  it("maps character route errors to codes", async () => {
+    for (const [code, status] of [
+      ["conflict", 409],
+      ["ai_cap_reached", 503],
+      ["ai_busy", 503],
+      ["photos_unavailable", 503],
+      ["character_store_failed", 502],
+      ["forbidden", 403],
+    ] as const) {
+      const { client } = make(() => json({ error: { code } }, status));
+      expect(await failure(client.generateCharacter("nu"))).toMatchObject({ status, code });
+    }
+  });
+  describe("listAudit", () => {
+    const e = (id: unknown = "12", o: object = {}) => ({
+      id,
+      createdAt: "2026-12-13T10:00:00Z",
+      actorUserId: "a",
+      action: "welcome.approved",
+      targetUserId: "t",
+      oldValue: null,
+      newValue: { amount: 300 },
+      ...o,
+    });
+    it("GET /admin/audit, no query on first page, ?before=<id> on next", async () => {
+      const body = { entries: [e("12"), e("11", { targetUserId: null })], nextBefore: "11" };
+      const { fetchFn, client } = make(() => json(body));
+      expect(await client.listAudit()).toEqual(body);
+      expect(call(fetchFn)[0]).toBe("/api/admin/audit");
+      expect(call(fetchFn)[1].method).toBe("GET");
+      await client.listAudit("11");
+      expect(call(fetchFn, 1)[0]).toBe("/api/admin/audit?before=11");
+    });
+    it("malformed page throws internal", async () => {
+      for (const body of [
+        {},
+        { entries: {}, nextBefore: null },
+        { entries: [e(12)], nextBefore: null },
+        { entries: [e("012")], nextBefore: null },
+        { entries: [e("12", { createdAt: "nope" })], nextBefore: null },
+        { entries: [e("12", { newValue: "x" })], nextBefore: null },
+        { entries: [e("12", { targetUserId: 5 })], nextBefore: null },
+        { entries: [], nextBefore: 5 },
+        { entries: [], nextBefore: "x1" },
+        { entries: [] },
+      ])
+        expect((await failure(make(() => json(body)).client.listAudit())).code).toBe("internal");
+    });
+    it("non-digit before is rejected without a request", async () => {
+      const { fetchFn, client } = make(() => json({ entries: [], nextBefore: null }));
+      for (const b of ["", "0", "1&limit=9", "-1", "1234567890123456789"])
+        expect((await failure(client.listAudit(b))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
   });
 });

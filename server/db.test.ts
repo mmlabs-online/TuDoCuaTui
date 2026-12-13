@@ -3,6 +3,9 @@ import pg from "pg";
 import { describe, expect, it } from "vitest";
 import {
   createPool,
+  withAdminAudit,
+  withAiConfig,
+  withAiConfigAdmin,
   ping,
   withCreditAdmin,
   withMaintenance,
@@ -204,6 +207,36 @@ describe("withMaintenance", () => {
   });
 });
 
+describe("withAiConfig", () => {
+  it("runs begin read only, sets tudo.maintenance 'ai-config' with app.user_id blank, commits", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAiConfig(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin read only", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["ai-config"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+  });
+});
+
+describe("withAiConfigAdmin", () => {
+  it("begins read-write, sets tudo.maintenance 'ai-config-admin' with app.user_id blank, commits", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAiConfigAdmin(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["ai-config-admin"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+  });
+});
+
 describe("withSpendMeter", () => {
   it("begins read-write, sets tudo.maintenance='ai-spend', clears app.user_id, commits; { readOnly: true } begins read only", async () => {
     const { pool, calls } = fakeClientPool();
@@ -279,5 +312,20 @@ describe("withCreditAdmin", () => {
       "nested transaction",
     );
     expect(connects()).toBe(2);
+  });
+});
+
+describe("withAdminAudit", () => {
+  it("runs begin read only and sets tudo.maintenance 'admin-audit' with app.user_id blank", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAdminAudit(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin read only", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["admin-audit"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
   });
 });

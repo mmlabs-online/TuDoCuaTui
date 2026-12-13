@@ -249,7 +249,9 @@ describe.skipIf(!dbAvailable)("schema (real Postgres)", () => {
     );
     expect(rls.rows).toEqual(
       [
+        "admin_audit",
         "ai_app_keys",
+        "ai_config",
         "ai_settings",
         "ai_spend_ops",
         "character_refs",

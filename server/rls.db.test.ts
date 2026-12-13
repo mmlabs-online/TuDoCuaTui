@@ -382,6 +382,8 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         "suggest_cache",
         "tryon_renders",
         "character_refs",
+        "admin_audit",
+        "ai_config",
       ].sort(),
     );
     for (const x of r.rows) {
@@ -407,6 +409,23 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       with_check: owner,
     });
     expect(r.rows).toEqual([
+      {
+        tablename: "admin_audit",
+        policyname: "admin_audit_insert",
+        cmd: "INSERT",
+        permissive: "PERMISSIVE",
+        qual: null,
+        with_check:
+          "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['app-keys'::text, 'credit-admin'::text, 'character-admin'::text, 'ai-config-admin'::text]))",
+      },
+      {
+        tablename: "admin_audit",
+        policyname: "admin_audit_read",
+        cmd: "SELECT",
+        permissive: "PERMISSIVE",
+        qual: "(current_setting('tudo.maintenance'::text, true) = 'admin-audit'::text)",
+        with_check: null,
+      },
       {
         tablename: "ai_app_keys",
         policyname: "ai_app_keys_delete",
@@ -438,6 +457,22 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         permissive: "PERMISSIVE",
         qual: "(current_setting('tudo.maintenance'::text, true) = 'app-keys'::text)",
         with_check: "(current_setting('tudo.maintenance'::text, true) = 'app-keys'::text)",
+      },
+      {
+        tablename: "ai_config",
+        policyname: "ai_config_admin_update",
+        cmd: "UPDATE",
+        permissive: "PERMISSIVE",
+        qual: "(current_setting('tudo.maintenance'::text, true) = 'ai-config-admin'::text)",
+        with_check: "(current_setting('tudo.maintenance'::text, true) = 'ai-config-admin'::text)",
+      },
+      {
+        tablename: "ai_config",
+        policyname: "ai_config_read",
+        cmd: "SELECT",
+        permissive: "PERMISSIVE",
+        qual: "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['ai-config'::text, 'ai-config-admin'::text, 'ai-spend'::text]))",
+        with_check: null,
       },
       row("ai_settings"),
       {

@@ -90,7 +90,7 @@ describe("App (UI)", () => {
       capReached: false,
       costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
       provider: "gemini",
-      render: { provider: "openai", capReached: false },
+      render: { provider: "openai", capReached: false, enabled: true },
     };
     // Only /api/ai/credits is stubbed for availability; /api/ai-settings is the old-key row only.
     const stubCredits = (credits: unknown) => {
@@ -145,6 +145,14 @@ describe("App (UI)", () => {
       await renderApp();
       await new Promise((r) => setTimeout(r, 20));
       expect(screen.queryByRole("button", { name: "Quản trị AI" })).toBeNull();
+    });
+
+    it("an admin sees the button and the modal with the admin eyebrow", async () => {
+      stubMe({ id: "a", email: null, role: "admin" });
+      await renderApp();
+      fireEvent.click(await screen.findByRole("button", { name: "Quản trị AI" }));
+      expect(await screen.findByText("QUẢN TRỊ VIÊN")).toBeTruthy();
+      expect(screen.queryByText("CHỦ SỞ HỮU")).toBeNull();
     });
 
     it("the owner sees the button and it opens the admin modal", async () => {
@@ -829,7 +837,7 @@ describe("App (no sign-in)", () => {
                         capReached: false,
                         costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
                         provider: "gemini",
-                        render: { provider: "openai", capReached: false },
+                        render: { provider: "openai", capReached: false, enabled: true },
                       },
                     }
                   : url.endsWith("/locations")
