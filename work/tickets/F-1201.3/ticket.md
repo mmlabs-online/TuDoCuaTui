@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -12,7 +12,7 @@
 | Attempts | 0 |
 | Created | 2026-12-13 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/149 |
 
 ## Goal
 Let admins see both try-on characters and generate or regenerate their reference render from the admin screen.
@@ -43,7 +43,15 @@ Let admins see both try-on characters and generate or regenerate their reference
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
+Merge approved (2026-12-13, batch 2026-12-13-1).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 (planner×1 sonnet 61k, implementer×1 opus 59k, reviewer×1 opus 44k).
+- Done: built in parallel with F-1201.1 (depends only on merged F-1200); review PASS; PR #149 (medium; merge approved by Ming in the batch round).
+- In progress / next: CI, then agent squash-merge under the batch merge rule.
+- Gotchas: BUG-018 flake may fail CI's renderRoute.db test; re-run failed jobs if so.
