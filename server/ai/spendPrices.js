@@ -23,7 +23,7 @@ export const IMAGE_TOKENS_MAX = 10_000;
  */
 export const KIND_CEILINGS = Object.freeze({
   photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 4_096 }),
-  suggest: Object.freeze({ inputTokens: 25_000, outputTokens: 4_096 }),
+  suggest: Object.freeze({ inputTokens: 26_000, outputTokens: 4_096 }),
   sticker: null,
   // F-711.2: 1 reference + up to 4 garments, 2,000 tokens each (F-705 measured about 1,350 for the 1024x1536
   // reference and 208..900 for smaller images), 1,000 text; output was a constant 1,132 (F-705 result.md:125-131).

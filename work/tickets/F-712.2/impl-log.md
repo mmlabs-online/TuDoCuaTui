@@ -83,3 +83,24 @@
 ### Follow-ups
 - Run the DB tests (`aiConfig.db.test.ts`, `migrator.db.test.ts`) with TEST_DATABASE_URL before merge; they could not run here.
 - Applying the migration on the real DB is Ming's step; it overwrites price_suggest only if it is still 1.
+
+## Attempt 3 (REWORK: review Attempt 2, security S4)
+
+### Files touched
+- `server/migrator.db.test.ts` — the "leaves credit_ops unforced" test also copies `20261213170000_ai_config_suggest_price.sql` back after `beforeCredit` removes it.
+- `server/ai/creditsRoute.db.test.ts` — expects `suggest: 3` (the migration's result).
+- `server/isolation.db.test.ts` — the AI test's own `ai` object sets `suggestProvider: "gemini"` (A10), so its Gemini-format fake fetch is called once.
+- `server/ai/spendPrices.test.ts` — S4: worst case is now a true maximum: 60 four-byte characters for name and material, occasion `di_choi`, weather all false, all colours/seasons, all ids avoided.
+- `server/ai/spendPrices.js` — the re-derived need is above 25,000, so `KIND_CEILINGS.suggest.inputTokens` 25,000 -> 26,000 (cap 32,000).
+
+### A6 capacity (re-derived)
+- Capacity per suggest call: about 26,000 in / 4,096 out (replaces the 25,000 figure in Attempt 2).
+
+### Notes
+- The server style check now ignores legacy free-text colours (allow-list of `COLOR_IDS`), while the client still counts them as non-neutral (F-712.1 A8). The two differ for legacy items only.
+
+### Checks
+- DB tests (throwaway Postgres 16 cluster, TEST_DATABASE_URL as in ci.yml, all `*.db.test.ts`): Test Files 25 passed (25); Tests 442 passed (442). Cluster stopped and its dir deleted.
+- format:check, typecheck: exit 0
+- test: Test Files 188 passed | 25 skipped; Tests 2717 passed | 445 skipped (DB tests skipped without TEST_DATABASE_URL)
+- build: exit 0, built in 389ms

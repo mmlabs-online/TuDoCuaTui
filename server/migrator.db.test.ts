@@ -767,6 +767,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await cp(path.join(realDir, RENDER_SWEEP), path.join(dir, RENDER_SWEEP));
       await cp(path.join(realDir, ADMIN_AUDIT), path.join(dir, ADMIN_AUDIT));
       await cp(path.join(realDir, AI_CONFIG), path.join(dir, AI_CONFIG));
+      await cp(path.join(realDir, AI_CONFIG_SUGGEST), path.join(dir, AI_CONFIG_SUGGEST));
       const err = await run(dir).catch((e) => e);
       expect(err).toBeInstanceOf(MigrationError);
       expect(err.message).toMatch(/row level security not forced on credit_ops/);

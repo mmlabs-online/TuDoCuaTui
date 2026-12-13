@@ -170,8 +170,8 @@ describe("spendPrices (pure)", () => {
   });
 
   it("KIND_CEILINGS.suggest.inputTokens covers the true worst-case suggest prompt + schema + 1000 margin + 500 Claude tool overhead, rounded up to 1000 and <= 32000", () => {
-    // 4-byte characters at the name/material limits, plus quotes that JSON escaping doubles; every colour and season.
-    const four = (n: number) => `${"\u{1F455}".repeat(n - 4)}""""`;
+    // Maximum-length name/material of 4-byte characters; every colour and season.
+    const four = (n: number) => "\u{1F455}".repeat(n);
     const candidates = Array.from({ length: SUGGEST_LIMITS.candidates }, (_, i) => ({
       id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
       name: four(SUGGEST_LIMITS.name),
@@ -182,15 +182,15 @@ describe("spendPrices (pure)", () => {
     }));
     const { prompt, aliases } = buildSuggestPrompt(candidates, {
       season: "winter",
-      weather: { cold: true, hot: true, rain: true },
+      weather: { cold: false, hot: false, rain: false },
       avoidIds: candidates.map((c) => c.id),
-      occasion: "du_lich",
+      occasion: "di_choi",
     });
     const schema = buildSuggestSchema(aliases);
     const bytes =
       Buffer.byteLength(prompt, "utf8") + Buffer.byteLength(JSON.stringify(schema), "utf8");
     // The name really is at the limit in code points (the prompt keeps SUGGEST_LIMITS.name of them).
-    expect(prompt).toContain("\u{1F455}".repeat(SUGGEST_LIMITS.name - 4) + '\\"\\"\\"\\"');
+    expect(prompt).toContain("\u{1F455}".repeat(SUGGEST_LIMITS.name));
     const needed = Math.ceil((bytes + 1000 + 500) / 1000) * 1000;
     expect(needed).toBeLessThanOrEqual(32_000);
     expect(KIND_CEILINGS.suggest!.inputTokens).toBe(needed);
