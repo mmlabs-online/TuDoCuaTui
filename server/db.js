@@ -42,7 +42,12 @@ const MAINTENANCE_TASKS = ["photo-sweep", "render-sweep"];
  * Maintenance values allowed to insert into admin_audit (policy admin_audit_insert). A new admin wrapper adds its
  * value here AND in an `alter policy` migration; adminAudit.db.test.ts checks both match.
  */
-export const ADMIN_AUDIT_WRITERS = Object.freeze(["app-keys", "credit-admin", "character-admin"]);
+export const ADMIN_AUDIT_WRITERS = Object.freeze([
+  "app-keys",
+  "credit-admin",
+  "character-admin",
+  "ai-config-admin",
+]);
 
 const inTransaction = new AsyncLocalStorage();
 
@@ -150,6 +155,26 @@ export async function withAiConfig(pool, fn) {
       "ai-config",
     ],
     true,
+    fn,
+  );
+}
+
+/**
+ * Read-write transaction for the AI config admin update (F-1201.4): policies ai_config_read, ai_config_admin_update and
+ * admin_audit_insert. Only server/ai/aiConfig.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withAiConfigAdmin(pool, fn) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "ai-config-admin",
+    ],
+    false,
     fn,
   );
 }

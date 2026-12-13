@@ -1,5 +1,6 @@
 // @ts-check
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
+import { handleAdminAiConfig } from "./ai/adminAiConfigRoutes.js";
 import { handleAdminAudit } from "./ai/adminAuditRoutes.js";
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
@@ -83,6 +84,9 @@ function match(parts) {
   }
   if (parts.length === 4 && a === "admin" && b === "audit") {
     return { route: "/api/admin/audit", allow: "GET" };
+  }
+  if (parts.length === 4 && a === "admin" && b === "ai-config") {
+    return { route: "/api/admin/ai-config", allow: "GET, PUT" };
   }
   if (parts.length === 4 && a === "admin" && b === "spend") {
     return { route: "/api/admin/spend", allow: "GET" };
@@ -206,6 +210,16 @@ export async function handleApi(
       isAdmin,
       ownerSub,
       adminAudit,
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/ai-config") {
+    return await handleAdminAiConfig(req, res, {
+      userId,
+      isAdmin,
+      ownerSub,
+      aiConfig: ai?.aiConfig ?? null,
       id,
       log,
     });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseAiConfigBody,
   parseAuditQuery,
   parseManualGrantBody,
   parseSettingsBody,
@@ -101,6 +102,66 @@ describe("parseAuditQuery", () => {
       "page=2",
     ]) {
       expect(parseAuditQuery(q).ok, q).toBe(false);
+    }
+  });
+});
+
+describe("parseAiConfigBody", () => {
+  const ok = () => ({
+    prices: { photo_fill: 1, suggest: 2, outfit_render: 13 },
+    capMicroUsd: 5_000_000,
+    tryOnEnabled: false,
+  });
+  const bad = (field: string, reason: string) => ({ ok: false, field, reason });
+
+  it("valid body gives the value; non-object, array, null, missing/extra top key, bad prices object give body/shape", () => {
+    expect(parseAiConfigBody(ok())).toEqual({ ok: true, value: ok() });
+    for (const b of [
+      null,
+      "x",
+      [],
+      {},
+      { ...ok(), extra: 1 },
+      { prices: ok().prices, capMicroUsd: 1 },
+      { ...ok(), prices: null },
+      { ...ok(), prices: [] },
+      { ...ok(), prices: { photo_fill: 1, suggest: 1 } },
+      { ...ok(), prices: { ...ok().prices, extra: 1 } },
+    ]) {
+      expect(parseAiConfigBody(b)).toEqual(bad("body", "shape"));
+    }
+  });
+
+  it("each price -1, 101, 1.5, '1', null is prices.<kind>/priceInvalid, in order; 0 and 100 accepted", () => {
+    for (const kind of ["photo_fill", "suggest", "outfit_render"] as const) {
+      for (const v of [-1, 101, 1.5, "1", null]) {
+        const b = ok();
+        (b.prices as Record<string, unknown>)[kind] = v;
+        expect(parseAiConfigBody(b)).toEqual(bad(`prices.${kind}`, "priceInvalid"));
+      }
+      for (const v of [0, 100]) {
+        const b = ok();
+        b.prices[kind] = v;
+        expect(parseAiConfigBody(b).ok).toBe(true);
+      }
+    }
+    const two = { ...ok(), prices: { photo_fill: 1, suggest: -1, outfit_render: -1 } };
+    expect(parseAiConfigBody(two)).toEqual(bad("prices.suggest", "priceInvalid"));
+  });
+
+  it("cap -1, 20000001, 0.5, '0', null is capInvalid; 0 and 20000000 accepted; tryOnEnabled 'true', 1, null is flagInvalid", () => {
+    for (const v of [-1, 20_000_001, 0.5, "0", null]) {
+      expect(parseAiConfigBody({ ...ok(), capMicroUsd: v })).toEqual(
+        bad("capMicroUsd", "capInvalid"),
+      );
+    }
+    for (const v of [0, 20_000_000]) {
+      expect(parseAiConfigBody({ ...ok(), capMicroUsd: v }).ok).toBe(true);
+    }
+    for (const v of ["true", 1, null]) {
+      expect(parseAiConfigBody({ ...ok(), tryOnEnabled: v })).toEqual(
+        bad("tryOnEnabled", "flagInvalid"),
+      );
     }
   });
 });

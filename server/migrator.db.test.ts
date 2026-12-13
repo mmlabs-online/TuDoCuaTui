@@ -252,7 +252,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     try {
       await runMigrations({ connectionString: other.url, dir: realDir, ownerSub: OWNER });
       for (const url of [db.url, other.url]) {
-        expect((await query(url, "select version from schema_migrations")).length).toBe(23);
+        expect((await query(url, "select version from schema_migrations")).length).toBe(24);
         expect(
           (
             await query(
@@ -628,6 +628,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     const ADMIN_AUDIT = "20261213140000_admin_audit.sql";
     const AI_CONFIG = "20261213160000_ai_config.sql";
     const AI_CONFIG_SUGGEST = "20261213170000_ai_config_suggest_price.sql";
+    const AI_CONFIG_AUDIT = "20261213180000_ai_config_audit.sql";
     const CREDIT_TABLES = ["credit_grants", "credit_ops", "credit_settings"];
     const uid = (n: number) => `0190a6f2-7c3e-7b8a-9d4e-${String(n).padStart(12, "0")}`;
     const [U1, U2, U3, U4, NEW_USER] = [uid(1), uid(2), uid(3), uid(4), uid(5)];
@@ -653,6 +654,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await unlink(path.join(dir, ADMIN_AUDIT)).catch(() => {});
       await unlink(path.join(dir, AI_CONFIG_SUGGEST)).catch(() => {});
       await unlink(path.join(dir, AI_CONFIG)).catch(() => {});
+      await unlink(path.join(dir, AI_CONFIG_AUDIT)).catch(() => {});
       if (extra) await writeFile(path.join(dir, extra[0]), extra[1]);
       return dir;
     }
@@ -768,6 +770,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await cp(path.join(realDir, ADMIN_AUDIT), path.join(dir, ADMIN_AUDIT));
       await cp(path.join(realDir, AI_CONFIG), path.join(dir, AI_CONFIG));
       await cp(path.join(realDir, AI_CONFIG_SUGGEST), path.join(dir, AI_CONFIG_SUGGEST));
+      await cp(path.join(realDir, AI_CONFIG_AUDIT), path.join(dir, AI_CONFIG_AUDIT));
       const err = await run(dir).catch((e) => e);
       expect(err).toBeInstanceOf(MigrationError);
       expect(err.message).toMatch(/row level security not forced on credit_ops/);

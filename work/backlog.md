@@ -161,7 +161,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-1202 | Admin audit log | MERGED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
 | F-1202.2 | Admin audit screen | MERGED | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
 | F-1201.1 | AI settings store and API | MERGED | P1 | M | security, db, architecture | F-1200, F-1202 | plan-approval | 0 | 2026-12-13 |
-| F-1201.4 | AI config admin API | REVIEW | P1 | S | security, architecture | F-1201.1 | plan-approval | 1 | 2026-12-13 |
+| F-1201.4 | AI config admin API | DONE | P1 | S | security, architecture | F-1201.1 | plan-approval | 1 | 2026-12-13 |
 | F-1201.5 | Try-on screen off state | DONE | P1 | S | ui, data | F-1201.1 | none | 0 | 2026-12-13 |
 | F-1201.2 | AI settings screen | PLANNING | P1 | S | ui, ux | F-1201.4 | none | 0 | 2026-12-13 |
 | F-1201.3 | Characters admin screen | MERGED | P1 | S | ui, ux | F-1200 | none | 0 | 2026-12-13 |
