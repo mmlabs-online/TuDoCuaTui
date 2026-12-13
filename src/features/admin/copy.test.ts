@@ -31,4 +31,17 @@ describe("admin copy", () => {
       expect(text).not.toContain(secret);
     }
   });
+  it("audit copy block is complete", () => {
+    const a = ADMIN_COPY.audit;
+    for (const t of [a.title, a.empty, a.more, a.moreFailed, a.noValue])
+      expect(t.length).toBeGreaterThan(0);
+    expect(Object.keys(a.actions).sort()).toEqual([
+      "ai_key.deleted",
+      "ai_key.replaced",
+      "character.generated",
+      "credit_settings.updated",
+      "credits.manual_added",
+      "welcome.approved",
+    ]);
+  });
 });
