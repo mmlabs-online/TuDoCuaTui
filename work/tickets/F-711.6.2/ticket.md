@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | REWORK |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, data |
 | Gate | none |
 | Depends on | F-711.6 |
 | Needs Ming | M-57 |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-13 |
 | Claimed by | claude@2026-12-13T05:30:00Z |
 | PR | — |
