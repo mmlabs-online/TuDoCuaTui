@@ -48,5 +48,6 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 - Manual: 390px and dark mode.
 
 ## Notes / answers from Ming
+2026-12-13 (Ming): "đồng ý tách F-711.6, dùng mặc định A1–A16". F-711.6 is now slice 1 (data layer, plan.md); F-711.6.2 (pure try-on logic) and F-711.6.3 (UI) created. The acceptance criteria below are met when F-711.6.3 merges; this ticket's own criteria are the slice ACs in plan.md.
 
 ## Handoff
