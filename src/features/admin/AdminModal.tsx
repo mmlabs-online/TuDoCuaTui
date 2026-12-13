@@ -5,6 +5,7 @@ import { Modal } from "@/components/Modal";
 import type { AiAdminClient } from "@/data/aiAdmin";
 import { ADMIN_COPY as COPY } from "./copy";
 import { AuditSection } from "./AuditSection";
+import { AiConfigSection } from "./AiConfigSection";
 import { CharactersSection } from "./CharactersSection";
 import { CreditsSection } from "./CreditsSection";
 import { GrantSettingsSection } from "./GrantSettingsSection";
@@ -35,6 +36,7 @@ export function AdminModal({
       </div>
       <div className="admin-body">
         <SpendSection client={client} />
+        <AiConfigSection client={client} />
         <PendingSection
           client={client}
           onAddCredits={(userId) => setPrefill((p) => ({ userId, nonce: (p?.nonce ?? 0) + 1 }))}

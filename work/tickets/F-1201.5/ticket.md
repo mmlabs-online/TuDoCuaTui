@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, data |
@@ -54,3 +54,6 @@ Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the de
 - Done: client off state for try-on (`render.enabled`, `tryon_off`), PR #153. Reviewer PASS attempt 1.
 - In progress / next: CI, then agent merge (approved in batch).
 - Gotchas: the 409 test presets `AI_RENDER_NOTICE_KEY` so the first-use consent dialog does not block it.
+
+### 2026-12-13 — claude — MERGED
+- Merged by Ming.

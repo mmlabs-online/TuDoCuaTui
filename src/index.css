@@ -3399,3 +3399,15 @@ main {
   color: var(--muted);
   font-size: 13px;
 }
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text);
+}
+.admin-check input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
