@@ -10,7 +10,6 @@ import {
   IMAGE_TOKENS_MAX,
   isConfirmedNoCharge,
   KIND_CEILINGS,
-  MONTHLY_CAP_MICRO_USD,
   NO_CHARGE_OUTCOMES,
   PRICE_VERSION,
   PRICES,
@@ -21,9 +20,8 @@ import { buildTagSchema, TAG_INSTRUCTION } from "./tagging.js";
 const aiDir = import.meta.dirname;
 
 describe("spendPrices (pure)", () => {
-  it("PRICE_VERSION matches YYYY-MM-DD; MONTHLY_CAP_MICRO_USD === 20_000_000; PRICES and its entries are frozen", () => {
+  it("PRICE_VERSION matches YYYY-MM-DD; PRICES and its entries are frozen", () => {
     expect(PRICE_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(MONTHLY_CAP_MICRO_USD).toBe(20_000_000);
     expect(Object.isFrozen(PRICES)).toBe(true);
     for (const v of Object.values(PRICES)) {
       expect(Object.isFrozen(v)).toBe(true);

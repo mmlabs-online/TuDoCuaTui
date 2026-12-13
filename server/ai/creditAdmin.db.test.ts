@@ -122,10 +122,10 @@ describe.skipIf(!dbAvailable)("credit admin (real Postgres, owner role)", () => 
 
     it("a reserve that returned welcome_pending returns reserved after approveWelcome", async () => {
       await adm().updateSettings({ welcomeAmount: 300, monthlyAmount: 5 }, OWNER_A);
-      const first = await ledger().reserve(OWNER_B, "op-1", "sticker");
+      const first = await ledger().reserve(OWNER_B, "op-1", "sticker", 10);
       expect(first.status).toBe("welcome_pending");
       await adm().approveWelcome(OWNER_B, OWNER_A);
-      expect((await ledger().reserve(OWNER_B, "op-1", "sticker")).status).toBe("reserved");
+      expect((await ledger().reserve(OWNER_B, "op-1", "sticker", 10)).status).toBe("reserved");
     });
   });
 

@@ -8,7 +8,7 @@ import { createPool } from "../db.js";
 import { runMigrations } from "../migrator.js";
 import { OWNER_A, OWNER_B } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
-import { RESERVATION_TTL_MS } from "./creditMath.js";
+import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
 import { createCreditLedger } from "./credits.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
@@ -20,7 +20,15 @@ describe.skipIf(!dbAvailable)("credit ledger (real Postgres, owner role)", () =>
   let pool: ReturnType<typeof createPool>;
   let admin: ReturnType<typeof createPool>;
   let t = T0;
-  const ledger = () => createCreditLedger(pool, { now: () => t });
+  const ledger = () => {
+    const l = createCreditLedger(pool, { now: () => t });
+    // Default to the D53 price; F-1201.1 passes the configured price from ai_config.
+    return {
+      ...l,
+      reserve: (u: string, k: string, kind: string, price: number = (CREDIT_PRICES as any)[kind]) =>
+        l.reserve(u, k, kind, price),
+    };
+  };
   const codeOf = (p: Promise<unknown>) =>
     p.then(
       () => "ok",
@@ -114,9 +122,10 @@ describe.skipIf(!dbAvailable)("credit ledger (real Postgres, owner role)", () =>
       await expect(codeOf(grant(OWNER_B, "welcome", 5))).resolves.toBe("ok");
     });
 
-    it("credit_ops: parts sum to credits, parts >= 0, credits 1..1000, kind list, state list, settled_at null iff reserved, op_key 1..128, unique (user_id, op_key) with the same key allowed for two users", async () => {
+    it("credit_ops: parts sum to credits, parts >= 0, credits 0..1000, kind list, state list, settled_at null iff reserved, op_key 1..128, unique (user_id, op_key) with the same key allowed for two users", async () => {
       const ins = (o: Record<string, unknown>, user: string = OWNER_A) => codeOf(insertOp(user, o));
-      expect(await ins({ credits: 0, monthly_part: 0, lasting_part: 0 })).toBe("23514");
+      expect(await ins({ credits: 0, monthly_part: 0, lasting_part: 0 })).toBe("ok");
+      expect(await ins({ credits: -1, monthly_part: 0, lasting_part: 0 })).toBe("23514");
       expect(await ins({ credits: 1001, monthly_part: 1001 })).toBe("23514");
       expect(await ins({ credits: 2, monthly_part: 1, lasting_part: 0 })).toBe("23514");
       expect(await ins({ credits: 1, monthly_part: -1, lasting_part: 2 })).toBe("23514");

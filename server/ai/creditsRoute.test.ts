@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { fixedAuth, OWNER_A, OWNER_B } from "../test/auth.js";
+import { failingAiConfig, fakeAiConfig } from "../test/aiConfig.js";
 import { fakeAppKeys, fakeCredits, fakeSpend } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
 import { importKek } from "./crypto.js";
@@ -29,6 +30,7 @@ async function start(
     creditsNull?: boolean;
     spendNull?: boolean;
     appKeysNull?: boolean;
+    aiConfig?: { get(): Promise<any>; invalidate(): void } | null;
     credits?: Parameters<typeof fakeCredits>[0];
     spend?: Parameters<typeof fakeSpend>[0];
     appKeys?: Parameters<typeof fakeAppKeys>[0];
@@ -42,7 +44,7 @@ async function start(
   const server = http.createServer(
     createApp({
       // createApp falls back to a pool-backed store for a null fake, so a null case runs without a pool.
-      pool: (opts.creditsNull || opts.spendNull || opts.appKeysNull
+      pool: (opts.creditsNull || opts.spendNull || opts.appKeysNull || opts.aiConfig === null
         ? null
         : fakePool({ query: async () => ({ rows: [] }) })) as never,
       ai:
@@ -53,6 +55,7 @@ async function start(
               appKeys: (opts.appKeysNull ? null : appKeys) as never,
               credits: (opts.creditsNull ? null : credits) as never,
               spend: (opts.spendNull ? null : spend) as never,
+              aiConfig: (opts.aiConfig === undefined ? fakeAiConfig() : opts.aiConfig) as never,
             },
       distDir: "/nonexistent",
       auth:
@@ -73,7 +76,7 @@ async function start(
 const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error;
 
 describe("GET /api/ai/credits", () => {
-  it("200 shape: exact keys; balance has only period/monthly/lasting/total even with an extra ledger field; costs exactly photo_fill, suggest and outfit_render (13); render {provider, capReached}; no spend numbers", async () => {
+  it("200 shape: exact keys; balance has only period/monthly/lasting/total even with an extra ledger field; costs exactly photo_fill, suggest and outfit_render (13); render {provider, capReached, enabled}; no spend numbers", async () => {
     const s = await start({ credits: { extra: { leak: 1, capMicroUsd: 5 } } });
     const res = await fetch(s.base + URL_);
     expect(res.status).toBe(200);
@@ -87,10 +90,34 @@ describe("GET /api/ai/credits", () => {
         capReached: false,
         costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
         provider: "gemini",
-        render: { provider: "openai", capReached: false },
+        render: { provider: "openai", capReached: false, enabled: true },
       },
     });
     expect(JSON.stringify(body)).not.toMatch(/capMicroUsd|spentMicroUsd|remainingMicroUsd|sticker/);
+  });
+
+  it("costs and render.enabled come from the config (2/3/0, try-on off)", async () => {
+    const aiConfig = fakeAiConfig({
+      prices: { photo_fill: 2, suggest: 3, outfit_render: 0 },
+      tryOnEnabled: false,
+    });
+    const s = await start({ aiConfig });
+    const body = (await (await fetch(s.base + URL_)).json()) as any;
+    expect(body.credits.costs).toEqual({ photo_fill: 2, suggest: 3, outfit_render: 0 });
+    expect(body.credits.render.enabled).toBe(false);
+  });
+
+  it("aiConfig.get throws -> mapped error, log has only event, id and code", async () => {
+    const s = await start({ aiConfig: failingAiConfig(new Error("boom secret")) });
+    const res = await fetch(s.base + URL_);
+    expect(res.status).toBe(500);
+    const e = (await res.json()) as { error: { code: string; requestId: string } };
+    expect(s.logs.find((l) => l.event === "ai_credits")).toEqual({
+      event: "ai_credits",
+      id: e.error.requestId,
+      code: "internal",
+    });
+    expect(JSON.stringify(s.logs)).not.toContain("boom secret");
   });
 
   it("uses the session userId; a ?userId= query is ignored", async () => {
@@ -171,7 +198,12 @@ describe("GET /api/ai/credits", () => {
   });
 
   it("credits, spend or appKeys null -> 503 db_unavailable", async () => {
-    for (const o of [{ creditsNull: true }, { spendNull: true }, { appKeysNull: true }]) {
+    for (const o of [
+      { creditsNull: true },
+      { spendNull: true },
+      { appKeysNull: true },
+      { aiConfig: null },
+    ]) {
       const s = await start(o);
       const res = await fetch(s.base + URL_);
       expect(res.status).toBe(503);

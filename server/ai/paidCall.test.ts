@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { BODY_TIMEOUTS } from "../photos.js";
+import { failingAiConfig, fakeAiConfig } from "../test/aiConfig.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
@@ -166,6 +167,7 @@ function setup(
     commitStatus?: string;
     kind?: "photo_fill" | "suggest" | "outfit_render";
     appKeys?: ReturnType<typeof fakeAppKeys>;
+    aiConfig?: { get(): Promise<any>; invalidate(): void } | null;
     onCommitted?: (result: unknown) => Promise<void>;
     present?: (result: any) => unknown;
   } = {},
@@ -173,6 +175,7 @@ function setup(
   const credits = o.credits ?? fakeCredits({ balance: 5 });
   const spend = o.spend ?? fakeSpend();
   const appKeys = o.appKeys ?? fakeAppKeys();
+  const aiConfig = o.aiConfig === undefined ? fakeAiConfig() : o.aiConfig;
   const { res, out } = fakeRes();
   const logs: Record<string, unknown>[] = [];
   const answers: [string, number, string][] = [];
@@ -181,7 +184,7 @@ function setup(
   }
   const run = (opKey = "k1") =>
     runPaidCall({
-      ai: { credits, spend, appKeys } as never,
+      ai: { credits, spend, appKeys, aiConfig } as never,
       userId: "u1",
       opKey,
       kind: o.kind ?? "photo_fill",
@@ -199,7 +202,7 @@ function setup(
         o.call ??
         (async ({ key, model }) => ({ ok: true, result: { key: key === SHARED_KEY, model } })),
     });
-  return { credits, spend, appKeys, res, out, logs, answers, run };
+  return { credits, spend, appKeys, aiConfig, res, out, logs, answers, run };
 }
 
 describe("runPaidCall with fakes", () => {
@@ -447,6 +450,60 @@ describe("per-kind provider target (F-711.2)", () => {
     await expect(t.run()).rejects.toThrow("unknown kind");
     expect(t.appKeys.calls).toEqual([]);
     expect(t.credits.log).toEqual([]);
+  });
+});
+
+describe("config-driven price and try-on switch (F-1201.1)", () => {
+  it("outfit_render with tryOnEnabled false -> 409 tryon_off; appKeys.open, credits.reserve, spend.reserve and call never invoked", async () => {
+    let called = 0;
+    const appKeys = fakeAppKeys();
+    const open = vi.spyOn(appKeys, "open");
+    const t = setup({
+      kind: "outfit_render",
+      appKeys,
+      aiConfig: fakeAiConfig({ tryOnEnabled: false }),
+      call: async () => {
+        called++;
+        return { ok: true, result: {} };
+      },
+    });
+    await t.run();
+    expect(t.answers).toEqual([["fail", 409, "tryon_off"]]);
+    expect(open).not.toHaveBeenCalled();
+    expect(t.credits.log).toEqual([]);
+    expect(t.spend.settles).toEqual([]);
+    expect(called).toBe(0);
+  });
+
+  it("photo_fill and suggest proceed with tryOnEnabled false", async () => {
+    for (const kind of ["photo_fill", "suggest"] as const) {
+      const t = setup({ kind, aiConfig: fakeAiConfig({ tryOnEnabled: false }) });
+      await t.run();
+      expect(t.out.status).toBe(200);
+    }
+  });
+
+  it("credits.reserve receives the configured price (photo_fill 4, outfit_render 0)", async () => {
+    const a = setup({ aiConfig: fakeAiConfig({ prices: { photo_fill: 4 } }) });
+    await a.run();
+    expect(a.credits.state.lastPrice).toBe(4);
+    const b = setup({
+      kind: "outfit_render",
+      aiConfig: fakeAiConfig({ prices: { outfit_render: 0 } }),
+    });
+    await b.run();
+    expect(b.credits.state.lastPrice).toBe(0);
+    expect(b.out.status).toBe(200);
+  });
+
+  it("aiConfig.get rejects -> runPaidCall rejects before any reserve; aiConfig null -> 503 db_unavailable", async () => {
+    const t = setup({ aiConfig: failingAiConfig(new Error("boom")) });
+    await expect(t.run()).rejects.toThrow("boom");
+    expect(t.credits.log).toEqual([]);
+    expect(t.spend.settles).toEqual([]);
+    const n = setup({ aiConfig: null });
+    await n.run();
+    expect(n.answers).toEqual([["fail", 503, "db_unavailable"]]);
   });
 });
 

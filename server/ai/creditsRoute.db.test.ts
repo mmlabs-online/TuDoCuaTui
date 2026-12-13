@@ -12,13 +12,10 @@ import { headerAuth, OWNER_A, OWNER_B } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
 import { createAppKeyStore } from "./appKeys.js";
 import { importKek } from "./crypto.js";
+import { AI_CONFIG_TTL_MS } from "./aiConfig.js";
+import { DEFAULT_CAP_MICRO_USD as MONTHLY_CAP_MICRO_USD } from "./aiConfigRules.js";
 import { SHARED_IMAGE } from "./shared.js";
-import {
-  estimateMicroUsd,
-  MONTHLY_CAP_MICRO_USD,
-  PRICE_VERSION,
-  spendPeriod,
-} from "./spendPrices.js";
+import { estimateMicroUsd, PRICE_VERSION, spendPeriod } from "./spendPrices.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
 
@@ -114,9 +111,13 @@ describe.skipIf(!dbAvailable)("GET /api/ai/credits (real Postgres, owner role)",
   it("costs.outfit_render 13; render.provider null without an openai key, 'openai' after put; render.capReached true at CAP - estimate + 1 while text capReached stays false", async () => {
     let c = (await get()).body.credits;
     expect(c.costs.outfit_render).toBe(13);
-    expect(c.render).toEqual({ provider: null, capReached: false });
+    expect(c.render).toEqual({ provider: null, capReached: false, enabled: true });
     await createAppKeyStore(pool, kek).put("openai", "sk-test-render-key-0123456789", OWNER_A);
-    expect((await get()).body.credits.render).toEqual({ provider: "openai", capReached: false });
+    expect((await get()).body.credits.render).toEqual({
+      provider: "openai",
+      capReached: false,
+      enabled: true,
+    });
     const est = estimateMicroUsd("openai", SHARED_IMAGE.model, "outfit_render")!;
     await admin.query(
       `insert into ai_spend_ops (period, provider, model, kind, price_version, estimate_micro_usd, state, settled_at)
@@ -126,5 +127,41 @@ describe.skipIf(!dbAvailable)("GET /api/ai/credits (real Postgres, owner role)",
     c = (await get()).body.credits;
     expect(c.render.capReached).toBe(true);
     expect(c.capReached).toBe(false);
+  });
+
+  it("costs and render.enabled follow ai_config within AI_CONFIG_TTL_MS: price 7 + try-on off -> unchanged before the ttl, new after (fake now)", async () => {
+    let t = Date.now();
+    const timed = http.createServer(
+      createApp({
+        pool: pool as never,
+        ai: { kek } as never,
+        distDir: "/nonexistent",
+        auth: headerAuth(),
+        log: () => {},
+        now: () => t,
+      }),
+    );
+    await new Promise<void>((r) => timed.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${(timed.address() as AddressInfo).port}/api/ai/credits`;
+    const read = async () =>
+      ((await (await fetch(url, { headers: { "x-test-user": "a" } })).json()) as any).credits;
+    try {
+      let c = await read();
+      expect(c.costs).toEqual({ photo_fill: 1, suggest: 1, outfit_render: 13 });
+      expect(c.render.enabled).toBe(true);
+      await admin.query("update ai_config set price_outfit_render = 7, tryon_enabled = false");
+      t += AI_CONFIG_TTL_MS - 1;
+      c = await read();
+      expect(c.costs.outfit_render).toBe(13);
+      expect(c.render.enabled).toBe(true);
+      t += 1;
+      c = await read();
+      expect(c.costs.outfit_render).toBe(7);
+      expect(c.render.enabled).toBe(false);
+    } finally {
+      timed.closeAllConnections();
+      await new Promise((r) => timed.close(r));
+      await admin.query("update ai_config set price_outfit_render = 13, tryon_enabled = true");
+    }
   });
 });

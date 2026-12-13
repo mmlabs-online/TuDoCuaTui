@@ -5,7 +5,6 @@
 import { createHash } from "node:crypto";
 import { isUuid } from "../validate.js";
 import { isCharacterId } from "./characters.js";
-import { CREDIT_PRICES } from "./creditMath.js";
 import { arrange } from "./outfitSuggest.js";
 import { hashJson } from "./paidCall.js";
 
@@ -64,13 +63,22 @@ export function parseRenderQuery(query) {
 }
 
 /**
- * What a tap costs: nothing when no garment is left or a ready render answers a normal tap, else the render price.
- * The one rule behind both POST's free answer and the GET lookup.
+ * Whether a tap needs a new draw: false when no garment is left or a ready render answers a normal tap.
+ * Separate from the price, so a render priced 0 still draws (F-1201.1).
  * @param {{ garments: unknown[], latest: unknown }} r
  * @param {{ redraw: boolean }} opts
  */
-export const renderCost = ({ garments, latest }, { redraw }) =>
-  garments.length === 0 || (latest && !redraw) ? 0 : CREDIT_PRICES.outfit_render;
+export const needsDraw = ({ garments, latest }, { redraw }) =>
+  garments.length > 0 && (!latest || redraw);
+
+/**
+ * What a tap costs: nothing when no draw is needed, else the configured render price.
+ * The one rule behind both POST's free answer and the GET lookup.
+ * @param {{ garments: unknown[], latest: unknown }} r
+ * @param {{ redraw: boolean }} opts
+ * @param {number} price
+ */
+export const renderCost = (r, opts, price) => (needsDraw(r, opts) ? price : 0);
 
 /** @type {Readonly<Record<string, "main" | "outer" | "shoes">>} */
 const SLOT_OF = Object.freeze({

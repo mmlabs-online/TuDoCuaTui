@@ -9,6 +9,7 @@ import { importKek } from "./crypto.js";
 import { SHARED_TEXT } from "./shared.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A, OWNER_D } from "../test/auth.js";
+import { fakeAiConfig } from "../test/aiConfig.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { fakePool } from "../test/fake-pool.js";
 import type { UserId } from "../user.js";
@@ -61,6 +62,7 @@ type Fetch = (url: string, init: RequestInit) => Response | Promise<Response>;
 
 async function start(
   opts: {
+    aiConfig?: ReturnType<typeof fakeAiConfig>;
     pool?: boolean;
     ai?: boolean;
     fetch?: Fetch;
@@ -114,6 +116,7 @@ async function start(
               appKeys: appKeys as never,
               credits: credits as never,
               spend: spend as never,
+              aiConfig: (opts.aiConfig ?? fakeAiConfig()) as never,
               fetch: fetchFn,
             },
       distDir: "/nonexistent",
@@ -191,6 +194,16 @@ describe("shared key and credits", () => {
       { provider: "gemini", model: SHARED_TEXT.model, kind: "photo_fill" },
     ]);
     expect(s.spend.settles.map((x) => x.outcome)).toEqual(["ok"]);
+  });
+
+  it("try-on off does not affect tag-photo (200, charged the configured price)", async () => {
+    const s = await start({
+      aiConfig: fakeAiConfig({ tryOnEnabled: false, prices: { photo_fill: 4 } }),
+    });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(s.credits.log).toEqual(["reserve:photo_fill", "commit"]);
+    expect(s.credits.state.lastPrice).toBe(4);
   });
 
   it("no shared key -> 409 not_configured, no reserve, body not read", async () => {

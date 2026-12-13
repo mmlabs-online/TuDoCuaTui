@@ -389,3 +389,4 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 ### E12 — Admin console
 - [ ] **M-70 — Create the Identity role `tudocuatui:admin`** for the `tudocuatui` app in mmlabs Identity (org-admin), grant it to the accounts that should be admin, and confirm it appears in the access token's `roles` claim (D60). Needed before F-1200 is useful in production; not needed to build or merge it.
 - [ ] **M-72 — After F-1202 merges:** apply migration `20261213140000_admin_audit` with the usual `migrate` step before deploying a build that contains F-1202 (admin writes fail closed without the table).
+- [ ] **M-73 — After F-1201.1 merges:** apply migration `20261213160000_ai_config` with the usual `migrate` step before deploying a build that contains F-1201.1 (every paid AI route fails closed without the `ai_config` row). Before ever setting a price to 0, consider a per-user limit (one user could spend the whole monthly cap; security review note).

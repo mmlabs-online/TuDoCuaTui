@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPool,
   withAdminAudit,
+  withAiConfig,
   ping,
   withCreditAdmin,
   withMaintenance,
@@ -199,6 +200,21 @@ describe("withMaintenance", () => {
       {
         sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
         params: ["render-sweep"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+  });
+});
+
+describe("withAiConfig", () => {
+  it("runs begin read only, sets tudo.maintenance 'ai-config' with app.user_id blank, commits", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAiConfig(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin read only", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["ai-config"],
       },
     ]);
     expect(calls.at(-1)?.sql).toBe("commit");

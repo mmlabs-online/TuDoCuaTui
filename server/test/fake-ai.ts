@@ -60,7 +60,7 @@ export function fakeCredits(
 ) {
   const ops = new Map<string, FakeOp>();
   const log: string[] = [];
-  const state = { balance: opts.balance ?? 10 };
+  const state = { balance: opts.balance ?? 10, lastPrice: undefined as number | undefined };
   const key = (u: string, k: string) => `${u}:${k}`;
   return {
     state,
@@ -81,15 +81,16 @@ export function fakeCredits(
         ...opts.extra,
       };
     },
-    async reserve(userId: string, opKey: string, kind: string) {
+    async reserve(userId: string, opKey: string, kind: string, priceArg?: number) {
       log.push(`reserve:${kind}`);
+      state.lastPrice = priceArg;
       const existing = ops.get(key(userId, opKey));
       if (existing) {
         return existing.kind === kind
           ? { status: "replay" as const, op: existing }
           : { status: "op_key_mismatch" as const };
       }
-      const price = PRICES[kind];
+      const price = priceArg ?? PRICES[kind];
       if (state.balance < price) {
         return {
           status: opts.welcomePending ? ("welcome_pending" as const) : ("insufficient" as const),

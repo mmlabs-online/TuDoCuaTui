@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { sendJson } from "../http.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
 import { isValidOpKey } from "./credits.js";
+import { creditPrice } from "./creditMath.js";
 import { KIND_TARGET } from "./shared.js";
 
 /**
@@ -108,11 +109,17 @@ export async function runPaidCall(s) {
   /** @param {number} status @param {string} code @param {Record<string, string>} [headers] */
   const stop = (status, code, headers) =>
     s.unread() ? s.reject(status, code, headers) : s.fail(status, code, headers);
-  if (!credits || !spend || !appKeys) return stop(503, "db_unavailable");
+  if (!credits || !spend || !appKeys || !ai.aiConfig) return stop(503, "db_unavailable");
+
+  // Prices and the try-on switch (F-1201.1): read before anything is reserved; a failed read rejects (fail closed).
+  const cfg = await ai.aiConfig.get();
+  if (kind === "outfit_render" && !cfg.tryOnEnabled) return stop(409, "tryon_off");
+  const price = creditPrice(kind, cfg.prices);
+  if (price === null) throw new Error("unknown kind");
 
   const k = await appKeys.open(target.provider);
   if (!k.ok) return stop(k.status, k.code);
-  const r = await credits.reserve(userId, opKey, kind);
+  const r = await credits.reserve(userId, opKey, kind, price);
   const bad = mapReserve(r);
   if (bad) return stop(bad.status, bad.code);
 
