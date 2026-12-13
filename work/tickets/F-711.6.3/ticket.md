@@ -11,8 +11,8 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T07:00:00Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/142 |
 
 ## Goal
 From a suggested outfit, let the user see it worn by their chosen character, knowing the cost before tapping.
@@ -48,3 +48,9 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 ## Notes / answers from Ming
 
 ## Handoff
+
+### 2026-12-13 — claude — DONE
+- Agent calls: planner×1 opus 147k, implementer×1 opus 125k, reviewer×1 opus. Consults reused from F-711.6.
+- Done: attempt 1 PASS (one should-fix: stale picture after a shuffle on rule-based cards). PR https://github.com/mmlabs-online/TuDoCuaTui/pull/142 opened.
+- In progress / next: Ming merges; optional quick follow-up for the should-fix. F-711 try-on stays off until D59(2)(a)–(d).
+- Gotchas: diff ~1,550 lines (over the 1,300 guard); reviewer judged no split needed.
