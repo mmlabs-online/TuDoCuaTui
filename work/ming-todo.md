@@ -383,3 +383,6 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 ### F-706.8 — BYOK ciphertext purge (irreversible)
 - [ ] **M-53 — Merge F-706.8 only after the F-706.4 + F-706.7 release is live** and the shared key is confirmed there (batch 2026-12-07-2, Q3). After its deploy, check that no BYOK key is left: `select count(*) from ai_settings where key_ciphertext is not null or key_hint is not null` returns 0.
 - [ ] **M-54 — Backup retention after the F-706.8 deploy** (Q6): confirm that pre-deploy and nightly dumps older than 30 days after that deploy are gone (they still hold BYOK ciphertext the live KEK can open). Optional follow-up: rotate the KEK (re-seal the shared app keys) once they are gone.
+
+### E12 — Admin console
+- [ ] **M-70 — Create the Identity role `tudocuatui:admin`** for the `tudocuatui` app in mmlabs Identity (org-admin), grant it to the accounts that should be admin, and confirm it appears in the access token's `roles` claim (D60). Needed before F-1200 is useful in production; not needed to build or merge it.
