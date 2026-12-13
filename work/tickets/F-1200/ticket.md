@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T06:39:20Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/146 |
 
 ## Goal
 Let accounts with the mmlabs Identity role `tudocuatui:admin` use the admin console, alongside the owner, so admin work no longer depends on one `TUDO_OWNER_SUB` account.
@@ -52,3 +52,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 5 (software-architect×1 opus 51k, planner×1 opus 95k, implementer×1 opus 85k, reviewer×1 opus 68k, security-auditor×1 opus 50k).
+- Done: consult, plan (approved in batch 2026-12-13-1), implementation attempt 1, review PASS, security PASS (one 🟡: non-owner admin can self-grant credits). Merged origin/main (F-712 docs) and re-ran checks: 3010/3010. PR #146.
+- In progress / next: Ming merges PR #146 (High: never agent-merged), then `/run-batch --resume` builds F-1202.
+- Gotchas: BUG-018 flake can fail renderRoute.db tests; batch bookkeeping (board, batch file, new tickets) rides in this PR.
