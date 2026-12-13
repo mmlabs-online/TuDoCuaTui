@@ -83,3 +83,43 @@ None.
 
 ### Follow-ups (out of scope)
 - Derive the applied-migration count in `server/migrator.db.test.ts` from the directory (carried from Attempt 1).
+
+## Attempt 3
+Verdict: PASS
+
+Integration fix only: merge commit `ce46ec0` (origin/main at `91e0e82`) and the migration rename `20261213170000_ai_config_audit.sql` -> `20261213180000_ai_config_audit.sql`.
+
+### Checks (run by reviewer, TEST_DATABASE_URL set, OPENAI_API_KEY unset)
+- `pnpm typecheck`: exit 0.
+- `pnpm format:check`: exit 0.
+- `pnpm build`: exit 0 (`built in 584ms`).
+- `pnpm test`: 216 files, 3194 passed, 1 failed: `TryOnPanel.test.tsx > generating longer than TRYON_SLOW_MS shows the slow note`, the known TryOnPanel slow-note flake. Re-run of that file alone: 33/33 passed.
+- DB suites re-run verbose (`migrator.db`, `rls.db`, `ai/adminAiConfig.db`): 82/82 passed, not skipped.
+- impl-log Attempt 3 matches my run, apart from the known flake.
+
+### Integration verification
+- Migration content unchanged: `git diff bd450d3:db/migrations/20261213170000_ai_config_audit.sql HEAD:db/migrations/20261213180000_ai_config_audit.sql` is empty.
+- No stale references: grepping the repo (excluding `work/`, `.git`, `node_modules`) for `170000_ai_config_audit` finds nothing. Only `plan.md` still names the old version, which is a historical record.
+- `db/migrations/README.md`: main's `20261213170000_ai_config_suggest_price` entry is kept, and the F-1201.4 entry follows it under the new version.
+- `server/migrator.db.test.ts`: `AI_CONFIG_SUGGEST` (main) and `AI_CONFIG_AUDIT` (renamed) are both declared, unlinked and copied. The count is `toBe(24)` (line 255), and `db/migrations/*.sql` holds 24 files.
+- Order: suggest_price (data only, `ai_config`) runs before audit (`alter policy admin_audit_insert`), so the two do not depend on each other.
+- Nothing from main is lost: `git diff --stat origin/main...HEAD` lists only F-1201.4 files (db/server, as approved in Attempts 1-2) plus `work/` bookkeeping. `server/rls.db.test.ts` still has the attempt-2 policy expectation.
+
+### Acceptance criteria
+- [x] Unchanged since Attempt 2. All criteria are still met, and the evidence above re-runs green.
+
+### Scope
+- `ce46ec0` adds only merge resolution and the rename. No product logic changed.
+
+### Rules (CLAUDE.md)
+No violations found. R2 (never edit an applied migration) holds: the renamed file was never applied anywhere, because the branch is unmerged.
+
+### Nits (do not block)
+- origin/main has moved again to `a9910cd` (F-712.3, no migrations). `git merge-tree HEAD origin/main` merges cleanly, so the PR is still mergeable.
+
+### Ming verification after merge
+- The migration is now `20261213180000_ai_config_audit.sql`. It runs on the home server at the next deploy, after `20261213170000_ai_config_suggest_price.sql`.
+- After that, as owner: `GET /api/admin/ai-config` works, and one test PUT shows up in the audit list.
+
+### Follow-ups (out of scope)
+- Derive the applied-migration count in `server/migrator.db.test.ts` from the directory (carried over). This merge shows again why it matters.
