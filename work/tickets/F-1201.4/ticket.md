@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | S |
 | Areas | security, architecture |
@@ -42,6 +42,7 @@ Let admins read and change the AI config (prices, cap, try-on switch) through an
 - One test per acceptance criterion.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-2). Ming: "duyệt hết, 3 câu theo mặc định, cho merge F-1202.2, F-1201.5, F-1201.2" — batch questions 1–3 answered with their defaults (see work/batches/2026-12-13-2.md).
 Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the defaults, 2026-12-13).
 
 ## Handoff
