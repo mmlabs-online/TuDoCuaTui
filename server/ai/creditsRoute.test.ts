@@ -88,7 +88,7 @@ describe("GET /api/ai/credits", () => {
         balance: { period: "2026-11", monthly: 60, lasting: 300, total: 360 },
         welcome: "approved",
         capReached: false,
-        costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
+        costs: { photo_fill: 1, suggest: 3, outfit_render: 13 },
         provider: "gemini",
         render: { provider: "openai", capReached: false, enabled: true },
       },

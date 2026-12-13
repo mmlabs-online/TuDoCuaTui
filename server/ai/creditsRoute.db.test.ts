@@ -147,7 +147,7 @@ describe.skipIf(!dbAvailable)("GET /api/ai/credits (real Postgres, owner role)",
       ((await (await fetch(url, { headers: { "x-test-user": "a" } })).json()) as any).credits;
     try {
       let c = await read();
-      expect(c.costs).toEqual({ photo_fill: 1, suggest: 1, outfit_render: 13 });
+      expect(c.costs).toEqual({ photo_fill: 1, suggest: 3, outfit_render: 13 });
       expect(c.render.enabled).toBe(true);
       await admin.query("update ai_config set price_outfit_render = 7, tryon_enabled = false");
       t += AI_CONFIG_TTL_MS - 1;

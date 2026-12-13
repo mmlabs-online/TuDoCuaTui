@@ -11,10 +11,10 @@ import {
 } from "./creditMath.js";
 
 describe("creditMath", () => {
-  it("CREDIT_PRICES matches D53 and D59(5) (photo_fill 1, suggest 1, sticker 10, outfit_render 13) and is frozen", () => {
+  it("CREDIT_PRICES matches D53 and D59(5) (photo_fill 1, suggest 3, sticker 10, outfit_render 13) and is frozen", () => {
     expect(CREDIT_PRICES).toEqual({
       photo_fill: 1,
-      suggest: 1,
+      suggest: 3,
       sticker: 10,
       outfit_render: 13,
     });
