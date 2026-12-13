@@ -31,7 +31,7 @@
 ### Checks (actual output summary)
 - typecheck: exit 0
 - format:check: all matched files use the correct format
-- test: with TEST_DATABASE_URL set, 3010 tests; first run 1 failed (my static-file path in me.test.ts, fixed), re-run of me.test.ts 9 passed. Full suite not re-run after the fix; no BUG-018 flake seen.
+- test: full run after the fix, 3010 tests, 3009 passed, 1 failed: server/ai/renderRoute.db.test.ts redraw replay (ai_busy), the known BUG-018 flake, not touched. All other files pass.
 - build: exit 0
 
 ### Out-of-plan files
