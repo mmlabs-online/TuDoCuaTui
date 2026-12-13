@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T09:32:14Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/155 |
 
 ## Goal
 Users can pick up to 3 dominant colours, and the suggested outfits try to feature them.
@@ -67,3 +67,9 @@ Waiting for Ming: plan approval (High tier)
 - Done: both consults saved; plan.md written, Status READY.
 - In progress / next: Ming approves plan.md and confirms A1–A15 (M-76), then `/run F-712.3` resumes at IMPLEMENT.
 - Gotchas: new prompt line must stay inside the worst-case ceiling test; board on `main` not updated.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 (implementer×1 default 109k; reviewer×1 default 100k; security-ai-generated-code-auditor×1 default 62k; in/out split not reported)
+- Done: implemented per plan; review PASS on attempt 1 (checks green, DB tests 3193/3193 with Postgres 16, 390px light/dark visual check); security PASS; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/155.
+- In progress / next: Ming reviews and merges PR 155; after merge, a live run with Navy + Trắng (repeat and reordered pair must be cache hits) and a 390px light/dark look.
+- Gotchas: Đen swatch is weak in dark mode (cosmetic follow-up); board on `main` not updated (session pushes only to its own branch).
