@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | architecture, security, data |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T08:45:58Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -75,6 +75,8 @@ Waiting for Ming: plan approval (High tier)
 - Plan approved (2026-12-13): Ming "duyệt plan F-712.2"; defaults A1–A16 accepted.
 - 2026-12-13 (brainstorm): "flexible giữa Claude sonnet 5.5 và gemini"; "admin chọn + tự động dự phòng, biến môi trường, 3.8 flash"; "tăng 3 credit".
 
+Waiting for Ming: AC3 price decision (review attempt 1): (a) migration setting `ai_config.price_suggest` to 3, or (b) price stays a Ming setting (AC3 reworded, ming-todo SQL step).
+
 ## Handoff
 
 ### 2026-12-13 — claude — BLOCKED
@@ -82,3 +84,9 @@ Waiting for Ming: plan approval (High tier)
 - Done: architecture consult saved; plan.md written, Status READY.
 - In progress / next: Ming approves plan.md and confirms A1–A16 (M-74), then `/run F-712.2` resumes at IMPLEMENT.
 - Gotchas: capacity under the $20 cap drops to ~190–205 Claude suggestions/month (A6); Claude key must stay unstored until M-69 (A11). Board on `main` not updated (session may push only to its own branch).
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 3 this resume (implementer×1 default 145k; reviewer×1 default 91k; security-ai-generated-code-auditor×1 default 93k; in/out split not reported)
+- Done: attempt 1 implemented (checks green); review REWORK (AC3: live price comes from `ai_config.price_suggest`, default 1, since F-1201.1 merged); security 🔴 B1 (spend ceiling not a worst case). M-69 reworded per security S2.
+- In progress / next: Ming picks (a) or (b) for the price; then REWORK attempt 2 fixes B1, the price per Ming's choice, and the docs lines (review 🟡).
+- Gotchas: Ming items collided twice with main (M-72, M-73); approval item is now M-74.

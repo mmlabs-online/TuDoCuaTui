@@ -52,3 +52,7 @@ None (filled in by the orchestrator from `security-review.md`).
 - Suggest spend ceiling vs. free-text colours: `parseItemInput` accepts up to 50 colours of 50 chars each with no allow-list (`server/validate.js:159`, `stringArray(..., null)`). With that true maximum the 30-candidate prompt measures 165,272 bytes, far above 15,000 (it was also above the old 32,000, so the gap is pre-existing, but the new ceiling halves the headroom). Option: restrict `colors` to the colour id list, or cap the prompt's per-item colours, so the D53 pessimistic estimate is a real bound.
 - A6 capacity numbers in the plan are now too pessimistic (input ~15k, not ~28k); refresh the figure in M-69 / ming-todo if Ming relies on it.
 - A1 (credits route per-kind suggest gating) and A12 (Claude 400/529 → `provider_unavailable`) as already listed in impl-log.
+
+### Blockers from review agents
+- 🔴 security-review.md B1: suggest input ceiling 15,000 is not a worst case (free-text `colors`, duplicate `seasons`, 4-byte names/materials); bound prompt fields to `COLOR_IDS` / `SEASONS`, recompute the ceiling from a true worst case, add a runtime size guard before `runPaidCall`.
+
