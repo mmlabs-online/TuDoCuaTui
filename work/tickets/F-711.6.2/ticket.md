@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, data |
@@ -31,10 +31,10 @@ Pure, tested try-on logic so the UI slice only wires and renders.
 - UI, copy and CSS (F-711.6.3).
 
 ## Acceptance criteria
-- [ ] `aiRenderAvailability` returns the right kind for every state; a cost of 0 is tappable whatever the gates (unit tests).
-- [ ] The reducer only reaches `generating` from a tap or notice-accept event (unit tests).
-- [ ] Key store keeps the key on unknown outcomes and mints a new one after definitive answers; expiry and size cap work; blocked storage degrades to memory (unit tests).
-- [ ] Character choice and notice flag persist per device and fall back safely (unit tests).
+- [x] `aiRenderAvailability` returns the right kind for every state; a cost of 0 is tappable whatever the gates (unit tests).
+- [x] The reducer only reaches `generating` from a tap or notice-accept event (unit tests).
+- [x] Key store keeps the key on unknown outcomes and mints a new one after definitive answers; expiry and size cap work; blocked storage degrades to memory (unit tests).
+- [x] Character choice and notice flag persist per device and fall back safely (unit tests).
 
 ## Technical notes
 - No user photo reaches OpenAI until Ming meets D59(2) (a)–(d); the OpenAI shared key stays unset (A14).

@@ -95,3 +95,58 @@ None.
 - Consider classing 503 `server_misconfigured` as `definitive` in `renderOutcome`. This needs a note against A7 (see above).
 - Server: make a replayed `not_sent` refund answer something clearer than 502 `provider_unavailable` (`paidCall.js:58-66`).
 - The flaky `ai_busy` tests in `server/ai/renderRoute.db.test.ts`: both "replay of a refunded key" and "redraw replay: same Idempotency-Key twice" have flaked.
+
+## Attempt 2 — 2026-12-13
+Verdict: PASS
+
+Reviewed `git diff 3793052 HEAD` (commit dfb97fd).
+
+### Checks (run by reviewer)
+- `pnpm typecheck`: exit 0.
+- `pnpm format:check`: exit 0. "All matched files use the correct format." (442 files)
+- `pnpm build`: exit 0. "✓ built in 449ms"
+- `pnpm test`, run with `TEST_DATABASE_URL` pointing at a throwaway PG16 cluster (`rev71162b`, port 55452, scram-sha-256 for TCP) and `OPENAI_API_KEY` unset: exit 1. "Test Files 1 failed | 202 passed (203); Tests 1 failed | 2942 passed (2943)". Nothing was skipped.
+  - The one failure is the known flake: `server/ai/renderRoute.db.test.ts` › "redraw replay: same Idempotency-Key twice …", line 350. This time `a.renderId` was `undefined`, so the first request got the error (the `ai_busy` race) and the second one succeeded. Re-running the file alone 3 times gave "Tests 26 passed (26)" each time. `git diff --stat 3793052 HEAD -- server/ db/` is empty. It is not counted against this ticket.
+  - The cluster was stopped and dropped afterwards. `pg_lsclusters` shows only the stock `main` cluster, down.
+
+### Attempt 1 issues
+- **Issue 1 (🔴 key store with a failing write): fixed.** `renderOpKeys.ts:58-65` adds `writeFailed`. `save` sets it in its catch (`:90`) and clears it after a successful write (`:88`). When it is set, `load()` uses `memory`. New tests `renderOpKeys.test.ts:159-182` ("write fails but read works") cover `getItem → null` and `getItem → stale list`, each with `setItem` throwing. In both the key stays stable across `settle(fp, "unknown")` and changes after `settle(fp, "definitive")`.
+- **Issue 2 (🟡 `seq` on DECLINE_NOTICE): fixed.** `tryOn.ts:327` returns `{ ...state.back, seq: state.seq }`. The new test `tryOn.test.ts:277-289` checks failed → TAP_RETRY (notice not accepted) → DECLINE_NOTICE, and that `seq` stays at the failed state's seq. Two existing assertions changed from `toBe` to `toEqual`. That is correct, because the object is now a copy. Their seq is unchanged, since `needs_notice` from a TAP keeps the ready/done seq.
+- **Issue 3 (🟡 `done` carries `lookup`): fixed.** `DoneState.lookup: RenderLookup` (`tryOn.ts:66`). It is set on all three `toDone` paths: LOOKUP_OK free (`:231-238`), TAP_RENDER free (`:265`) and RENDER_OK (`:341`, `state.back.lookup`, which works because both `Back` members now carry `lookup`). The new test `tryOn.test.ts:291-295` checks that a `done` reached through RENDER_OK gives `ready` for `aiRenderAvailability(…, "redraw")`.
+
+### Do the new tests fail without the fix? (mutation check by reviewer)
+I restored each non-test file to its 3793052 version, ran the matching test file, then restored HEAD. Afterwards `git status --porcelain` was identical to before (clean) and `git diff --quiet HEAD -- src` succeeded.
+- `renderOpKeys.ts` reverted: "Tests 2 failed | 13 passed (15)". Both "write fails but read works" cases fail. Good.
+- `tryOn.ts` reverted: "Tests 1 failed | 26 passed (27)". Only "DECLINE_NOTICE after a retry keeps seq from going backwards" fails.
+  - "done reached through RENDER_OK keeps a lookup that makes redraw ready" **passes without the fix**. Without the field, `d.lookup` is `undefined`. `aiRenderAvailability` checks only `lookup === null`, and its redraw cost comes from `view.costs`, so it still returns `ready`.
+  - The regression is still caught by the required checks: with the old `tryOn.ts`, `tsc --noEmit` fails with `tryOn.test.ts(294,45): error TS2339: Property 'lookup' does not exist on type 'DoneState'`. That is why this is a should-fix and not a blocker (see below).
+
+### Acceptance criteria
+- [x] AC 1: unchanged since attempt 1. Passing.
+- [x] AC 2: unchanged. DECLINE_NOTICE still returns a `ReadyState | DoneState` spread, so it never yields `generating`. The table test passes.
+- [x] AC 3: the key store degrades to memory when storage is blocked, including read-ok / write-fail. Evidence: `renderOpKeys.test.ts:159-182`, which passes and fails without the fix.
+- [x] AC 4: unchanged. Passing.
+- [x] AC 5: no `server/` path or network code in the diff. The boundary test passes.
+- [x] AC 6: checks are green apart from the known unrelated flake.
+
+Ming verification after merge: none (per the plan).
+
+### Scope
+The diff touches `renderOpKeys.ts`, `tryOn.ts`, their tests, `impl-log.md` and `ticket.md`. All of them are in the plan or are workflow files. No High path.
+
+### Rules (CLAUDE.md)
+No violations. R7: the fix is limited to the three issues. R8: each fix has a unit test.
+
+### Issues
+#### Issue 1 — 🟡 should-fix (non-blocking) — the `done.lookup` test passes at runtime without the fix
+- **Where**: `src/features/outfits/tryOn.test.ts:291-295`.
+- **Expected**: the test fails at runtime when `lookup` is missing from `done`.
+- **Actual**: it fails only through `tsc` (see the mutation check above).
+- **Fix instruction** (can ride along with slice 3): add `expect(d.lookup).toEqual(<the lookup passed to ready()>)`, or `expect(d.lookup).toBeDefined()`, before the availability assertion.
+
+### Nits (do not block)
+- `done.lookup` after RENDER_OK is the pre-render lookup: `renderId` is possibly `null` and `cost` is the first-render cost. Today it is only an availability input, and redraw cost comes from `view.costs`, so that is fine. A short comment on `DoneState.lookup` would stop slice 3 from reading `lookup.renderId` in place of `done.renderId`.
+- The attempt 1 nits (the reach-generating table and TAP_RETRY with `free`) are still open.
+
+### Follow-ups (out of scope)
+- Carried over from attempt 1: the A24 coverage thresholds, classing 503 `server_misconfigured` as `definitive`, the server `not_sent` replay answer, and the flaky `ai_busy` tests in `server/ai/renderRoute.db.test.ts`.
