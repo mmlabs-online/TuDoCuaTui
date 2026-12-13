@@ -158,7 +158,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-712.2 | Suggestion provider switch (Claude Sonnet 5.5 / Gemini 3.8 Flash) with fallback | BACKLOG | P1 | M | architecture, security, data | F-712.1 | plan-approval | 0 | 2026-12-13 |
 | F-712.3 | Dominant colour picker for outfit suggestions | BACKLOG | P1 | M | ui, ux, data, security | F-712.2 | plan-approval | 0 | 2026-12-13 |
 | F-1200 | Admin role from mmlabs Identity | MERGED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
-| F-1202 | Admin audit log | IN_PROGRESS | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
+| F-1202 | Admin audit log | DONE | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
 | F-1202.2 | Admin audit screen | BACKLOG | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
 | F-1201.1 | AI settings store and API | BLOCKED | P1 | M | security, db, architecture | F-1200, F-1202 | plan-approval | 0 | 2026-12-13 |
 | F-1201.4 | AI config admin API | BACKLOG | P1 | S | security, architecture | F-1201.1 | plan-approval | 0 | 2026-12-13 |
