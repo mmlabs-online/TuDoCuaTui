@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-13T09:32:14Z |
 | PR | — |
 
 ## Goal
@@ -57,6 +57,7 @@ Users can pick up to 3 dominant colours, and the suggested outfits try to featur
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier)
+- Plan approved (2026-12-13): Ming "duyệt plan F-712.3"; defaults A1–A15 accepted.
 - 2026-12-13 (brainstorm): "màu chủ đạo"; "cố gắng có"; multi-select "có"; max 3 "oke".
 
 ## Handoff
