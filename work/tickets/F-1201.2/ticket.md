@@ -45,6 +45,7 @@ Give admins a screen to edit prices, the cap and the try-on switch next to the s
 ## Notes / answers from Ming
 Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
 Moved to the next batch (Q3): depends on F-1201.4. Plan stays approved unless F-1201.4 changes the contract.
+Merge approved (2026-12-13, batch 2026-12-13-2).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
