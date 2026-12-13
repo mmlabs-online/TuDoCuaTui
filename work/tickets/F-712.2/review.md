@@ -125,3 +125,51 @@ No violations in the new code. R2 (Postgres equivalent): new file, applied migra
 
 ### Blockers from review agents (attempt 2)
 - None (security-review.md Attempt 2: PASS). 🟡 S4 (worst-case test ~490 B short) and S5 (version 20261213170000 also planned for F-1201.4) are non-blocking.
+
+
+## Attempt 3 — 2026-12-13
+Verdict: PASS
+
+### Checks (run by reviewer)
+- `pnpm format:check` — exit 0, "All matched files use the correct format." (461 files)
+- `pnpm typecheck` — exit 0
+- `pnpm test` (no DB) — exit 0, Test Files 188 passed | 25 skipped (213); Tests 2717 passed | 445 skipped (3162). Matches impl-log.
+- `pnpm build` — exit 0, built in 395ms
+- **DB tests**: throwaway Postgres 16 cluster in a fresh `/var/tmp` dir, `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres` (as `.github/workflows/ci.yml:39`), all 25 `*.db.test.ts` files: exit 0, **Test Files 25 passed (25); Tests 442 passed (442)**. Matches impl-log.
+- **Full suite with DB (what CI runs)**: 3 runs. Run 3 exit 0, Test Files 213 passed; Tests 3162 passed. Runs 1 and 2 each had one timing failure in a file this diff does not touch: `src/features/outfits/OutfitsModal.test.tsx:1174` (passed 3/3 alone), and `server/ai/renderRoute.db.test.ts:413` "redraw replay" got `ai_busy` (passed 5/5 alone). Cause of the second one: `renderRoute.js:289` releases the render slot in `finally`, after the response has gone out, so a quick back-to-back replay under load can find the slot still taken. `renderRoute.js` is not in this diff, and `paidCall.js` still commits, sends and then returns in the same order as on main. Pre-existing, so it goes to Follow-ups.
+- Cluster stopped and its dir deleted.
+
+### Attempt 2 issues
+- Issue A (migrator copy-back) — resolved: `server/migrator.db.test.ts:770` copies `AI_CONFIG_SUGGEST` back after `beforeCredit` removes it (`:654`). The test now passes for the intended reason, `credit_ops` not forced.
+- Issue B (credits DB price) — resolved: `server/ai/creditsRoute.db.test.ts:150` expects `suggest: 3`.
+- Issue C (isolation provider) — resolved: `server/isolation.db.test.ts:415` sets `suggestProvider: "gemini"` (A10).
+- Issue D (plan amendment + Ming item) — resolved: `plan.md:169-179` "Amendment 1" names the migration, the DB tests, the README line, the AC3 verification row and the Ming step, and says which parts of the plan it supersedes. `work/ming-todo.md:371` M-75 says to apply `20261213170000_ai_config_suggest_price` before deploy, and that suggestions charge 1 credit until then. I found no M-75 collision.
+- Security S4 — handled: `server/ai/spendPrices.test.ts:174` now uses 60 four-byte characters per name/material, `:187` uses occasion `di_choi`, and weather is all false. The test asserts the constant equals the re-derived need (`:196`, <= 32,000), and `server/ai/spendPrices.js:26` is now 26,000. The runtime guard reads the constant (`suggestOutfits.js:122`), so it follows the new value.
+- Security S5 — paperwork recorded in `plan.md:179`. See Follow-ups.
+
+### Acceptance criteria
+- AC1, AC2, AC4, AC5, AC6 — unchanged; the Attempt 1 evidence still holds and the suite is green.
+- [x] AC3 — `aiConfig.db.test.ts` migration test is green against Postgres, `creditsRoute.db.test.ts:150` reports `suggest: 3`, and the unit tests charge 3 once per tap. "Balance drops by 3" in production depends on M-75 (Ming verification after merge).
+- [x] AC7 — all checks green, DB suite included.
+
+### Ming verification after merge
+- Apply migration `20261213170000_ai_config_suggest_price` (M-75) before deploying, then check that one suggestion lowers the balance by 3 and `GET /api/ai/credits` shows `costs.suggest: 3`.
+- M-69 preconditions before the Claude key is stored.
+
+### Scope
+- Commit 4f84169 changes exactly 6 files: the 3 DB tests (Issues A–C), `spendPrices.js` and its test (S4), and `impl-log.md`. Commit 4fb688c changes only the ticket state. Each out-of-plan DB test edit is justified in impl-log "Attempt 3 / Files touched". Nothing else changed.
+
+### Rules (CLAUDE.md)
+No violations. R7: every change traces to a listed issue. R8: checks green, and the ceiling test pins the constant.
+
+### Blockers from review agents
+- None (security-review.md Attempt 2: PASS; S4 handled above; S5 non-blocking).
+
+### Nits (do not block)
+- `plan.md:177` (Amendment 1) still says the ceiling is **25,000**. Code and impl-log Attempt 3 say 26,000. Change it to 26,000 so the plan matches the code.
+- `work/ming-todo.md` M-74 A6 ("~190–205 Claude suggestions/month") was worked out from the old ceiling. Refresh it from the 26,000-in / 4,096-out figure if Ming relies on it.
+
+### Follow-ups (out of scope)
+- S5: note in `work/tickets/F-1201.1/plan.md:296` that version `20261213170000` is taken, so F-1201.4 uses a later one. Also add a duplicate-version check in `server/migrator.js` `readMigrationFiles`.
+- Fix the `renderRoute.db.test.ts:413` replay race: release the render slot before sending, or have the test wait for the slot. Also look at the `OutfitsModal.test.tsx:1174` and `TryOnPanel.test.tsx:325` timing flakes.
+- Validate stored `colors` against `COLOR_IDS` on write and restore. A1 and A12 as before.
