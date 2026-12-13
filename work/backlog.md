@@ -144,7 +144,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-711.6 | "Xem trên nhân vật" try-on screen | MERGED | P1 | M | ui, ux, data | F-711.5, F-711.5.1; Ming M-57 | none | 0 | 2026-12-12 |
 | F-711.6.2 | Try-on logic (no UI) | MERGED | P1 | M | ui, data | F-711.6; Ming M-57 | none | 0 | 2026-12-13 |
 | F-711.6.3 | "Xem trên nhân vật" try-on UI | MERGED | P1 | M | ui, ux, data | F-711.6.2; Ming M-57 | none | 0 | 2026-12-13 |
-| BUG-018 | Render replay with the same Idempotency-Key can get 503 ai_busy (flaky render route tests) | PLANNING | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
+| BUG-018 | Render replay with the same Idempotency-Key can get 503 ai_busy (flaky render route tests) | BLOCKED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 
 ## Retired (D59)
 
