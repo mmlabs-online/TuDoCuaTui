@@ -13,7 +13,7 @@ import { createDriveClient } from "./drive.js";
 import { runMigrations } from "./migrator.js";
 import { headerAuth, OWNER_A, OWNER_B } from "./test/auth.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "./test/fake-ai.js";
-import { fakeConfig, startFakeDrive } from "./test/fake-drive.js";
+import { FAKE, fakeConfig, startFakeDrive } from "./test/fake-drive.js";
 import { createTestDb, dbAvailable, type TestDb } from "./test/pg.js";
 
 const realDir = path.resolve(import.meta.dirname, "../db/migrations");
@@ -110,7 +110,7 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
     await db?.drop();
   });
   beforeEach(async () => {
-    await pool.query("truncate wear_logs, item_photos, items, locations cascade");
+    await pool.query("truncate wear_logs, item_photos, items, locations, tryon_renders cascade");
     fake.files.clear();
     fake.requests.length = 0;
     statements = [];
@@ -217,6 +217,33 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
     expect(inm.status).toBe(404);
     expect(fake.requests).toEqual([]);
     expect((await call("a", `/api/photos/${row.id}`)).status).toBe(200);
+  });
+
+  it("B GET of A's render -> 404, also with If-None-Match (never 304); no Drive media request; A gets 200", async () => {
+    await put("a", uuid(1), { name: "a" });
+    await putPhoto("a", uuid(1));
+    const [photo] = await photoRows();
+    const { rows } = await pool.query(
+      `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model,
+         drive_file_id, mime_type, bytes, ready_at)
+       values ($1, $2, 'ready', $3::uuid[], 'char_1', 1, 'model-1', $4, 'image/webp', 4, now()) returning id`,
+      [OWNER_A, "e".repeat(64), [photo.id], "fakefile00000099"],
+    );
+    const rid = rows[0].id as string;
+    fake.files.set("fakefile00000099", {
+      bytes: Buffer.from("webp"),
+      meta: { mimeType: "image/webp", parents: [FAKE.folderId] },
+    });
+    fake.requests.length = 0;
+    expect((await call("b", `/api/renders/${rid}`)).status).toBe(404);
+    const inm = await call("b", `/api/renders/${rid}`, {
+      headers: { "If-None-Match": `"${rid}"` },
+    });
+    expect(inm.status).toBe(404);
+    expect(fake.requests).toEqual([]);
+    const ok = await call("a", `/api/renders/${rid}`);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-type")).toBe("image/webp");
   });
 
   it("per-user photo cap over HTTP: A's 3rd held upload -> 503 + Retry-After; B's first is accepted", async () => {

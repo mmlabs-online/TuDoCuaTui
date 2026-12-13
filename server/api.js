@@ -7,6 +7,8 @@ import { handleAiCredits } from "./ai/creditsRoute.js";
 import { handleAiSettings } from "./ai/routes.js";
 import { handleRenderLookup } from "./ai/renderLookup.js";
 import { handleRender } from "./ai/renderRoute.js";
+import { deleteRenderFiles } from "./ai/renderFiles.js";
+import { serveRender } from "./ai/renderServe.js";
 import { handleSuggestOutfits } from "./ai/suggestOutfits.js";
 import { handleTagPhoto } from "./ai/tagPhoto.js";
 import { handleBackup } from "./backup.js";
@@ -85,6 +87,8 @@ function match(parts) {
     return { route: "/api/items/:id", allow: "PUT, DELETE" };
   }
   if (parts.length === 4 && a === "photos" && b) return { route: "/api/photos/:id", allow: "GET" };
+  if (parts.length === 4 && a === "renders" && b)
+    return { route: "/api/renders/:id", allow: "GET" };
   if (parts.length === 5 && a === "items" && b && c === "photo") {
     return { route: "/api/items/:id/photo", allow: "PUT, DELETE" };
   }
@@ -243,6 +247,16 @@ export async function handleApi(
       log,
     });
   }
+  if (m.route === "/api/renders/:id") {
+    return await serveRender(req, res, {
+      pool,
+      userId,
+      drive,
+      renderId: /** @type {string} */ (itemId),
+      id,
+      log,
+    });
+  }
   if (m.route === "/api/items/:id/photo") {
     return handlePhoto(req, res, {
       pool,
@@ -286,8 +300,9 @@ export async function handleApi(
         : sendJson(res, 200, { locations: await listLocations(pool, userId) });
     }
     if (method === "DELETE") {
-      const photos = await removeItem(pool, userId, itemId);
+      const { photos, renders } = await removeItem(pool, userId, itemId);
       await deleteDriveFiles(drive, photos, log);
+      await deleteRenderFiles(drive, renders, log);
       res.writeHead(204, { "Cache-Control": "no-store" });
       return res.end();
     }

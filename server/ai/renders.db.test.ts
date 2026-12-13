@@ -2,7 +2,7 @@
 // tryon_renders store (F-711.1) against real Postgres, run as the NOSUPERUSER owner role so RLS and FORCE apply.
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createPool } from "../db.js";
+import { createPool, withUser } from "../db.js";
 import { runMigrations } from "../migrator.js";
 import { OWNER_A, OWNER_B } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
@@ -11,11 +11,11 @@ import {
   abandonRender,
   claimRender,
   completeRender,
-  deleteRender,
+  deleteAllRendersOn,
+  deleteRendersForPhotosOn,
   deleteSupersededRenders,
   findLatestRender,
   findRender,
-  listRendersByPhoto,
   loadRenderSources,
   RENDER_DB_MAX_BYTES,
 } from "./renders.js";
@@ -65,6 +65,20 @@ describe.skipIf(!dbAvailable)("tryon renders store (real Postgres, owner role)",
     );
   };
 
+  /** Real photos ID(1)..ID(4) of one OWNER_A item: completeRender's fence needs them (re-seeded every test). */
+  const seedPhotos = async () => {
+    await admin.query(
+      "insert into items (id, user_id, name, category) values ($1, $2, 'x', 'top') on conflict do nothing",
+      [ID(800), OWNER_A],
+    );
+    for (const n of [1, 2, 3, 4]) {
+      await admin.query(
+        "insert into item_photos (id, user_id, item_id, drive_file_id, is_primary) values ($1, $2, $3, $4, $5) on conflict do nothing",
+        [ID(n), OWNER_A, ID(800), `drivePhoto000000${n}`, n === 1],
+      );
+    }
+  };
+
   beforeAll(async () => {
     db = await createTestDb({ owner: true });
     await runMigrations({ connectionString: db.url, dir: realDir });
@@ -78,6 +92,7 @@ describe.skipIf(!dbAvailable)("tryon renders store (real Postgres, owner role)",
   });
   beforeEach(async () => {
     await admin.query("truncate tryon_renders");
+    await seedPhotos();
   });
 
   it("claim on a new key -> { status: 'claimed', row } with state pending and claim_expires_at ~ now + lease", async () => {
@@ -192,20 +207,72 @@ describe.skipIf(!dbAvailable)("tryon renders store (real Postgres, owner role)",
     expect(await count()).toBe(2);
   });
 
-  it("listRendersByPhoto returns the caller's rows containing that photo id; deleteRender returns the deleted row's drive_file_id", async () => {
-    const c = await claimRender(pool, OWNER_A, meta());
-    await completeRender(pool, OWNER_A, c.row.id, FILE);
-    await claimRender(pool, OWNER_B, meta());
-    expect(await listRendersByPhoto(pool, OWNER_A, ID(2))).toEqual([
-      { id: c.row.id, drive_file_id: FILE.driveFileId },
+  it("deleteRendersForPhotosOn: deletes pending and ready rows overlapping the ids, only for that user; empty array -> [] with no query; returns id and drive_file_id", async () => {
+    const ready = await claimRender(pool, OWNER_A, meta());
+    await completeRender(pool, OWNER_A, ready.row.id, FILE);
+    const pending = await claimRender(
+      pool,
+      OWNER_A,
+      meta({ cacheKey: "b".repeat(64), photoIds: [ID(2), ID(3)] }),
+    );
+    const keep = await claimRender(
+      pool,
+      OWNER_A,
+      meta({ cacheKey: "c".repeat(64), photoIds: [ID(3)] }),
+    );
+    const other = await claimRender(pool, OWNER_B, meta());
+    const del = (ids: string[]) =>
+      withUser(pool, OWNER_A, (c) => deleteRendersForPhotosOn(c, OWNER_A, ids));
+    expect(await del([])).toEqual([]);
+    expect(await count()).toBe(4);
+    const out = await del([ID(2), ID(9)]);
+    expect(out.map((r) => r.id).sort()).toEqual([ready.row.id, pending.row.id].sort());
+    expect(out.find((r) => r.id === ready.row.id)?.drive_file_id).toBe(FILE.driveFileId);
+    expect(out.find((r) => r.id === pending.row.id)?.drive_file_id).toBeNull();
+    const left = (await admin.query("select id from tryon_renders")).rows.map((r) => r.id);
+    expect(left.sort()).toEqual([keep.row.id, other.row.id].sort());
+  });
+
+  it("deleteAllRendersOn removes only the caller's rows (pending and ready) and returns their Drive ids", async () => {
+    const ready = await claimRender(pool, OWNER_A, meta());
+    await completeRender(pool, OWNER_A, ready.row.id, FILE);
+    const pending = await claimRender(pool, OWNER_A, meta({ cacheKey: "b".repeat(64) }));
+    const other = await claimRender(pool, OWNER_B, meta());
+    const out = await withUser(pool, OWNER_A, (c) => deleteAllRendersOn(c, OWNER_A));
+    expect(out.map((r) => r.id).sort()).toEqual([ready.row.id, pending.row.id].sort());
+    expect(out.map((r) => r.drive_file_id).sort()).toEqual([FILE.driveFileId, null]);
+    expect((await admin.query("select id from tryon_renders")).rows).toEqual([
+      { id: other.row.id },
     ]);
-    expect(await listRendersByPhoto(pool, OWNER_A, ID(3))).toEqual([]);
-    expect(await listRendersByPhoto(pool, OWNER_B, ID(2))).toHaveLength(1);
-    expect(await deleteRender(pool, OWNER_B, c.row.id)).toBeNull();
-    expect(await deleteRender(pool, OWNER_A, c.row.id)).toEqual({
-      id: c.row.id,
-      drive_file_id: FILE.driveFileId,
-    });
+  });
+
+  it("completeRender returns null and leaves no ready row when a photo in photo_ids was deleted before it (sequential)", async () => {
+    const c = await claimRender(pool, OWNER_A, meta());
+    await admin.query("delete from item_photos where id = $1", [ID(2)]);
+    expect(await completeRender(pool, OWNER_A, c.row.id, FILE)).toBeNull();
+    expect((await admin.query("select state from tryon_renders")).rows).toEqual([
+      { state: "pending" },
+    ]);
+  });
+
+  it("completeRender waits on an uncommitted photo delete (FOR KEY SHARE) and returns null after it commits; no deadlock", async () => {
+    const c = await claimRender(pool, OWNER_A, meta());
+    const holder = await admin.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("delete from item_photos where id = $1", [ID(1)]);
+      let settled = false;
+      const done = completeRender(pool, OWNER_A, c.row.id, FILE).then((r) => {
+        settled = true;
+        return r;
+      });
+      await new Promise((r) => setTimeout(r, 150));
+      expect(settled).toBe(false);
+      await holder.query("commit");
+      expect(await done).toBeNull();
+    } finally {
+      holder.release();
+    }
   });
 
   it("DB check rejects bytes above the ceiling (23514); RENDER_MAX_BYTES <= RENDER_DB_MAX_BYTES and pg_get_constraintdef contains 1048576", async () => {

@@ -6,6 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { deleteRenderFiles } from "./ai/renderFiles.js";
+import { deleteRendersForPhotosOn } from "./ai/renders.js";
 import { withUser } from "./db.js";
 import { DriveError } from "./drive.js";
 import { dbLogFields, mapDbError } from "./errors.js";
@@ -166,6 +168,8 @@ export async function handlePhoto(
     if (!put) {
       /** @type {PhotoRef[]} */
       let old = [];
+      /** @type {PhotoRef[]} */
+      let renders = [];
       const found = await withLockedItem(pool, userId, itemId, async (c) => {
         old = (
           await c.query(
@@ -173,9 +177,15 @@ export async function handlePhoto(
             [itemId, expected, userId],
           )
         ).rows;
+        renders = await deleteRendersForPhotosOn(
+          c,
+          userId,
+          old.map((p) => p.id),
+        );
       });
       if (!found) return sendError(res, 404, "not_found");
       await deleteDriveFiles(drive, old, log);
+      await deleteRenderFiles(drive, renders, log);
       res.writeHead(204, { "Cache-Control": "no-store" });
       return res.end();
     }
@@ -261,6 +271,8 @@ async function putPhoto(
 
   /** @type {PhotoRef[]} */
   let old = [];
+  /** @type {PhotoRef[]} */
+  let renders = [];
   let found;
   let over = false;
   try {
@@ -283,6 +295,11 @@ async function putPhoto(
           [itemId, userId],
         )
       ).rows;
+      renders = await deleteRendersForPhotosOn(
+        c,
+        userId,
+        old.map((p) => p.id),
+      );
       await c.query(
         "insert into item_photos (id, user_id, item_id, drive_file_id, is_primary) values ($1, $2, $3, $4, true)",
         [photoId, userId, itemId, file.id],
@@ -297,6 +314,7 @@ async function putPhoto(
     return found ? sendError(res, 409, "photo_quota_exceeded") : sendError(res, 404, "not_found");
   }
   await deleteDriveFiles(drive, old, log);
+  await deleteRenderFiles(drive, renders, log);
   const item = await getItem(pool, userId, itemId);
   return item ? sendJson(res, 200, { item }) : sendError(res, 404, "not_found");
 }

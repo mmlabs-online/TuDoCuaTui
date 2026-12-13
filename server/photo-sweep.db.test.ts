@@ -2,7 +2,7 @@
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createPool } from "./db.js";
-import { createDriveClient } from "./drive.js";
+import { createDriveClient, taggedFilesQuery } from "./drive.js";
 import { runMigrations } from "./migrator.js";
 import { main, runSweep } from "./photo-sweep.js";
 import {
@@ -462,6 +462,36 @@ describe.skipIf(!dbAvailable)("photo sweep against real Postgres and a fake Driv
       expect(fake.files.has(fid(100))).toBe(true);
       expect(lines).toContain(`delete ${uuid(1)}: ok`);
       expect(fake.dirs.has(DIR)).toBe(true);
+    });
+
+    it("render-tagged files (app=tudo-render) are never listed by taggedFilesQuery and never deleted, even when the listing ignores the tag (root and user subfolder)", async () => {
+      expect(taggedFilesQuery(FAKE.folderId)).toContain("value='tudo' }");
+      expect(taggedFilesQuery(FAKE.folderId)).not.toContain("tudo-render");
+      mkDir();
+      await anchor();
+      const render = (n: number, parent: string) =>
+        fake.files.set(fid(n), {
+          bytes: Buffer.from("x"),
+          meta: {
+            parents: [parent],
+            createdTime: iso(600),
+            appProperties: { app: "tudo-render", renderId: uuid(n), userId: OWNER_A },
+          },
+        });
+      render(1, FAKE.folderId);
+      render(2, DIR);
+      expect((await run({ apply: true })).code).toBe(0);
+      expect(fake.files.has(fid(1))).toBe(true);
+      expect(fake.files.has(fid(2))).toBe(true);
+      expect(deletes()).toHaveLength(0);
+      // the fake ignores the tag clause: the sweep's own tag check still keeps them
+      fake.modes.add("list-ignore-tag");
+      const { code, lines } = await run({ apply: true });
+      expect(code).toBe(0);
+      expect(fake.files.has(fid(1))).toBe(true);
+      expect(fake.files.has(fid(2))).toBe(true);
+      expect(deletes()).toHaveLength(0);
+      expect(lines.at(-1)).toContain("untagged 2");
     });
 
     it("referenced files in subfolders are not reported missing", async () => {
