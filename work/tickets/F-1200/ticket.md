@@ -46,6 +46,8 @@ Let accounts with the mmlabs Identity role `tudocuatui:admin` use the admin cons
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
+Q7: admins may run the key test call and generate characters; only key replace/delete (and the cap raise, F-1201.1/F-1201.4) are owner-only.
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
