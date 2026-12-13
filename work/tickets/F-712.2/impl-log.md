@@ -73,7 +73,7 @@
 - `docs/feature-list.md` — credit table row and admin-config row now say the price lives in `ai_config` (suggest 3 via the migration). Issue 2.
 
 ### A6 capacity (corrected)
-- True worst-case prompt + schema about 23.4 KB (earlier 12,722 bytes measured with 2-byte chars, no escaping, 4 colours); + 1,000 + 500 rounded up gives `inputTokens` **25,000** (cap 32,000). Capacity per suggest call: about 25,000 in / 4,096 out, replacing the 15,000 figure. Real prompts are far smaller; only the reservation is pessimistic.
+- True worst-case prompt + schema between 23.5 and 24.5 KB (earlier 12,722 bytes measured with 2-byte chars, no escaping, 4 colours); + 1,000 + 500 rounded up gives `inputTokens` **25,000** (cap 32,000). Capacity per suggest call: about 25,000 in / 4,096 out, replacing the 15,000 figure. Real prompts are far smaller; only the reservation is pessimistic.
 
 ### Checks
 - format:check: exit 0 (461 files); typecheck: exit 0
