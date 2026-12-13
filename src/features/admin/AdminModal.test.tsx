@@ -62,8 +62,8 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
   addCredits: vi.fn(async (_u: string, amount: number) => ({ amount, replay: false })),
   ...o,
 });
-async function open(client: AiAdminClient) {
-  render(<AdminModal client={client} onClose={() => {}} />);
+async function open(client: AiAdminClient, { isOwner = true } = {}) {
+  render(<AdminModal client={client} isOwner={isOwner} onClose={() => {}} />);
   await waitFor(() => expect(screen.queryByText(COPY.loading)).toBeNull());
 }
 const row = (provider: string) =>
@@ -107,6 +107,16 @@ describe("AdminModal keys", () => {
     expect(within(row("claude")).getByText(COPY.keys.none)).toBeTruthy();
     expect((rowBtn("claude", COPY.keys.test) as HTMLButtonElement).disabled).toBe(true);
     expect((rowBtn("gemini", COPY.keys.test) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a non-owner admin sees keys and Test but no Set/Replace button, and the owner-only note", async () => {
+    await open(fake(), { isOwner: false });
+    expect(screen.getByText(COPY.eyebrowAdmin)).toBeTruthy();
+    expect(screen.getByText(COPY.keys.ownerOnly)).toBeTruthy();
+    expect(within(row("gemini")).getByText(COPY.keys.saved("••••abcd"))).toBeTruthy();
+    expect(rowBtn("gemini", COPY.keys.test)).toBeTruthy();
+    expect(within(row("gemini")).queryByRole("button", { name: COPY.keys.replace })).toBeNull();
+    expect(within(row("claude")).queryByRole("button", { name: COPY.keys.set })).toBeNull();
   });
 
   it("sets a key: one call with the trimmed key, hint shown, key gone from the DOM", async () => {

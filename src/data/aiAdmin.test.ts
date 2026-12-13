@@ -36,8 +36,15 @@ describe("createHttpAiAdmin", () => {
     });
   });
 
+  it("me accepts role admin", async () => {
+    const me = { id: "u1", email: null, role: "admin" };
+    expect(await make(() => json(me)).client.me()).toEqual(me);
+  });
+
   it("me rejects a body without a valid role", async () => {
-    const e = await failure(make(() => json({ id: "u1", email: null, role: "admin" })).client.me());
+    const e = await failure(
+      make(() => json({ id: "u1", email: null, role: "superuser" })).client.me(),
+    );
     expect(e.code).toBe("internal");
     await failure(make(() => json({ settings: null })).client.me());
   });

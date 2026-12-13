@@ -5,6 +5,7 @@ import type { AdminKeyProvider } from "./adminProviders";
 export const ADMIN_COPY = {
   open: "Quản trị AI",
   eyebrow: "CHỦ SỞ HỮU",
+  eyebrowAdmin: "QUẢN TRỊ VIÊN",
   title: "Quản trị AI",
   close: "Đóng",
   loading: "Đang tải…",
@@ -24,6 +25,7 @@ export const ADMIN_COPY = {
     title: "Key AI dùng chung",
     saved: (hint: string) => `Đã lưu: ${hint}`,
     none: "Chưa có key",
+    ownerOnly: "Chỉ chủ sở hữu mới đặt hoặc thay key.",
     set: "Đặt key",
     replace: "Thay key",
     test: "Kiểm tra",

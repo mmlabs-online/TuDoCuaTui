@@ -1,15 +1,16 @@
 // @ts-check
-// Owner-only admin API routes for shared AI keys (F-706.3, D52).
+// Admin API routes for shared AI keys (F-706.3, D52).
 // Endpoints:
 //   GET    /api/admin/ai-keys               - list configured shared keys (masked hints only)
 //   PUT    /api/admin/ai-keys/:provider     - store or replace key
 //   DELETE /api/admin/ai-keys/:provider     - delete key
 //   POST   /api/admin/ai-keys/:provider/test- test key with provider
 //
-// Every route enforces that the caller is the owner (userId === ownerSub). Non-owners receive 403 immediately.
+// Every route needs an admin (tudocuatui:admin) or the owner; others receive 403 immediately.
+// PUT and DELETE :provider are owner-only (OQ-36); admins get 403 there.
 // Plaintext keys are never echoed or returned. Logs carry fixed events only.
 import { readJson, sendError, sendJson } from "../http.js";
-import { isOwner } from "../me.js";
+import { canAdmin, isOwner } from "../me.js";
 import { parseTestBody } from "./validate.js";
 
 const MAX_BODY_BYTES = 4096;
@@ -37,13 +38,18 @@ function parsePutKeyBody(body) {
  *   parts: string[],
  *   userId: string,
  *   ownerSub: string | null,
+ *   isAdmin?: boolean,
  *   appKeys: ReturnType<typeof import("./appKeys.js").createAppKeyStore> | null,
  *   id: string,
  *   log: (entry: Record<string, unknown>) => void,
  * }} ctx
  */
-export async function handleAdminAiKeys(req, res, { parts, userId, ownerSub, appKeys, id, log }) {
-  if (!isOwner(userId, ownerSub)) {
+export async function handleAdminAiKeys(
+  req,
+  res,
+  { parts, userId, ownerSub, isAdmin, appKeys, id, log },
+) {
+  if (!canAdmin(userId, ownerSub, isAdmin)) {
     log({ event: "admin_ai_keys", id, action: "auth", code: "forbidden" });
     return sendError(res, 403, "forbidden");
   }
@@ -71,6 +77,10 @@ export async function handleAdminAiKeys(req, res, { parts, userId, ownerSub, app
 
   // PUT /api/admin/ai-keys/:provider
   if (parts.length === 5 && method === "PUT") {
+    if (!isOwner(userId, ownerSub)) {
+      log({ event: "admin_ai_keys", id, action: "put", provider, code: "owner_only" });
+      return sendError(res, 403, "forbidden");
+    }
     const body = await readJson(req, { limit: MAX_BODY_BYTES });
     if (!body.ok) {
       log({ event: "admin_ai_keys", id, action: "put", provider, code: body.code });
@@ -92,6 +102,10 @@ export async function handleAdminAiKeys(req, res, { parts, userId, ownerSub, app
 
   // DELETE /api/admin/ai-keys/:provider
   if (parts.length === 5 && method === "DELETE") {
+    if (!isOwner(userId, ownerSub)) {
+      log({ event: "admin_ai_keys", id, action: "delete", provider, code: "owner_only" });
+      return sendError(res, 403, "forbidden");
+    }
     const result = await appKeys.delete(provider);
     if (!result.ok) {
       log({ event: "admin_ai_keys", id, action: "delete", provider, code: result.code });

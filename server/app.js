@@ -155,6 +155,7 @@ export function createApp({
           pool,
           userId: result.userId,
           email: result.email,
+          isAdmin: result.isAdmin === true,
           ownerSub,
           creditAdmin,
           spendMeter,
