@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | security, db, architecture |
@@ -11,7 +11,7 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-13T01:00:00Z |
+| Claimed by | |
 | PR | — |
 
 ## Goal
@@ -44,5 +44,12 @@ Remove render files that no row points to, and report renders whose source is go
 - As listed in the acceptance criteria.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier), M-67.
 
 ## Handoff
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: database-optimizer×1 opus 50k, software-architect×1 opus 58k, planner×1 opus.
+- Done: consults saved; plan READY. Migration `20261213120000_render_sweep_read.sql` (SELECT-only), new `server/render-sweep.js` (mirrors photo-sweep; photo-sweep.js byte-identical), `renderFilesQuery`, `render-sweep` maintenance task, tests incl. rls/migrator/db/fake-drive updates.
+- In progress / next: Ming approves the plan (M-67), then implement.
+- Gotchas: migrator test `beforeCredit` must unlink the new migration; fake Drive must accept `tudo-render`.
