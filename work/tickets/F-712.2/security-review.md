@@ -43,3 +43,45 @@ Verdict: **REWORK** — 1 🔴, 3 🟡, 5 💭. Read-only review; no shell, so `
 - Validate stored `colors` against `COLOR_IDS` on write (`validate.js:159`) and in backup restore (`backup.js`); needs a data migration/decision.
 - A12: map Claude 400 to a distinct non-fallback code.
 - A1: per-kind `provider` / `capReached` for suggest in `GET /api/ai/credits`.
+
+## Attempt 2
+
+**Verdict: PASS** — no 🔴, 2 🟡 (non-blocking), rest 🟢. B1 fixed, S1 closed, S2 closed by the M-69 rewording, S3 stays a follow-up. Read-only review, no shell; DB tests not run by this reviewer.
+
+### 🟢 B1 fixed
+- Only `COLOR_IDS` colours and `SEASONS` seasons, deduped, reach the prompt (`server/ai/outfitSuggest.js:158-160,164,170`); free-text colours no longer an injection channel (`spendPrices.test.ts:199-218`).
+- `colorsById` built from the filtered list (`outfitSuggest.js:165`), passed at `suggestOutfits.js:112,163`, used at `outfitSuggest.js:311`.
+- Runtime guard `suggestOutfits.js:120-125` before `runPaidCall` (`:126`): no credit/spend reserve, no provider call; missing ceiling treated as 0 (`:122`, fails closed); reads the same frozen constant `estimateMicroUsd` uses (`spendPrices.js:24-26,124-135`); proven by `suggestOutfits.test.ts:284-295`.
+- Bytes-as-tokens bound holds (valid UTF-8 from Postgres, control characters stripped at `outfitSuggest.js:136`, ≤4 bytes/code point, ≤1 token/byte; provider overhead covered by the 1,500 margin, `claude.js:148-151`, `gemini.js:216`).
+- Ceiling 25,000 < 32,000; Sonnet / 3.8 Flash estimates follow the formula (`spendPrices.test.ts:220-226`).
+
+### 🟡 S4: the "true worst case" test is ~490 bytes short of the real maximum (test accuracy only; the guard still prevents overspend)
+- `server/ai/spendPrices.test.ts:174,184-187`: names/materials are 56 four-byte chars + 4 `"` (232 B) instead of 60 four-byte chars (240 B) → 480 B over 30 items; occasion `du_lich` instead of the longer `di_choi`/`di_lam` (~7 B); weather all `true` instead of `false` (3 B).
+- Risk: a deliberately crafted wardrobe could get 503 on its own request. Cap cannot be exceeded.
+- Fix: `"\u{1F455}".repeat(n)`, `occasion: "di_choi"`, `weather: { cold: false, hot: false, rain: false }`; re-derive; if over 25,000 raise to 26,000 and update A6.
+
+### 🟢 S1 closed: price migration does not widen access
+- `db/migrations/20261213170000_ai_config_suggest_price.sql:6-8` only updates `price_suggest` where 1 (and `updated_at`); no create/alter/grant/policy/role; column check `between 0 and 100` (`20261213160000_ai_config.sql:15`).
+- `set_config(..., true)` is transaction-local; migrator wraps each file in a transaction (`server/migrator.js:239-258`); file resets the setting (`:8`); `tudo.migrating = 'on'` check (`migrator.js:247-250`); dedicated `pg.Client`.
+- `'ai-config-admin'` appears only in the `ai_config` select/update policies (`20261213160000_ai_config.sql:26-29`); `assertRlsForced` still runs (`migrator.js:251`, `RLS_TABLES` `:137`); `rls.db.test.ts:466-474` snapshot unaffected.
+- No applied migration edited; checksum check would reject it (`migrator.js:59-61`). Idempotent; leaves a non-1 price alone.
+
+### 🟡 S5: version `20261213170000` is already planned for F-1201.4, and the migrator does not detect duplicate versions
+- `work/tickets/F-1201.1/plan.md:296` plans `db/migrations/20261213170000_ai_config_audit.sql` for slice b (F-1201.4, BACKLOG); `readMigrationFiles` / `planMigrations` (`server/migrator.js:44-90`) have no duplicate check.
+- Risk: fails closed but blocks the deploy if reused.
+- Fix (paperwork): note on F-1201.4 / the F-1201.1 plan that `20261213170000` is taken. Follow-up: duplicate-version check in `readMigrationFiles`.
+
+### 🟢 spend.test.ts import allow-list
+- `server/ai/spend.test.ts:132-136` lists exactly `["spend.js", "suggestOutfits.js"]`; `suggestOutfits.js:29` imports only the frozen `KIND_CEILINGS`. 💭 Optional static check that nothing else is imported.
+
+### 🟢 S2 closed
+- M-69 (`work/ming-todo.md:368`) keeps the Claude key unstored whatever `TUDO_SUGGEST_PROVIDER` says, names the fallback, adds the pre-deploy `ai_app_keys` check.
+
+### 💭 Notes
+- Guard runs after `ai.limiter.check` (`suggestOutfits.js:111` vs `:123`): a refused prompt uses a rate-limit slot, no credits. Acceptable.
+- The migration writes no `admin_audit` row; recorded in `db/migrations/README.md:35` and history. Acceptable.
+- Ming should apply the migration before deploying F-712.2; add a ming-todo item naming `20261213170000`.
+
+### Follow-ups (out of scope)
+- Duplicate-version check in `server/migrator.js` (S5).
+- From attempt 1: code gate for D62(8); validate stored `colors` on write and restore; A12; A1.
