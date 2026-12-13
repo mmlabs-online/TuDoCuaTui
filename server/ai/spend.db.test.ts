@@ -7,14 +7,10 @@ import { createPool } from "../db.js";
 import { runMigrations } from "../migrator.js";
 import { OWNER_A } from "../test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
+import { DEFAULT_CAP_MICRO_USD as MONTHLY_CAP_MICRO_USD } from "./aiConfigRules.js";
 import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 import { createSpendMeter } from "./spend.js";
-import {
-  estimateMicroUsd,
-  MONTHLY_CAP_MICRO_USD,
-  PRICE_VERSION,
-  spendPeriod,
-} from "./spendPrices.js";
+import { estimateMicroUsd, PRICE_VERSION, spendPeriod } from "./spendPrices.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
 const T0 = Date.parse("2026-11-15T05:00:00Z");
@@ -46,6 +42,7 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
     t = T0;
     vi.unstubAllEnvs();
     await admin.query("truncate ai_spend_ops cascade");
+    await admin.query("update ai_config set monthly_cap_micro_usd = 20000000");
   });
 
   it("reserve inserts one reserved row with period, provider, model, kind, PRICE_VERSION and estimate", async () => {
@@ -180,6 +177,39 @@ describe.skipIf(!dbAvailable)("spend meter (real Postgres, owner role)", () => {
       expect(over.spentMicroUsd).toBe(MONTHLY_CAP_MICRO_USD);
       expect(over.capMicroUsd).toBe(MONTHLY_CAP_MICRO_USD);
     }
+  });
+
+  it("cap lowered below this month's spend -> next reserve cap_reached (capMicroUsd = new cap), capReached true, status remaining 0, existing rows unchanged (nothing refunded)", async () => {
+    const target = { provider: "gemini", model: SHARED_TEXT.model };
+    const first = await meter().reserve({ ...target, kind: "photo_fill" });
+    expect(first.status).toBe("reserved");
+    const before = await rows("select id, state, estimate_micro_usd from ai_spend_ops");
+    const est = estimateMicroUsd("gemini", SHARED_TEXT.model, "photo_fill")!;
+    expect(await meter().capReached(target)).toBe(false);
+    await admin.query("update ai_config set monthly_cap_micro_usd = $1", [est - 1]);
+    const res = await meter().reserve({ ...target, kind: "photo_fill" });
+    expect(res).toMatchObject({ status: "cap_reached", capMicroUsd: est - 1 });
+    expect(await meter().capReached(target)).toBe(true);
+    expect(await meter().status()).toMatchObject({
+      capMicroUsd: est - 1,
+      spentMicroUsd: est,
+      remainingMicroUsd: 0,
+    });
+    expect(await rows("select id, state, estimate_micro_usd from ai_spend_ops")).toEqual(before);
+  });
+
+  it("cap 0 -> every priced reserve is cap_reached, character_ref too", async () => {
+    await admin.query("update ai_config set monthly_cap_micro_usd = 0");
+    for (const [model, kind, provider] of [
+      [SHARED_TEXT.model, "photo_fill", "gemini"],
+      [SHARED_TEXT.model, "suggest", "gemini"],
+      [SHARED_IMAGE.model, "outfit_render", "openai"],
+      [SHARED_IMAGE.model, "character_ref", "openai"],
+    ] as const) {
+      const res = await meter().reserve({ provider, model, kind });
+      expect(res, kind).toMatchObject({ status: "cap_reached", capMicroUsd: 0 });
+    }
+    expect(await rows("select 1 from ai_spend_ops")).toHaveLength(0);
   });
 
   it("capReached: false at remaining est + 1 and est (reserve then succeeds), true at est - 1 (reserve is cap_reached); unpriced model is true; inserts no row", async () => {

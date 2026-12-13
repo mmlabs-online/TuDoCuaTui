@@ -6,8 +6,9 @@
 import { withUser } from "../db.js";
 import { toUserId } from "../user.js";
 import { lockCreditUser } from "./creditLock.js";
+import { PRICE_MAX } from "./aiConfigRules.js";
 import {
-  creditPrice,
+  CREDIT_PRICES,
   isLive,
   isValidOpKey,
   RESERVATION_TTL_MS,
@@ -169,15 +170,18 @@ export function createCreditLedger(pool, { now = Date.now } = {}) {
 
   return {
     /**
-     * Reserves the price of `kind` for `opKey`. The same key never reserves twice for a user (replay), and a
-     * refunded or expired key stays terminal.
-     * @param {string} userId @param {string} opKey @param {string} kind
+     * Reserves `price` (the configured price of `kind`, F-1201.1) for `opKey`. The same key never reserves twice
+     * for a user (replay), and a refunded or expired key stays terminal. Commit and refund use the stored amount.
+     * @param {string} userId @param {string} opKey @param {string} kind @param {number} price
      */
-    async reserve(userId, opKey, kind) {
+    async reserve(userId, opKey, kind, price) {
       needUser(userId);
       needKey(opKey);
-      const price = creditPrice(kind);
-      if (price === null) throw new Error("unknown kind");
+      if (typeof kind !== "string" || !Object.hasOwn(CREDIT_PRICES, kind)) {
+        throw new Error("unknown kind");
+      }
+      if (!Number.isInteger(price) || price < 0 || price > PRICE_MAX)
+        throw new Error("invalid price");
       const nowMs = now();
       const nowIso = new Date(nowMs).toISOString();
       const period = vnMonth(nowMs);

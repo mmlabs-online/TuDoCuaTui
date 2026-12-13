@@ -1,0 +1,149 @@
+// @vitest-environment node
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { AI_CONFIG_TTL_MS, createAiConfig, readCapMicroUsd } from "./aiConfig.js";
+
+const ROW = {
+  price_photo_fill: 1,
+  price_suggest: 1,
+  price_outfit_render: 13,
+  monthly_cap_micro_usd: 20_000_000,
+  tryon_enabled: true,
+  updated_at: new Date(0),
+};
+
+/** A pool whose transaction answers `read()` for the select; counts reads. */
+function fakeConfigPool(read: () => Promise<{ rows: unknown[] }>) {
+  const state = { reads: 0 };
+  const client = {
+    query: vi.fn(async (sql: string) => {
+      if (/^select price_photo_fill/.test(sql)) {
+        state.reads++;
+        return read();
+      }
+      return { rows: [] };
+    }),
+    release: vi.fn(),
+  };
+  return { state, pool: { connect: async () => client, query: client.query } };
+}
+
+describe("createAiConfig", () => {
+  it("get reads once and serves the cache within AI_CONFIG_TTL_MS; reads again after ttl (fake now)", async () => {
+    let t = 1000;
+    const { state, pool } = fakeConfigPool(async () => ({ rows: [ROW] }));
+    const cfg = createAiConfig(pool as never, { now: () => t });
+    const a = await cfg.get();
+    expect(a.prices).toEqual({ photo_fill: 1, suggest: 1, outfit_render: 13 });
+    t += AI_CONFIG_TTL_MS - 1;
+    expect(await cfg.get()).toBe(a);
+    expect(state.reads).toBe(1);
+    t += 1;
+    await cfg.get();
+    expect(state.reads).toBe(2);
+  });
+
+  it("concurrent misses share one DB read", async () => {
+    const { state, pool } = fakeConfigPool(async () => ({ rows: [ROW] }));
+    const cfg = createAiConfig(pool as never);
+    const all = await Promise.all([cfg.get(), cfg.get(), cfg.get()]);
+    expect(state.reads).toBe(1);
+    expect(all[1]).toBe(all[0]);
+  });
+
+  it("a failed read rejects, is not cached, and the next get retries; an expired cache is never served after a failure", async () => {
+    let t = 0;
+    let fail = false;
+    const { state, pool } = fakeConfigPool(async () => {
+      if (fail) throw new Error("db down");
+      return { rows: [ROW] };
+    });
+    const cfg = createAiConfig(pool as never, { now: () => t });
+    await cfg.get();
+    t += AI_CONFIG_TTL_MS;
+    fail = true;
+    await expect(cfg.get()).rejects.toThrow("db down");
+    await expect(cfg.get()).rejects.toThrow("db down");
+    expect(state.reads).toBe(3);
+    fail = false;
+    await expect(cfg.get()).resolves.toMatchObject({ capMicroUsd: 20_000_000 });
+  });
+
+  it("0 rows, 2 rows or an invalid row reject", async () => {
+    for (const rows of [[], [ROW, ROW], [{ ...ROW, price_suggest: 101 }]]) {
+      const { pool } = fakeConfigPool(async () => ({ rows }));
+      await expect(createAiConfig(pool as never).get()).rejects.toThrow("ai config invalid");
+    }
+  });
+
+  it("invalidate forces the next read; an invalidate during an in-flight read stops that result from being cached", async () => {
+    const { state, pool } = fakeConfigPool(async () => ({ rows: [ROW] }));
+    const cfg = createAiConfig(pool as never);
+    await cfg.get();
+    cfg.invalidate();
+    await cfg.get();
+    expect(state.reads).toBe(2);
+
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let first = true;
+    const slow = fakeConfigPool(async () => {
+      if (first) {
+        first = false;
+        await gate;
+      }
+      return { rows: [ROW] };
+    });
+    const c2 = createAiConfig(slow.pool as never);
+    const inflight = c2.get();
+    await vi.waitFor(() => expect(slow.state.reads).toBe(1));
+    c2.invalidate();
+    release();
+    await inflight;
+    await c2.get();
+    expect(slow.state.reads).toBe(2);
+  });
+});
+
+describe("readCapMicroUsd", () => {
+  const client = (rows: unknown[]) => ({ query: async () => ({ rows }) });
+  it("0 rows, 2 rows, out of range, non-integer -> throws; valid -> number", async () => {
+    const r = (v: unknown) => ({ monthly_cap_micro_usd: v });
+    await expect(readCapMicroUsd(client([]))).rejects.toThrow("ai config invalid");
+    await expect(readCapMicroUsd(client([r(1), r(1)]))).rejects.toThrow("ai config invalid");
+    await expect(readCapMicroUsd(client([r(-1)]))).rejects.toThrow("ai config invalid");
+    await expect(readCapMicroUsd(client([r(20_000_001)]))).rejects.toThrow("ai config invalid");
+    await expect(readCapMicroUsd(client([r(1.5)]))).rejects.toThrow("ai config invalid");
+    await expect(readCapMicroUsd(client([r("5")]))).rejects.toThrow("ai config invalid");
+    expect(await readCapMicroUsd(client([r(0)]))).toBe(0);
+    expect(await readCapMicroUsd(client([r(20_000_000)]))).toBe(20_000_000);
+  });
+});
+
+describe("static source rules", () => {
+  const server = path.resolve(import.meta.dirname, "..");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const f = path.join(dir, n);
+      return statSync(f).isDirectory() ? (n === "node_modules" ? [] : walk(f)) : [f];
+    });
+  const src = walk(server).filter((f) => /\.js$/.test(f));
+  const base = (fs: string[]) => fs.map((f) => path.basename(f)).sort();
+  const text = (f: string) => readFileSync(f, "utf8");
+
+  it("only aiConfig.js and db.js hold ai_config SQL / withAiConfig; nothing mentions MONTHLY_CAP_MICRO_USD", () => {
+    expect(
+      base(
+        src.filter((f) => /\b(?:from|update|into|table)\s+ai_config\b|withAiConfig/.test(text(f))),
+      ),
+    ).toEqual(["aiConfig.js", "db.js"]);
+    expect(src.filter((f) => /MONTHLY_CAP_MICRO_USD/.test(text(f)))).toEqual([]);
+  });
+
+  it("spend.js, paidCall.js, creditsRoute.js, renderPlan.js and renderLookup.js never use CREDIT_PRICES", () => {
+    for (const n of ["spend", "paidCall", "creditsRoute", "renderPlan", "renderLookup"]) {
+      expect(text(path.join(server, "ai", `${n}.js`)), n).not.toMatch(/CREDIT_PRICES/);
+    }
+  });
+});

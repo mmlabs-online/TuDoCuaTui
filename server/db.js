@@ -136,6 +136,25 @@ export async function withSpendMeter(pool, fn, { readOnly = false } = {}) {
 }
 
 /**
+ * Read-only transaction for the app-wide AI config (F-1201.1): policy ai_config_read. Only server/ai/aiConfig.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withAiConfig(pool, fn) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "ai-config",
+    ],
+    true,
+    fn,
+  );
+}
+
+/**
  * Transaction for shared app keys (F-706.3): policies ai_app_keys_*. Only server/ai/appKeys.js calls it.
  * @template T
  * @param {{ connect?(): Promise<any> }} pool

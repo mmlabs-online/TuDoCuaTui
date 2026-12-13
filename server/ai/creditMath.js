@@ -2,7 +2,7 @@
 // Pure helpers for the credit ledger (D53). No I/O.
 import { vnToday } from "../validate.js";
 
-/** D53 prices. Price-0 actions (cached result, existing chibi) never reserve. */
+/** D53 default prices and the DB kind list. The charged price comes from the AI config (F-1201.1, aiConfig.js). */
 export const CREDIT_PRICES = Object.freeze({
   photo_fill: 1,
   suggest: 1,
@@ -13,10 +13,17 @@ export const CREDIT_PRICES = Object.freeze({
 /** How long a reserved op counts before it is treated as abandoned. */
 export const RESERVATION_TTL_MS = 10 * 60_000;
 
-/** @param {unknown} kind @returns {number | null} */
-export function creditPrice(kind) {
-  return typeof kind === "string" && Object.hasOwn(CREDIT_PRICES, kind)
-    ? /** @type {Record<string, number>} */ (CREDIT_PRICES)[kind]
+/** The user actions with a configurable price (the sticker is retired, D59). */
+export const PRICED_KINDS = Object.freeze(["photo_fill", "suggest", "outfit_render"]);
+
+/**
+ * The configured price of a user action; null for a kind that has none (the sticker, unknown).
+ * @param {unknown} kind @param {Readonly<Record<string, number>>} prices
+ * @returns {number | null}
+ */
+export function creditPrice(kind, prices) {
+  return typeof kind === "string" && PRICED_KINDS.includes(kind) && Object.hasOwn(prices, kind)
+    ? prices[kind]
     : null;
 }
 

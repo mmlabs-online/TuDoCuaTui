@@ -27,7 +27,7 @@ import {
   isStaleRender,
   parseRenderBody,
   redrawClaimKey,
-  renderCost,
+  needsDraw,
   renderRequestHash,
 } from "./renderPlan.js";
 import { resolveRender } from "./renderLookup.js";
@@ -118,9 +118,14 @@ export async function handleRender(req, res, { ai, pool, drive, folders, userId,
     };
 
     // Free answer (no garment photo left, or a ready render answers a normal tap): no slot, no key, no claim.
-    if (renderCost(r, { redraw }) === 0) {
+    if (!needsDraw(r, { redraw })) {
       return latest ? hit(latest) : ok({ renderId: null, cached: false, stale: false, notShown });
     }
+
+    // Try-on switch (F-1201.1, OQ-28): existing renders were answered above; a new draw is refused before any slot.
+    if (!ai.aiConfig) return fail(503, "db_unavailable");
+    const cfg = await ai.aiConfig.get();
+    if (!cfg.tryOnEnabled) return fail(409, "tryon_off");
 
     if (!drive || !folders) return fail(503, "server_misconfigured");
     // Acquire before the paid work: a busy answer never consumes quota.
