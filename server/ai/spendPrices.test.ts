@@ -5,7 +5,12 @@ import { describe, expect, it } from "vitest";
 import { AI_MODELS, defaultModelOf, type AiProvider } from "./catalog.js";
 import { GEMINI_PARAMS, GEMINI_TAG_INSTRUCTION, MAX_OUTPUT_TOKENS } from "./gemini.js";
 import { COLOR_IDS, SEASONS } from "../validate.js";
-import { buildSuggestPrompt, buildSuggestSchema, SUGGEST_LIMITS } from "./outfitSuggest.js";
+import {
+  buildSuggestPrompt,
+  buildSuggestSchema,
+  SUGGEST_COLORS,
+  SUGGEST_LIMITS,
+} from "./outfitSuggest.js";
 import {
   estimateMicroUsd,
   IMAGE_TOKENS_MAX,
@@ -185,6 +190,7 @@ describe("spendPrices (pure)", () => {
       weather: { cold: false, hot: false, rain: false },
       avoidIds: candidates.map((c) => c.id),
       occasion: "di_choi",
+      colors: [...SUGGEST_COLORS].sort((a, b) => b.length - a.length).slice(0, 3),
     });
     const schema = buildSuggestSchema(aliases);
     const bytes =

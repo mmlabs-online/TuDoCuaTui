@@ -5,6 +5,7 @@ import * as sharedCatalog from "../../src/shared/ai/catalog.ts";
 import { AI_ERROR_STATUS as sharedStatus } from "../../src/shared/ai/errors.ts";
 import * as sharedMask from "../../src/shared/ai/mask.ts";
 import * as sharedValidate from "../../src/shared/ai/validate.ts";
+import { MAX_OUTFIT_COLORS, OUTFIT_COLOR_IDS } from "../../src/constants/outfitColors.ts";
 import { OCCASION_IDS } from "../../src/constants/occasions.ts";
 import { CATEGORY_TO_DB, COLOR_TO_DB, SEASON_TO_DB } from "../../src/data/mappers.ts";
 import { CATEGORIES, COLOR_IDS, SEASONS } from "../validate.js";
@@ -12,6 +13,7 @@ import * as catalog from "./catalog.js";
 import * as mask from "./mask.js";
 import {
   passesStyleRules,
+  SUGGEST_COLORS,
   SUGGEST_LIMITS,
   SUGGEST_NEUTRAL_COLORS,
   SUGGEST_OCCASIONS,
@@ -103,6 +105,11 @@ describe("server/ai mirrors src/shared/ai", () => {
 
   it("occasion enum equals the client", () => {
     expect(SUGGEST_OCCASIONS).toEqual([...OCCASION_IDS]);
+  });
+
+  it("outfit colour ids and limit equal the client", () => {
+    expect(SUGGEST_COLORS).toEqual([...OUTFIT_COLOR_IDS]);
+    expect(SUGGEST_LIMITS.colors).toBe(MAX_OUTFIT_COLORS);
   });
 });
 

@@ -11,6 +11,7 @@ export const SUGGEST_LIMITS = {
   outfits: 3,
   items: 5,
   reason: 120,
+  colors: 3,
   name: 60,
   material: 60,
   bodyBytes: 8192,
@@ -46,6 +47,9 @@ const ONE_PIECE = ["dress", "set", "ao_dai"];
 export const SUGGEST_NEUTRAL_COLORS = ["den", "trang", "xam", "kem", "be", "nau", "navy"];
 export const SUGGEST_PATTERN_COLOR = "hoatiet";
 
+/** Colour ids a user may ask for (F-712.3, D62): every colour id except the pattern; parity.test.ts checks the client. */
+export const SUGGEST_COLORS = COLOR_IDS.filter((c) => c !== SUGGEST_PATTERN_COLOR);
+
 /**
  * Style check of a whole outfit: at most 1 patterned item and at most 3 distinct non-neutral colours.
  * @param {readonly (readonly string[])[]} colorLists one colour id list per item
@@ -79,9 +83,9 @@ function uuidList(v, min, max) {
 }
 
 /**
- * Body is {candidateIds, season, weather} plus optional avoidIds and occasion; any other key is bad.
+ * Body is {candidateIds, season, weather} plus optional avoidIds, occasion and colors (1-3 ids); any other key is bad.
  * @param {unknown} body
- * @returns {{ ok: true, value: { candidateIds: string[], season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], occasion: string | null } } | { ok: false, code: "bad_request" }}
+ * @returns {{ ok: true, value: { candidateIds: string[], season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], occasion: string | null, colors: string[] } } | { ok: false, code: "bad_request" }}
  */
 export function parseSuggestBody(body) {
   const bad = /** @type {const} */ ({ ok: false, code: "bad_request" });
@@ -89,17 +93,30 @@ export function parseSuggestBody(body) {
   const o = /** @type {Record<string, unknown>} */ (body);
   const withAvoid = Object.hasOwn(o, "avoidIds");
   const withOccasion = Object.hasOwn(o, "occasion");
+  const withColors = Object.hasOwn(o, "colors");
   const required = ["candidateIds", "season", "weather"];
   if (
     !hasExactKeys(o, [
       ...required,
       ...(withAvoid ? ["avoidIds"] : []),
       ...(withOccasion ? ["occasion"] : []),
+      ...(withColors ? ["colors"] : []),
     ])
   ) {
     return bad;
   }
   if (withOccasion && !(typeof o.occasion === "string" && SUGGEST_OCCASIONS.includes(o.occasion))) {
+    return bad;
+  }
+  if (
+    withColors &&
+    !(
+      Array.isArray(o.colors) &&
+      o.colors.length >= 1 &&
+      o.colors.length <= SUGGEST_LIMITS.colors &&
+      o.colors.every((c) => typeof c === "string" && SUGGEST_COLORS.includes(c))
+    )
+  ) {
     return bad;
   }
   const candidateIds = uuidList(o.candidateIds, 1, SUGGEST_LIMITS.candidates);
@@ -120,6 +137,7 @@ export function parseSuggestBody(body) {
       weather: { cold: w.cold, hot: w.hot, rain: w.rain },
       avoidIds,
       occasion: withOccasion ? /** @type {string} */ (o.occasion) : null,
+      colors: withColors ? [...new Set(/** @type {string[]} */ (o.colors))].sort() : [],
     },
   };
 }
@@ -145,11 +163,11 @@ function promptText(v, max) {
 
 /**
  * @param {Candidate[]} candidates in the order aliases are assigned
- * @param {{ season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], occasion?: string | null }} ctx
+ * @param {{ season: string, weather: { cold: boolean, hot: boolean, rain: boolean }, avoidIds: string[], occasion?: string | null, colors?: string[] }} ctx
  * @returns {{ prompt: string, aliases: Record<string, string>, colorsById: Map<string, string[]> }} aliases maps "i1" -> real id;
  *   colorsById is the allow-listed colour list per real id, exactly what the model saw (used by the style check)
  */
-export function buildSuggestPrompt(candidates, { season, weather, avoidIds, occasion }) {
+export function buildSuggestPrompt(candidates, { season, weather, avoidIds, occasion, colors }) {
   /** @type {Record<string, string>} */
   const aliases = {};
   const avoid = new Set(avoidIds);
@@ -173,6 +191,9 @@ export function buildSuggestPrompt(candidates, { season, weather, avoidIds, occa
       avoid: avoid.has(c.id),
     };
   });
+  const preferred = allowList(colors ?? [], SUGGEST_COLORS)
+    .sort()
+    .slice(0, SUGGEST_LIMITS.colors);
   const prompt =
     `Choose the ${SUGGEST_LIMITS.outfits} best outfits to wear today from the wardrobe items below, ` +
     "by calling the tool once.\n" +
@@ -187,6 +208,9 @@ export function buildSuggestPrompt(candidates, { season, weather, avoidIds, occa
     "- Use only the aliases listed below, each at most once per outfit. Avoid items marked avoid: true.\n" +
     "- Only harmony and suitability for today matter: pieces that look good together and fit the season, weather and occasion.\n" +
     `- Colors: at most 3 colors per outfit, built on neutrals (${SUGGEST_NEUTRAL_COLORS.join(", ")}) with at most 1 strong accent color.\n` +
+    (preferred.length
+      ? `- Preferred colors (soft): ${preferred.join(", ")}. Try to feature at least one of them in a main piece (dress / set / ao_dai, top or bottom) of each outfit, preferring outfits with more of them, within the rules above. Never return a worse outfit just to include them; if no good outfit has them, still return the best outfits and say so in the reason.\n`
+      : "") +
     `- Patterns: ${SUGGEST_PATTERN_COLOR} means patterned or printed; at most 1 ${SUGGEST_PATTERN_COLOR} item per outfit.\n` +
     "- Formality: all pieces at the same level of formality (judge from category, name and material).\n" +
     "- Shoes: pick shoes that suit the occasion and the weather.\n" +
