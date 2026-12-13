@@ -9,6 +9,9 @@ import { OUTFITS_COPY } from "./copy";
 import { OutfitsModal, WEATHER_WAIT_MS } from "./OutfitsModal";
 import { WEATHER_PLACE_KEY } from "./weatherPlace";
 import type { Weather, WeatherClient } from "@/data/weather";
+import type { AiCharacter, AiRenderClient, RenderLookup } from "@/data/aiRender";
+import { CHARACTER_KEY, AI_RENDER_NOTICE_KEY } from "./tryOnPrefs";
+import { TRYON_COPY } from "./copy";
 import { OCCASION_IDS, OCCASION_LABELS } from "@/constants/occasions";
 import type { Item } from "@/types/item";
 
@@ -1008,4 +1011,167 @@ test("toggle-on with too few candidates: no call, and adding items later fires n
   rerender(<OutfitsModal items={occItems()} onClose={vi.fn()} onOpenItem={vi.fn()} ai={ai} />);
   await settle();
   expect(ai.outfits.suggest).not.toHaveBeenCalled();
+});
+
+// ---- F-711.6.3: try-on ----
+const CHARS: AiCharacter[] = [
+  { id: "nu", version: 1, ready: true },
+  { id: "nam", version: 1, ready: true },
+];
+const lookupOf = (o: Partial<RenderLookup> = {}): RenderLookup => ({
+  renderId: null,
+  stale: false,
+  cost: 13,
+  notShown: [],
+  ...o,
+});
+const fakeRender = (chars: () => Promise<AiCharacter[]> = async () => CHARS) => ({
+  characters: vi.fn<AiRenderClient["characters"]>(chars),
+  lookup: vi.fn<AiRenderClient["lookup"]>(async () => lookupOf()),
+  render: vi.fn<AiRenderClient["render"]>(async () => ({
+    renderId: "r1",
+    cached: false,
+    stale: false,
+    notShown: [],
+  })),
+  image: vi.fn<AiRenderClient["image"]>(async () => new Blob(["x"], { type: "image/webp" })),
+});
+const withRender = (r: ReturnType<typeof fakeRender>) => {
+  const ai = aiProps(async () => viewOf({}, 40));
+  ai.outfits.suggest.mockImplementation(async () => three(aiItems()));
+  return { ...ai, render: r };
+};
+const toggles = () => screen.queryAllByRole("button", { name: TRYON_COPY.open });
+const stubUrls = () => {
+  Object.defineProperty(URL, "createObjectURL", {
+    value: vi.fn(() => "blob:x"),
+    configurable: true,
+  });
+  Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+};
+
+test("try-on: viewing outfits sends no lookup, render or image", async () => {
+  const r = fakeRender();
+  renderAi(aiItems(), withRender(r));
+  await settle();
+  await turnOn();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(OUTFITS_COPY.shuffle) }));
+  await settle();
+  expect(r.lookup).not.toHaveBeenCalled();
+  expect(r.render).not.toHaveBeenCalled();
+  expect(r.image).not.toHaveBeenCalled();
+  expect(r.characters).toHaveBeenCalledTimes(1);
+});
+
+test("try-on: a panel on every rule-based card and every AI card; none without ai.render", async () => {
+  const items = aiItems();
+  const ai = withRender(fakeRender());
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  expect(toggles()).toHaveLength(3);
+  await turnOn();
+  expect(hasChip()).toBe(3);
+  expect(toggles()).toHaveLength(3);
+  cleanup();
+  renderAi(items, aiProps());
+  await settle();
+  expect(toggles()).toHaveLength(0);
+});
+
+test("try-on: opening a panel runs one lookup with that card's item ids and no render", async () => {
+  const r = fakeRender();
+  renderAi(aiItems(), withRender(r));
+  await settle();
+  const card = aiCards()[1];
+  const expected = [...card.querySelectorAll(".outfit-piece")].length;
+  fireEvent.click(toggles()[1]);
+  await settle();
+  expect(r.lookup).toHaveBeenCalledTimes(1);
+  expect(r.lookup.mock.calls[0][0].itemIds).toHaveLength(expected);
+  expect(r.lookup.mock.calls[0][0].characterId).toBe("nu");
+  expect(r.render).not.toHaveBeenCalled();
+});
+
+test("try-on: picker offers ready characters, keeps the stored one, saves the choice, re-checks an open panel", async () => {
+  localStorage.setItem(CHARACTER_KEY, "nam");
+  const r = fakeRender(async () => [
+    { id: "nu", version: 1, ready: true },
+    { id: "nam", version: 1, ready: true },
+    { id: "bé", version: 1, ready: true },
+    { id: "khac", version: 1, ready: false },
+  ]);
+  renderAi(aiItems(), withRender(r));
+  await settle();
+  const radios = screen.getAllByRole("radio", { name: /Nhân vật/ }) as HTMLInputElement[];
+  expect(radios.map((x) => x.value)).toEqual(["nu", "nam"]);
+  expect(radios.find((x) => x.checked)?.value).toBe("nam");
+  fireEvent.click(toggles()[0]);
+  await settle();
+  expect(r.lookup.mock.calls[0][0].characterId).toBe("nam");
+  fireEvent.click(radios[0]);
+  await settle();
+  expect(localStorage.getItem(CHARACTER_KEY)).toBe("nu");
+  expect(r.lookup).toHaveBeenCalledTimes(2);
+  expect(r.lookup.mock.calls[1][0].characterId).toBe("nu");
+  expect(r.render).not.toHaveBeenCalled();
+});
+
+test("try-on: an unknown stored character falls back to the first offered", async () => {
+  localStorage.setItem(CHARACTER_KEY, "nope");
+  renderAi(aiItems(), withRender(fakeRender()));
+  await settle();
+  const radios = screen.getAllByRole("radio", { name: /Nhân vật/ }) as HTMLInputElement[];
+  expect(radios.find((x) => x.checked)?.value).toBe("nu");
+});
+
+test("try-on: picker disabled while a panel is generating", async () => {
+  stubUrls();
+  localStorage.setItem(AI_RENDER_NOTICE_KEY, "1");
+  const r = fakeRender();
+  r.render.mockReturnValue(new Promise(() => {}));
+  renderAi(aiItems(), withRender(r));
+  await settle();
+  fireEvent.click(toggles()[0]);
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: TRYON_COPY.withCost(13) }));
+  await settle();
+  expect(document.querySelector<HTMLFieldSetElement>(".outfit-character")?.disabled).toBe(true);
+});
+
+test("try-on: no ready character shows a note and disables the toggles; a failure offers retry", async () => {
+  const none = fakeRender(async () => [{ id: "nu", version: 1, ready: false }]);
+  renderAi(aiItems(), withRender(none));
+  await settle();
+  expect(screen.getByText(TRYON_COPY.picker.none)).toBeTruthy();
+  expect(toggles().every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+  cleanup();
+  const bad = fakeRender();
+  bad.characters.mockRejectedValueOnce(new AiSettingsError(500, "internal"));
+  renderAi(aiItems(), withRender(bad));
+  await settle();
+  expect(screen.getByText(TRYON_COPY.picker.failed, { exact: false })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: TRYON_COPY.retry }));
+  await settle();
+  expect(bad.characters).toHaveBeenCalledTimes(2);
+  expect(screen.getAllByRole("radio", { name: /Nhân vật/ })).toHaveLength(2);
+});
+
+test("try-on: the notice accepted on one card is not shown on another", async () => {
+  stubUrls();
+  const r = fakeRender();
+  renderAi(aiItems(), withRender(r));
+  await settle();
+  fireEvent.click(toggles()[0]);
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: TRYON_COPY.withCost(13) }));
+  fireEvent.click(screen.getByRole("button", { name: TRYON_COPY.notice.accept(13) }));
+  await settle();
+  expect(r.render).toHaveBeenCalledTimes(1);
+  fireEvent.click(toggles()[0]);
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: TRYON_COPY.withCost(13) }));
+  expect(document.querySelector(".outfit-render-notice")).toBeNull();
+  await settle();
+  expect(r.render).toHaveBeenCalledTimes(2);
 });

@@ -1,4 +1,4 @@
-import { aiErrorMessage } from "@/features/settings/copy";
+import { CREDITS_COPY, aiErrorMessage } from "@/features/settings/copy";
 
 const COLD = "Trời lạnh";
 const HOT = "Trời nóng";
@@ -65,4 +65,49 @@ export const OUTFITS_COPY = {
     body: "Cần ít nhất một áo và một quần/váy, hoặc một đầm, set đồ hay áo dài đang dùng.",
   },
   openItem: (name: string) => `Mở ${name}`,
+} as const;
+
+/** "Xem trên nhân vật" (F-711.6.3). The notice body is D59 (7) word for word. */
+export const TRYON_COPY = {
+  open: "Xem trên nhân vật",
+  withCost: (n: number) => `Xem trên nhân vật ${CREDITS_COPY.cost(n)}`,
+  checking: "Đang kiểm tra…",
+  collapse: "Thu gọn",
+  retry: "Thử lại",
+  picker: {
+    legend: "Chọn nhân vật",
+    none: "Nhân vật chưa sẵn sàng.",
+    failed: "Chưa tải được danh sách nhân vật.",
+  },
+  notice: {
+    title: "Trước khi vẽ",
+    body: 'Khi bạn bấm "Xem trên nhân vật", ảnh chính của từng món trong bộ đồ được gửi tới OpenAI để vẽ một nhân vật 3D mặc bộ đồ đó. Nếu ảnh có người hoặc khuôn mặt, ảnh vẫn được gửi. Ảnh vẽ được lưu trong Google Drive của bạn. Mỗi lần vẽ tốn 13 tín dụng.',
+    accept: (n: number) => `Đồng ý và vẽ ${CREDITS_COPY.cost(n)}`,
+    later: "Để sau",
+  },
+  redraw: {
+    label: (n: number) => `Vẽ lại ${CREDITS_COPY.cost(n)}`,
+    confirm: (n: number) => `Vẽ lại sẽ tốn ${n} credit và thay ảnh hiện tại.`,
+    cancel: "Huỷ",
+  },
+  generating: "Đang vẽ… thường mất khoảng 1–2 phút. Bạn có thể đóng cửa sổ này.",
+  slow: "Lâu hơn dự kiến, bạn chờ thêm chút nhé.",
+  failed: "Chưa vẽ được lần này.",
+  noCharge: "Bạn không bị trừ credit.",
+  retryFree: "Thử lại sẽ không bị trừ credit lần nữa.",
+  lookupFailed: "Chưa kiểm tra được chi phí.",
+  creditsFailed: "Chưa tải được số credit.",
+  cached: `Ảnh đã vẽ trước đó ${CREDITS_COPY.cost(0)}`,
+  stale: "Ảnh vẽ theo phiên bản cũ của nhân vật.",
+  notShown: (names: string[]) => `Không hiển thị: ${names.join(", ")}.`,
+  blocked: {
+    aiOff: "Tính năng này chưa sẵn sàng.",
+    notConfigured: "Nhân vật chưa sẵn sàng, thử lại sau.",
+    nothingToDraw: "Bộ đồ này chưa có ảnh để vẽ.",
+    short: (total: number, cost: number) => `Còn ${total} credit, chưa đủ ${cost} credit để vẽ.`,
+  },
+  image: {
+    alt: (name: string) => `${name} mặc bộ đồ`,
+    failed: "Không tải được ảnh.",
+  },
 } as const;

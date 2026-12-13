@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { OUTFITS_COPY } from "@/features/outfits/copy";
+import { OUTFITS_COPY, TRYON_COPY } from "@/features/outfits/copy";
 import { AI_CLIENT_ERROR_CODES, AI_ERROR_STATUS } from "@/shared/ai/errors";
 
 describe("OUTFITS_COPY", () => {
@@ -68,5 +69,27 @@ describe("OUTFITS_COPY.ai", () => {
     expect(ai.note("network")).toBe("Chưa gọi được AI, thử lại sau.");
     expect(ai.note("provider_bad_response")).toBe("AI chưa đưa ra được bộ đồ hợp lệ.");
     expect(ai.note("internal")).toBe("AI không khả dụng, đang dùng gợi ý thường.");
+  });
+});
+
+describe("TRYON_COPY", () => {
+  it("notice body equals D59 (7) in work/decisions.md", () => {
+    const text = readFileSync("work/decisions.md", "utf8");
+    const m = /render flow: "(.+?)" A sentence on OpenAI/.exec(text);
+    expect(m?.[1]).toBe(TRYON_COPY.notice.body);
+  });
+
+  it("notice names OpenAI and 13 tín dụng, with no training or retention sentence", () => {
+    expect(TRYON_COPY.notice.body).toContain("OpenAI");
+    expect(TRYON_COPY.notice.body).toContain("13 tín dụng");
+    expect(TRYON_COPY.notice.body).not.toMatch(/huấn luyện|lưu giữ/);
+  });
+
+  it("cost labels and the not-shown line", () => {
+    expect(TRYON_COPY.withCost(13)).toBe("Xem trên nhân vật · 13 credit");
+    expect(TRYON_COPY.notice.accept(13)).toBe("Đồng ý và vẽ · 13 credit");
+    expect(TRYON_COPY.redraw.label(13)).toBe("Vẽ lại · 13 credit");
+    expect(TRYON_COPY.cached).toBe("Ảnh đã vẽ trước đó · 0 credit");
+    expect(TRYON_COPY.notShown(["Vòng cổ", "Túi"])).toBe("Không hiển thị: Vòng cổ, Túi.");
   });
 });
