@@ -80,5 +80,5 @@ Waiting for Ming: plan approval (High tier)
 ### 2026-12-13 — claude — BLOCKED
 - Agent calls: 2 (software-architect×1 default 90k; planner×1 default; in/out split not reported)
 - Done: architecture consult saved; plan.md written, Status READY.
-- In progress / next: Ming approves plan.md and confirms A1–A16 (M-73), then `/run F-712.2` resumes at IMPLEMENT.
+- In progress / next: Ming approves plan.md and confirms A1–A16 (M-74), then `/run F-712.2` resumes at IMPLEMENT.
 - Gotchas: capacity under the $20 cap drops to ~190–205 Claude suggestions/month (A6); Claude key must stay unstored until M-69 (A11). Board on `main` not updated (session may push only to its own branch).
