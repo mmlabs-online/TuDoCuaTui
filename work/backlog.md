@@ -152,5 +152,5 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-711.5.1 | Render cost lookup and try-on credit flags | MERGED | P1 | S | security, architecture, data | F-711.4; Ming M-57 | plan-approval | 0 | 2026-12-12 |
 | F-711.5.2 | Render orphan sweep | MERGED | P1 | M | security, db, architecture | F-711.5; Ming M-57 | plan-approval | 0 | 2026-12-12 |
 | F-711.6 | "Xem trên nhân vật" try-on screen | MERGED | P1 | M | ui, ux, data | F-711.5, F-711.5.1; Ming M-57 | none | 0 | 2026-12-12 |
-| F-711.6.2 | Try-on logic (no UI) | DONE | P1 | M | ui, data | F-711.6; Ming M-57 | none | 0 | 2026-12-13 |
-| F-711.6.3 | "Xem trên nhân vật" try-on UI | BACKLOG | P1 | M | ui, ux, data | F-711.6.2; Ming M-57 | none | 0 | 2026-12-13 |
+| F-711.6.2 | Try-on logic (no UI) | MERGED | P1 | M | ui, data | F-711.6; Ming M-57 | none | 0 | 2026-12-13 |
+| F-711.6.3 | "Xem trên nhân vật" try-on UI | PLANNING | P1 | M | ui, ux, data | F-711.6.2; Ming M-57 | none | 0 | 2026-12-13 |
