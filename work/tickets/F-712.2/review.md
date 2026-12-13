@@ -56,3 +56,72 @@ None (filled in by the orchestrator from `security-review.md`).
 ### Blockers from review agents
 - 🔴 security-review.md B1: suggest input ceiling 15,000 is not a worst case (free-text `colors`, duplicate `seasons`, 4-byte names/materials); bound prompt fields to `COLOR_IDS` / `SEASONS`, recompute the ceiling from a true worst case, add a runtime size guard before `runPaidCall`.
 
+
+## Attempt 2 — 2026-12-13
+Verdict: REWORK
+
+### Checks (run by reviewer)
+- `pnpm format:check` — exit 0, "All matched files use the correct format." (461 files)
+- `pnpm typecheck` — exit 0
+- `pnpm test` (no DB) — first run exit 1: 1 failed `src/features/outfits/TryOnPanel.test.tsx:325` (slow-note timing; file not in this diff, passed 3/3 alone); second full run exit 0, Test Files 188 passed | 25 skipped; Tests 2717 passed | 445 skipped (3162). Matches impl-log.
+- `pnpm build` — exit 0, built in 376ms
+- **DB tests** (new; never run before): throwaway Postgres 16.15 cluster, `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres` (CI format), cluster stopped afterwards.
+  - `server/ai/aiConfig.db.test.ts` — all 7 passed, including the new "migration 20261213170000 sets price_suggest 3 only where it is still 1" (the migration runs under forced RLS as the owner role; 1 → 3, 7 stays 7).
+  - All 25 `*.db.test.ts` files: exit 1, **Test Files 3 failed | 22 passed; Tests 3 failed | 439 passed (442)**. CI runs these with a DB (`.github/workflows/ci.yml:37-39`), so CI would fail.
+
+### Attempt 1 issues and B1
+- Issue 1 (AC3 price) — code fixed per Ming's option (a): `db/migrations/20261213170000_ai_config_suggest_price.sql:6-8` (transaction-local `ai-config-admin`, `where price_suggest = 1`, no edit of the applied migration); verified against Postgres by `aiConfig.db.test.ts:63-75`. But it breaks two existing DB tests (Issues A, B) and has no Ming apply item (Issue D).
+- Issue 2 (docs) — fixed: `docs/feature-list.md:287`, `:498` name `ai_config` as the store, 3 via the migration, `CREDIT_PRICES` as default.
+- B1 — fixed: prompt colours/seasons allow-listed and deduped (`server/ai/outfitSuggest.js:159-170`; test `spendPrices.test.ts:199`); true worst-case ceiling test (4-byte name/material at the limit plus escaped quotes, all 16 colours, 4 seasons, all in avoid, occasion) asserts equality with the constant (`spendPrices.test.ts:172-196`), constant 25,000 (`spendPrices.js:26`), <= 32,000; runtime guard before `runPaidCall` (`suggestOutfits.js:120-125`) with test `suggestOutfits.test.ts:284` (503, no fetch, no credit or spend reserve). I checked the worst case: `promptText` strips control characters (`outfitSuggest.js:131-139`), so no 6-byte `\uXXXX` escapes; `"`/`\` escape to 2 bytes < 4-byte chars; the guard covers anything the test misses.
+- Nit M-73 collision — fixed (M-74).
+
+### Acceptance criteria
+- AC1, AC2, AC4, AC5, AC6 — unchanged since Attempt 1; evidence there still holds (unit suite green).
+- [ ] AC3 — price code delivered (above), but see Issues A/B: the DB suite is red.
+- [ ] AC7 checks green — not met: 3 DB test failures.
+
+### Issues
+#### Issue A — 🔴 blocker — `migrator.db.test.ts` "a later file that leaves credit_ops unforced" fails
+- **Where**: `server/migrator.db.test.ts:750-775` (failing assertion `:772`).
+- **Expected**: `MigrationError` matching `/row level security not forced on credit_ops/`.
+- **Actual**: `"applied migration 20261213170000 is missing locally"`. `beforeCredit` now unlinks `AI_CONFIG_SUGGEST` (`:654`), and this test copies back every file through `AI_CONFIG` (`:756-769`) but not the new one, so the run fails earlier for the wrong reason.
+- **Fix**: after `:769` add `await cp(path.join(realDir, AI_CONFIG_SUGGEST), path.join(dir, AI_CONFIG_SUGGEST));`. Re-run `migrator.db.test.ts` with a DB.
+
+#### Issue B — 🔴 blocker — `creditsRoute.db.test.ts` expects the old DB price
+- **Where**: `server/ai/creditsRoute.db.test.ts:150`.
+- **Expected** by the test: `costs` `{ photo_fill: 1, suggest: 1, outfit_render: 13 }`. **Actual**: `suggest: 3` — the migration (correctly) changed the seeded row.
+- **Fix**: change `suggest: 1` to `suggest: 3` at `:150` (and any later assertion in that test that assumes the seeded suggest price). This file is outside the plan; list it under out-of-plan files as a direct consequence of the migration.
+
+#### Issue C — 🔴 blocker — `isolation.db.test.ts` suggest test now calls two providers
+- **Where**: `server/isolation.db.test.ts:500` (`expect(fetched).toHaveLength(1)` gets 2); app built at `:410-421` without `suggestProvider`.
+- **Cause**: from Attempt 1 (default provider `claude`, `server/app.js:108`). The fake fetch answers in Gemini format, so the Claude call fails validation and falls back to Gemini (2 fetches; `suggestBodies[0]` is the Claude body). A10 made the harness default to gemini in `server/test/fake-ai.ts`, but this file builds its own `ai`.
+- **Fix**: add `suggestProvider: "gemini"` to the `ai` object at `server/isolation.db.test.ts:413-419`, matching A10. Out-of-plan, justify in impl-log.
+- Then run **all** `*.db.test.ts` with `TEST_DATABASE_URL` (Postgres 16 is at `/usr/lib/postgresql/16/bin`) and record the summary in impl-log.
+
+#### Issue D — 🟡 should-fix — plan and Ming list not amended for the migration
+- **Where**: `work/tickets/F-712.2/plan.md:67-68` still says "Data model / migration: None"; the file table and AC table do not name `db/migrations/20261213170000_ai_config_suggest_price.sql`, `aiConfig.db.test.ts`, `migrator.db.test.ts`, `db/migrations/README.md`. `work/ming-todo.md` has no apply item (compare M-72/M-73 at `:392-393`).
+- **Expected**: Ming's approval (ticket.md "Notes", 2026-12-13, option (a)) reflected in plan.md (migration section, file rows, AC3 verification row `aiConfig.db.test.ts › migration 20261213170000 …`), and a Ming item: "After F-712.2 merges: apply migration `20261213170000_ai_config_suggest_price` with the usual `migrate` step before deploying; until then suggestions charge 1 credit." Add "balance drops by 3 needs the migration applied" to Ming verification.
+- **Fix**: add both (plan.md amendment and next free M-xx item; check main for collisions).
+
+### Scope
+- Attempt 2 changed only: migration + README line, `aiConfig.db.test.ts`, `migrator.db.test.ts`, `outfitSuggest.js`, `suggestOutfits.js` (+test), `spendPrices.js` (+test), `spend.test.ts`, `docs/feature-list.md`, `ming-todo.md` (M-69 S2 wording, orchestrator), work files. All trace to Issue 1/2, B1 or S2. Nothing else changed.
+- `server/ai/spend.test.ts:132-136` (out-of-plan) — **accepted**. The invariant protects pricing/reservation from living outside `spend.js`; `suggestOutfits.js` only reads `KIND_CEILINGS.suggest.inputTokens` for a refuse-early guard and never prices or reserves; the exact-list assertion still fails on any third importer, and the comment says why. The alternative (re-export through `spend.js`) is no stronger.
+- Migration `db/migrations/**` is High and not in plan.md (Issue D); Ming's approval is recorded in ticket.md, so I treat it as approved, pending the plan text.
+
+### Rules (CLAUDE.md)
+No violations in the new code. R2 (Postgres equivalent): new file, applied migration untouched, RLS respected via the writer's maintenance setting; R8: guard and allow-list have tests; R8 also requires green checks — not met (Issues A–C).
+
+### Blockers from review agents
+- security-review.md B1 — resolved (see above). Security re-review of Attempt 2 not yet in security-review.md (orchestrator).
+
+### Nits (do not block)
+- The style check now uses the allow-listed colours (`suggestOutfits.js:163`, `colorsById`), so legacy free-text colours no longer count as accents server-side, while the client still counts unknown labels as non-neutral (F-712.1 A8). Consistent with "what the model saw"; mention it in impl-log deviations.
+- `TryOnPanel.test.tsx:325` is timing-flaky under full-suite load (not this ticket); worth a follow-up.
+- Guard runs after `ai.limiter.check` (`suggestOutfits.js:111`), so a refused oversized prompt still uses a rate-limit slot; harmless.
+
+### Follow-ups (out of scope)
+- Validate stored `colors` against `COLOR_IDS` on write/restore (security follow-up, unchanged).
+- A1, A12 as before.
+
+### Blockers from review agents (attempt 2)
+- None (security-review.md Attempt 2: PASS). 🟡 S4 (worst-case test ~490 B short) and S5 (version 20261213170000 also planned for F-1201.4) are non-blocking.

@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | REWORK |
 | Priority | P1 |
 | Size | M |
 | Areas | architecture, security, data |
 | Gate | plan-approval |
 | Depends on | F-712.1 |
 | Needs Ming | — |
-| Attempts | 1 |
+| Attempts | 2 |
 | Created | 2026-12-13 |
 | Claimed by | — |
 | PR | — |
