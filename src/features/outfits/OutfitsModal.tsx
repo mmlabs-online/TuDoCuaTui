@@ -24,6 +24,7 @@ import { OUTFITS_COPY as COPY, TRYON_COPY } from "@/features/outfits/copy";
 import { AiStateNote } from "@/features/settings/AiStateNote";
 import { CREDITS_COPY } from "@/features/settings/copy";
 import {
+  aiPoolSeed,
   candidatePool,
   suggestOutfits,
   toAiOutfits,
@@ -149,8 +150,8 @@ export function OutfitsModal({
     );
   const [aiOn, setAiOn] = useState(false);
   const pool = useMemo(
-    () => candidatePool(items, { now, weather: w, occasion }),
-    [items, now, w, occasion],
+    () => candidatePool(items, { now, seed: aiPoolSeed(now, seed - now), weather: w, occasion }),
+    [items, now, seed, w, occasion],
   );
   const poolKey = pool.map((i) => i.id).join(",");
   const { cold, hot, rain } = weatherKind(w);
