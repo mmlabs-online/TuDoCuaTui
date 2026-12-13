@@ -165,3 +165,14 @@ None. All open questions have defaults (A1–A16) for Ming to confirm at the pla
 
 ## Split proposal
 None. See A16.
+
+## Amendment 1 (2026-12-13)
+Source: ticket.md Notes, "2026-12-13 Ming: 'thêm migration đặt giá 3 credit' → option (a): a new migration sets `ai_config.price_suggest` to 3 (only where it is still 1). Plan amendment approved (High path: `db/migrations/**`)." and review.md Attempt 2, Issue D ("plan and Ming list not amended for the migration"). This amendment supersedes "Data model / migration: None", the "F-1201.1 is not merged" line in the header, and A13, A6 and the ceiling numbers in Approach §6 where they differ.
+
+- **Price source (A13 no longer holds).** F-1201.1 is merged, so the charged price is read from `ai_config.price_suggest` (migration default 1), not from the `CREDIT_PRICES` constant. `CREDIT_PRICES.suggest = 3` stays as the documented default only.
+- **New migration (High path, Ming-approved):** `db/migrations/20261213170000_ai_config_suggest_price.sql` sets `price_suggest` to 3 where it is still 1. It runs under forced RLS via the transaction-local setting `tudo.maintenance = 'ai-config-admin'`. The applied F-1201.1 migration is not edited (R2).
+- **Files added to the table:** the migration above; `server/ai/aiConfig.db.test.ts` and `server/migrator.db.test.ts` (DB tests); `db/migrations/README.md` (one line); `work/ming-todo.md` (M-75).
+- **AC3 verification row added:** `aiConfig.db.test.ts › migration 20261213170000 …` (price 1 becomes 3, an admin-set value other than 1 is untouched), run with `TEST_DATABASE_URL`. `migrator.db.test.ts` is updated for the new version.
+- **Ming step (M-75 in `work/ming-todo.md`):** apply `20261213170000_ai_config_suggest_price` with the usual `migrate` step before deploying. Until then suggestions charge 1 credit. Ming verification "balance drops by 3" requires the migration to be applied.
+- **Security B1 fixes added (supersede A6 and §6):** prompt colours and seasons are allow-listed (`COLOR_IDS`, `SEASONS`) and deduped in `buildSuggestPrompt`; `KIND_CEILINGS.suggest.inputTokens` is now **25,000** (was ~28,000 planned, 15,000 in attempt 1) with a worst-case suggest ceiling test; a runtime size guard in `suggestOutfits.js` runs before `runPaidCall` (prompt bytes + schema bytes + 1500 above the ceiling gives 503 `server_misconfigured`, no reserve, no spend). `server/ai/spend.test.ts:132-136` was changed out of plan and accepted by the reviewer.
+- **Hotspot (security S5):** version `20261213170000` is also planned in `work/tickets/F-1201.1/plan.md` for F-1201.4 slice b. F-1201.4 must use a later version.
