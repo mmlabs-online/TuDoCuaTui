@@ -87,6 +87,16 @@ export function taggedFilesQuery(folderId) {
   return `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER_MIME}' and appProperties has { key='app' and value='tudo' }`;
 }
 
+/**
+ * Files (never folders) directly in one folder, tagged app=tudo-render (F-711.5.2), not trashed. Distinct from
+ * taggedFilesQuery: the photo sweep never sees render files and the render sweep never sees photos.
+ * @param {string} folderId
+ */
+export function renderFilesQuery(folderId) {
+  checkRoot(folderId);
+  return `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER_MIME}' and appProperties has { key='app' and value='tudo-render' }`;
+}
+
 /** The per-user subfolders of the root (T-021), tagged app=tudo-folder. @param {string} rootId */
 export function subfoldersQuery(rootId) {
   checkRoot(rootId);

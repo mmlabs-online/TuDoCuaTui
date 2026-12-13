@@ -79,7 +79,8 @@ export async function startFakeDrive() {
         const q = sp.get("q") ?? "";
         const FM = "application/vnd.google-apps.folder";
         const head = "^'([A-Za-z0-9_-]+)' in parents and trashed = false and ";
-        const tail = "appProperties has \\{ key='(app|tudo)' and value='(tudo|smoke)' \\}$";
+        const tail =
+          "appProperties has \\{ key='(app|tudo)' and value='(tudo|tudo-render|smoke)' \\}$";
         const file = new RegExp(`${head}mimeType != '${FM}' and ${tail}`).exec(q);
         const sub = new RegExp(
           `${head}mimeType = '${FM}' and appProperties has \\{ key='app' and value='tudo-folder' \\}$`,

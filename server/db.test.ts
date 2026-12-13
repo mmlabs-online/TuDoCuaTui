@@ -176,7 +176,7 @@ describe("withUser", () => {
 });
 
 describe("withMaintenance", () => {
-  it("accepts only photo-sweep, sets tudo.maintenance and begins read only", async () => {
+  it("accepts photo-sweep and render-sweep, sets tudo.maintenance and begins read only", async () => {
     const { pool, calls, connects } = fakeClientPool();
     await expect(withMaintenance(pool, "other", async () => {})).rejects.toThrow(
       "unknown maintenance task",
@@ -188,6 +188,16 @@ describe("withMaintenance", () => {
       {
         sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
         params: ["photo-sweep"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+    calls.length = 0;
+    await withMaintenance(pool, "render-sweep", async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin read only", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["render-sweep"],
       },
     ]);
     expect(calls.at(-1)?.sql).toBe("commit");
