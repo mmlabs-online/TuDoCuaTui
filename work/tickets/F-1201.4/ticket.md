@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T09:01:43Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/156 |
 
 ## Goal
 Let admins read and change the AI config (prices, cap, try-on switch) through an admin API with audit.
@@ -47,3 +47,9 @@ Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the de
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from batch 2026-12-13-1.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 8 (consult×1, planner×1, implementer×3 opus 90k/29k/27k, reviewer×3 opus 62k/30k/28k, security×2 59k/26k; batch 2026-12-13-2).
+- Done: admin AI-config API, migration, audit; PR #156. Reviewer REWORK (test-only, cache invalidation unasserted) → PASS attempt 2; attempt 3 merged main and renamed the migration to `20261213180000_ai_config_audit.sql` (F-712.2 took `20261213170000`).
+- In progress / next: Ming merges #156 (High), then M-77 (apply migration). F-1201.2 builds after merge.
+- Gotchas: migrator keys migrations by version, so equal timestamps across parallel branches clash; migrator test count is hard-coded (24).
