@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T09:01:43Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/154 |
 
 ## Goal
 Let admins read the audit log in the admin screen, latest first.
@@ -47,3 +47,9 @@ Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the de
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from batch 2026-12-13-1.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 (planner×1, implementer×1 opus 53k, reviewer×1 opus 45k; batch 2026-12-13-2).
+- Done: admin audit screen (`listAudit`, `AuditSection`, summaries), PR #154. Reviewer PASS attempt 1.
+- In progress / next: CI, then agent merge (approved in batch).
+- Gotchas: parallel reviewers shared scratchpad log names; reviewers now write to per-ticket folders.
