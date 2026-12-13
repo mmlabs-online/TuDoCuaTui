@@ -8,8 +8,9 @@ const BODY = {
     balance: { period: "2026-12", monthly: 3, lasting: 2, total: 5 },
     welcome: "approved",
     capReached: false,
-    costs: { photo_fill: 1, suggest: 1 },
+    costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
     provider: "gemini",
+    render: { provider: "openai", capReached: false },
   },
 };
 const clone = () => structuredClone(BODY) as Record<string, any>;
@@ -42,6 +43,25 @@ describe("parseCreditView", () => {
     const b = clone();
     b.credits.provider = null;
     expect(parseCreditView(b).provider).toBeNull();
+  });
+  it("parses outfit_render and render flags", () => {
+    expect(parseCreditView(BODY).costs.outfit_render).toBe(13);
+    for (const provider of ["openai", null]) {
+      const b = clone();
+      b.credits.render = { provider, capReached: true };
+      expect(parseCreditView(b).render).toEqual({ provider, capReached: true });
+    }
+  });
+  it("rejects missing or invalid render fields", () => {
+    const cases: ((b: Record<string, any>) => unknown)[] = [
+      (b) => (delete b.credits.render, b),
+      (b) => ((b.credits.render.provider = "claude"), b),
+      (b) => ((b.credits.render.capReached = "no"), b),
+      (b) => (delete b.credits.costs.outfit_render, b),
+    ];
+    for (const c of cases) {
+      expect(() => parseCreditView(c(clone()))).toThrow(AiSettingsError);
+    }
   });
   it("rejects bad shapes", () => {
     const cases: ((b: Record<string, any>) => unknown)[] = [

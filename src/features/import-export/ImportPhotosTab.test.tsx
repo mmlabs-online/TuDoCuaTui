@@ -341,8 +341,9 @@ describe("ImportPhotosTab AI", () => {
       balance: { period: "2026-12", monthly: 5, lasting: 0, total: 5 },
       welcome: "approved" as const,
       capReached: false,
-      costs: { photo_fill: 1, suggest: 1 },
+      costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
       provider: "claude" as const,
+      render: { provider: "openai" as const, capReached: false },
     }),
   };
   const tagger = { tag: vi.fn() };

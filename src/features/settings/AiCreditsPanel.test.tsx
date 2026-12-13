@@ -13,8 +13,9 @@ const credits = (o: Partial<CreditView> = {}): CreditView => ({
   balance: { period: "2026-11", monthly: 3, lasting: 2, total: 5 },
   welcome: "approved",
   capReached: false,
-  costs: { photo_fill: 1, suggest: 2 },
+  costs: { photo_fill: 1, suggest: 2, outfit_render: 13 },
   provider: "gemini",
+  render: { provider: "openai", capReached: false },
   ...o,
 });
 const KEY: AiSettingsView = {

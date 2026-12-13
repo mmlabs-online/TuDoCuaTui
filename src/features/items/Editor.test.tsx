@@ -457,8 +457,9 @@ describe("AI fill", () => {
     balance: { period: "2026-12", monthly: total, lasting: 0, total },
     welcome: "approved",
     capReached: false,
-    costs: { photo_fill: 1, suggest: 1 },
+    costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
     provider: "gemini",
+    render: { provider: "openai", capReached: false },
     ...o,
   });
   // Note: no AiSettingsClient anywhere: availability comes from credits alone.
