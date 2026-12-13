@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data |
@@ -31,11 +31,11 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 - Character preview images (no server route).
 
 ## Acceptance criteria
-- [ ] No render request is sent without an explicit tap; viewing an outfit alone sends nothing (test).
-- [ ] The cost shown before the tap matches the server (13 new, 0 cached).
-- [ ] The notice is shown once and must be accepted before the first render; it names OpenAI.
-- [ ] Each state (generating, failed, out of credits, waiting for approval, AI off/cap) renders the right copy and action (component tests).
-- [ ] Works at 390px and in dark mode (R9); copy only in the feature's copy module (R6); no direct `fetch` in components (R1).
+- [x] No render request is sent without an explicit tap; viewing an outfit alone sends nothing (test).
+- [x] The cost shown before the tap matches the server (13 new, 0 cached).
+- [x] The notice is shown once and must be accepted before the first render; it names OpenAI.
+- [x] Each state (generating, failed, out of credits, waiting for approval, AI off/cap) renders the right copy and action (component tests).
+- [x] Works at 390px and in dark mode (R9); copy only in the feature's copy module (R6); no direct `fetch` in components (R1).
 
 ## Technical notes
 - Carry-over from the F-711.6.2 review: add `expect(d.lookup).toEqual(...)` to the "done via RENDER_OK has a lookup" test in `tryOn.test.ts` (it passes without the field today); comment `DoneState.lookup` as the pre-render lookup (read `done.renderId`, not `lookup.renderId`).
