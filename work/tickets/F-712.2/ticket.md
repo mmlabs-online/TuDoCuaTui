@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | architecture, security, data |
 | Gate | plan-approval |
 | Depends on | F-712.1 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 2 |
 | Created | 2026-12-13 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/152 |
 
 ## Goal
 Outfit suggestions run on a stronger model chosen by the owner (Claude Sonnet 5.5 or Gemini 3.8 Flash), and keep
@@ -71,6 +71,30 @@ working when that provider fails by falling back to the other one.
 - Manual: with each env value, a suggestion returns 3 outfits; credit balance drops by 3.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier)
+- Plan approved (2026-12-13): Ming "duyệt plan F-712.2"; defaults A1–A16 accepted.
 - 2026-12-13 (brainstorm): "flexible giữa Claude sonnet 5.5 và gemini"; "admin chọn + tự động dự phòng, biến môi trường, 3.8 flash"; "tăng 3 credit".
 
+Waiting for Ming: AC3 price decision (review attempt 1): (a) migration setting `ai_config.price_suggest` to 3, or (b) price stays a Ming setting (AC3 reworded, ming-todo SQL step).
+
+- 2026-12-13 Ming: "thêm migration đặt giá 3 credit" → option (a): a new migration sets `ai_config.price_suggest` to 3 (only where it is still 1). Plan amendment approved (High path: `db/migrations/**`).
+
 ## Handoff
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 2 (software-architect×1 default 90k; planner×1 default; in/out split not reported)
+- Done: architecture consult saved; plan.md written, Status READY.
+- In progress / next: Ming approves plan.md and confirms A1–A16 (M-74), then `/run F-712.2` resumes at IMPLEMENT.
+- Gotchas: capacity under the $20 cap drops to ~190–205 Claude suggestions/month (A6); Claude key must stay unstored until M-69 (A11). Board on `main` not updated (session may push only to its own branch).
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 3 this resume (implementer×1 default 145k; reviewer×1 default 91k; security-ai-generated-code-auditor×1 default 93k; in/out split not reported)
+- Done: attempt 1 implemented (checks green); review REWORK (AC3: live price comes from `ai_config.price_suggest`, default 1, since F-1201.1 merged); security 🔴 B1 (spend ceiling not a worst case). M-69 reworded per security S2.
+- In progress / next: Ming picks (a) or (b) for the price; then REWORK attempt 2 fixes B1, the price per Ming's choice, and the docs lines (review 🟡).
+- Gotchas: Ming items collided twice with main (M-72, M-73); approval item is now M-74.
+
+### 2026-12-13 — claude — DONE
+- Agent calls this resume: 7 (implementer×2 default 62k+32k; reviewer×2 default 80k+51k; security-ai-generated-code-auditor×2 default 62k+49k; planner×1 sonnet 32k; in/out split not reported). Ticket total: 13 calls, ~1.05M tokens.
+- Done: rework 2 (price migration per Ming, B1 allow-lists + worst-case ceiling + runtime guard, docs) and rework 3 (DB test fixes, S4; ceiling 26,000); plan Amendment 1; review PASS attempt 3 with all DB tests green; security PASS; PR #152.
+- In progress / next: Ming reviews and merges PR #152; then M-75 (apply migration) and M-69 before storing a Claude key; then F-712.3.
+- Gotchas: S5 version clash with F-1201.4's planned migration; flaky timing tests (OutfitsModal, TryOnPanel, renderRoute.db). Board on `main` not updated.

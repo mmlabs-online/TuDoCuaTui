@@ -5,7 +5,7 @@ import { vnToday } from "../validate.js";
 /** D53 default prices and the DB kind list. The charged price comes from the AI config (F-1201.1, aiConfig.js). */
 export const CREDIT_PRICES = Object.freeze({
   photo_fill: 1,
-  suggest: 1,
+  suggest: 3, // D62(5): 3 credits
   sticker: 10,
   outfit_render: 13,
 });

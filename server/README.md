@@ -12,6 +12,7 @@ Start contract (T-015): `node server/index.js`, listens on `0.0.0.0:3000` (`PORT
 | `GOOGLE_CLIENT_SECRET` | OAuth client secret. Secret: runtime env only. |
 | `GOOGLE_REFRESH_TOKEN` | Long-lived refresh token (scope `drive.file`). Secret: runtime env only. |
 | `DRIVE_FOLDER_ID` | Id of the `TuDoCuaTui` Drive folder the connect script created |
+| `TUDO_SUGGEST_PROVIDER` | Optional (F-712.2, D62). `claude` (default) or `gemini`: the provider AI outfit suggestions try first; the other one is the single fallback. Exact lowercase; anything else, empty included, exits 2 (the value is never printed). |
 | `AI_KEK` | Base64 of 32 random bytes (T-018). Secret: runtime env only. Unset: AI routes answer 503; malformed: exit 2. Removed from `process.env` after startup. |
 | `NODE_ENV` | With `production`, `MM_IDENTITY_ISSUER` must be the production issuer. |
 | `PORT` | Default 3000 |
