@@ -11,8 +11,8 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-13T03:00:00Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/139 |
 
 ## Goal
 From a suggested outfit, let the user see it worn by their chosen character, knowing the cost before tapping.
@@ -51,3 +51,9 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 2026-12-13 (Ming): "đồng ý tách F-711.6, dùng mặc định A1–A16". F-711.6 is now slice 1 (data layer, plan.md); F-711.6.2 (pure try-on logic) and F-711.6.3 (UI) created. The acceptance criteria below are met when F-711.6.3 merges; this ticket's own criteria are the slice ACs in plan.md.
 
 ## Handoff
+
+### 2026-12-13 — claude — DONE
+- Agent calls: frontend-developer×1 opus 79k, ux-architect×1 opus 49k, planner×1 opus 106k, implementer×1 opus 60k, reviewer×1 opus 55k.
+- Done: split approved (A1–A16); slice 1 (data layer) attempt 1 PASS; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/139 opened. F-711.6.2 and F-711.6.3 created.
+- In progress / next: Ming merges this PR; then F-711.6.2, then F-711.6.3.
+- Gotchas: should-fix on `image()` error class moved into F-711.6.3; no security trigger matched.
