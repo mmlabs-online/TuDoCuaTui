@@ -60,12 +60,12 @@ Ming, 2026-12-13: agreed ("có") to record the flaky render route tests as a bug
 - Test level: DB test (real Postgres), per the F-711.4 tests.
 
 ## Notes / answers from Ming
-Waiting for Ming: plan approval (High tier), M-69.
+Waiting for Ming: plan approval (High tier), M-71.
 
 ## Handoff
 
 ### 2026-12-13 — claude — BLOCKED
 - Agent calls: software-architect×1 opus 58k, planner×1 opus.
 - Done: recorded (Ming chose "fix now"); consult saved; plan READY: read-only `credits.find`, shared `answerReplay` helper (pure extraction from paidCall.js), early replay branch before the render slot; deterministic regression tests R1 (gated Drive delete) and R2 (gated abandonRender).
-- In progress / next: Ming approves the plan (M-69), then implement (tests-first commit, then fix).
+- In progress / next: Ming approves the plan (M-71), then implement (tests-first commit, then fix).
 - Gotchas: none yet.
