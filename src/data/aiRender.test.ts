@@ -198,4 +198,40 @@ describe("image", () => {
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).status).toBe(503);
   });
+  it("image network failure rejects with ApiError(0, network)", async () => {
+    const e = await make(() => {
+      throw new TypeError("Failed to fetch");
+    })
+      .client.image("r")
+      .catch((x) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).not.toBeInstanceOf(AiSettingsError);
+    expect((e as ApiError).status).toBe(0);
+  });
+  it("image 401 after refresh rejects with ApiError(401)", async () => {
+    const onAuthLost = vi.fn();
+    const fetchFn = vi.fn(async () => new Response("", { status: 401 }));
+    const client = createHttpAiRender(fetchFn as unknown as typeof fetch, "/api", {
+      getToken: async () => "tok",
+      onAuthLost,
+    });
+    const e = await client.image("r").catch((x) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).not.toBeInstanceOf(AiSettingsError);
+    expect((e as ApiError).status).toBe(401);
+    expect(onAuthLost).toHaveBeenCalledTimes(1);
+  });
+  it("image abort rethrows the abort error", async () => {
+    const ctrl = new AbortController();
+    const abort = new DOMException("aborted", "AbortError");
+    const { client } = make(() => {
+      ctrl.abort();
+      throw abort;
+    });
+    await expect(client.image("r", ctrl.signal)).rejects.toBe(abort);
+  });
+  it("image content type is case-insensitive", async () => {
+    const blob = await make(() => img("Image/WEBP")).client.image("r");
+    expect(blob.size).toBe(3);
+  });
 });

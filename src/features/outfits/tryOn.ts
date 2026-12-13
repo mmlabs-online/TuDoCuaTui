@@ -63,6 +63,7 @@ interface DoneState {
   notShown: string[];
   cached: boolean;
   source: "lookup" | "render";
+  /** The lookup from before the render (availability input for redraw). Its `renderId`/`cost` may be stale: read `done.renderId`. */
   lookup: RenderLookup;
 }
 

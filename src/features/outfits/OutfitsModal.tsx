@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Btn } from "@/components/Btn";
 import { Icon } from "@/components/Icon";
 import { ItemPhoto } from "@/components/ItemPhoto";
@@ -9,16 +9,18 @@ import {
   isOccasionId,
   type OccasionId,
 } from "@/constants/occasions";
+import { characterLabel } from "@/constants/characters";
 import { categoryIcons } from "@/constants/wardrobe";
 import { WEATHER_PLACES } from "@/constants/weather";
 import type { AiCreditsClient } from "@/data/aiCredits";
 import { AiSettingsError } from "@/data/aiSettings";
 import type { AiOutfitSuggester, AiSuggestResult } from "@/data/aiOutfits";
+import type { AiRenderClient } from "@/data/aiRender";
 import { SEASON_TO_DB, type DbSeason } from "@/data/mappers";
 import type { Weather, WeatherClient } from "@/data/weather";
 import { aiAvailability } from "@/features/items/aiFill";
 import { useAiLoad } from "@/features/items/useAiLoad";
-import { OUTFITS_COPY as COPY } from "@/features/outfits/copy";
+import { OUTFITS_COPY as COPY, TRYON_COPY } from "@/features/outfits/copy";
 import { AiStateNote } from "@/features/settings/AiStateNote";
 import { CREDITS_COPY } from "@/features/settings/copy";
 import {
@@ -27,6 +29,14 @@ import {
   toAiOutfits,
   weatherKind,
 } from "@/features/outfits/suggest";
+import { TryOnPanel } from "@/features/outfits/TryOnPanel";
+import {
+  loadCharacter,
+  offeredCharacters,
+  pickCharacter,
+  saveCharacter,
+} from "@/features/outfits/tryOnPrefs";
+import { useTryOnCharacters } from "@/features/outfits/useTryOn";
 import { loadWeatherPlace, saveWeatherPlace } from "@/features/outfits/weatherPlace";
 import type { Item } from "@/types/item";
 
@@ -67,6 +77,7 @@ export function OutfitsModal({
   ai?: {
     credits: Pick<AiCreditsClient, "get">;
     outfits: AiOutfitSuggester;
+    render?: AiRenderClient;
   };
 }) {
   const [now] = useState(() => Date.now());
@@ -115,6 +126,27 @@ export function OutfitsModal({
   const ready = !!ai && availability.kind === "ready";
   const costLabel = availability.kind === "ready" ? ` ${CREDITS_COPY.cost(availability.cost)}` : "";
   const suggester = ai?.outfits;
+  const renderClient = ai?.render;
+  const characters = useTryOnCharacters(renderClient);
+  const [storedCharacter, setStoredCharacter] = useState(loadCharacter);
+  const offered = offeredCharacters(characters.list);
+  const characterId =
+    characters.status === "loaded" ? pickCharacter(storedCharacter, characters.list) : null;
+  const [busy, setBusy] = useState(0);
+  const onBusy = useCallback((d: number) => setBusy((b) => b + d), []);
+  const tryOn = (pieces: Item[]) =>
+    renderClient && (
+      <TryOnPanel
+        client={renderClient}
+        pieces={pieces}
+        characterId={characterId}
+        characterName={(characterId && characterLabel(characterId)) || ""}
+        load={load}
+        onSpent={refresh}
+        onCreditsRetry={retryLoad}
+        onBusy={onBusy}
+      />
+    );
   const [aiOn, setAiOn] = useState(false);
   const pool = useMemo(
     () => candidatePool(items, { now, weather: w, occasion }),
@@ -301,6 +333,38 @@ export function OutfitsModal({
         {!!ai && outfits.length > 0 && !ready && (
           <AiStateNote availability={availability} onRetry={retryLoad} />
         )}
+        {renderClient && outfits.length > 0 && offered.length > 0 && characterId && (
+          <fieldset className="outfit-occasion outfit-character" disabled={busy > 0}>
+            <legend>{TRYON_COPY.picker.legend}</legend>
+            {offered.map((c) => (
+              <label className="outfit-occasion-chip" key={c.id}>
+                <input
+                  type="radio"
+                  name="outfit-character"
+                  value={c.id}
+                  checked={characterId === c.id}
+                  onChange={() => {
+                    saveCharacter(c.id);
+                    setStoredCharacter(c.id);
+                  }}
+                />
+                <span>{characterLabel(c.id)}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {renderClient && outfits.length > 0 && characters.status === "failed" && (
+          <p className="outfit-render-note" role="alert">
+            {TRYON_COPY.picker.failed}{" "}
+            <button className="text-btn" onClick={characters.retry}>
+              {TRYON_COPY.retry}
+            </button>
+          </p>
+        )}
+        {renderClient &&
+          outfits.length > 0 &&
+          characters.status === "loaded" &&
+          offered.length === 0 && <p className="outfit-render-note">{TRYON_COPY.picker.none}</p>}
         {status === "loading" ? (
           <p className="outfit-season">{COPY.weather.loading}</p>
         ) : outfits.length === 0 ? (
@@ -345,6 +409,7 @@ export function OutfitsModal({
                           <PieceButton key={item.id} item={item} onOpenItem={onOpenItem} />
                         ))}
                       </div>
+                      {tryOn(o.pieces)}
                     </section>
                   ))
                 : outfits.map((outfit, n) => (
@@ -366,6 +431,7 @@ export function OutfitsModal({
                           <PieceButton key={item.id} item={item} onOpenItem={onOpenItem} />
                         ))}
                       </div>
+                      {tryOn(outfit.pieces)}
                     </section>
                   ))}
             </div>

@@ -28,6 +28,7 @@ import { Toast, useToast } from "@/components/Toast";
 import { createHttpAiAdmin } from "@/data/aiAdmin";
 import { createHttpAiCredits } from "@/data/aiCredits";
 import { createHttpAiOutfits } from "@/data/aiOutfits";
+import { createHttpAiRender } from "@/data/aiRender";
 import { createHttpAiSettings } from "@/data/aiSettings";
 import { createHttpAiTagger } from "@/data/aiTagging";
 import { createHttpWeather } from "@/data/weather";
@@ -60,6 +61,10 @@ function App({
   );
   const aiOutfits = useMemo(
     () => createHttpAiOutfits(undefined, undefined, { getToken, onAuthLost }),
+    [], // same injection as aiClient
+  );
+  const aiRender = useMemo(
+    () => createHttpAiRender(undefined, undefined, { getToken, onAuthLost }),
     [], // same injection as aiClient
   );
   const weatherClient = useMemo(
@@ -295,7 +300,7 @@ function App({
           <OutfitsModal
             items={items}
             weather={weatherClient}
-            ai={{ credits: aiCredits, outfits: aiOutfits }}
+            ai={{ credits: aiCredits, outfits: aiOutfits, render: aiRender }}
             onClose={() => setOutfitsOpen(false)}
             onOpenItem={(item) => {
               setOutfitsOpen(false);

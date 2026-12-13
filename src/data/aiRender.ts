@@ -170,15 +170,29 @@ export function createHttpAiRender(
         ),
       ),
     image: async (id, signal) => {
-      const res = await send(`${base}/renders/${encodeURIComponent(id)}`, {
-        method: "GET",
-        headers: { Accept: "image/*" },
-        signal,
-      });
+      const network = () => new ApiError(0, "network");
+      let res: Response;
+      try {
+        res = await authedFetch(`${base}/renders/${encodeURIComponent(id)}`, {
+          method: "GET",
+          headers: { Accept: "image/*" },
+          signal,
+          credentials: "same-origin",
+          redirect: "manual",
+        });
+      } catch (e) {
+        if (signal?.aborted || e instanceof ApiError) throw e;
+        throw network();
+      }
       if (!res.ok) throw new ApiError(res.status, "unexpected");
-      const type = res.headers.get("content-type") ?? "";
+      const type = (res.headers.get("content-type") ?? "").toLowerCase();
       if (!type.startsWith("image/")) throw new ApiError(res.status, "unexpected");
-      return await res.blob();
+      try {
+        return await res.blob();
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        throw network();
+      }
     },
   };
 }

@@ -3157,6 +3157,96 @@ main {
   line-height: 1.4;
 }
 
+/* F-711.6.3 — "Xem trên nhân vật" */
+.outfit-render {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.outfit-render .btn,
+.outfit-render .text-btn {
+  min-height: 44px;
+}
+.outfit-render-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.outfit-render-frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 2 / 3;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.outfit-render-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.outfit-render-frame--stale {
+  opacity: 0.55;
+}
+.outfit-render-skeleton {
+  width: 100%;
+  height: 100%;
+  background: var(--surface-2);
+  animation: pulse 1.5s infinite;
+}
+.outfit-render-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-height: 60vh;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.outfit-render-notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.outfit-render-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.outfit-render-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.outfit-character:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 420px) {
+  .outfit-render-actions--stack {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .outfit-render-skeleton {
+    animation: none;
+  }
+}
+
 /* F-706.6 — owner admin screen */
 .admin-body {
   display: grid;

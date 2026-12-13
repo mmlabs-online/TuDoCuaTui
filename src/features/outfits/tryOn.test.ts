@@ -291,6 +291,7 @@ describe("tryOnReducer: results", () => {
   it("done reached through RENDER_OK keeps a lookup that makes redraw ready", () => {
     const d = done();
     if (d.kind !== "done") throw new Error("expected done");
+    expect(d.lookup).toEqual(lk());
     expect(aiRenderAvailability(loaded(), d.lookup, "redraw")).toMatchObject({ kind: "ready" });
   });
 
