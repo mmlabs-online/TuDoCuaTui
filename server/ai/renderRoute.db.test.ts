@@ -552,6 +552,43 @@ describe.skipIf(!dbAvailable)(
       expect(await rows("select state from ai_spend_ops")).toEqual([{ state: "charged" }]);
     });
 
+    it("photo deleted through the API during the provider call -> pending row removed by the cascade, 502 provider_unavailable, new Drive file deleted, credits refunded", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["dress"]);
+      respond = async () => {
+        const del = await fetch(`${base}/api/items/${s.itemIds[0]}/photo?photo=${s.photoIds[0]}`, {
+          method: "DELETE",
+          headers: { "x-test-user": "a" },
+        });
+        expect(del.status).toBe(204);
+        expect(await rows("select 1 from tryon_renders")).toHaveLength(0);
+        return okResponse();
+      };
+      const bal = await balance(OWNER_A);
+      const res = await post(base, tap(base, s.itemIds));
+      expect([res.status, await code(res)]).toEqual([502, "provider_unavailable"]);
+      expect(sd.st.deleted).toContain("renderFile00000001");
+      expect(sd.files.has("renderFile00000001")).toBe(false);
+      expect(await balance(OWNER_A)).toBe(bal);
+      expect(await tryonCount(0)).toBe(0);
+    });
+
+    it("photo row removed outside the app during the provider call (pending row left) -> completeRender fence returns null, 502, file deleted, refunded, no pending row left", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["dress"]);
+      respond = async () => {
+        await admin.query("delete from item_photos where id = $1", [s.photoIds[0]]);
+        expect(await rows("select state from tryon_renders")).toEqual([{ state: "pending" }]);
+        return okResponse();
+      };
+      const bal = await balance(OWNER_A);
+      const res = await post(base, tap(base, s.itemIds));
+      expect([res.status, await code(res)]).toEqual([502, "provider_unavailable"]);
+      expect(sd.st.deleted).toContain("renderFile00000001");
+      expect(await balance(OWNER_A)).toBe(bal);
+      expect(await tryonCount(0)).toBe(0);
+    });
+
     it("B sends A's item ids -> 404 not_found, 0 fetches, 0 Drive reads, no rows", async () => {
       const base = await start();
       const s = await seed(OWNER_A, ["dress"]);

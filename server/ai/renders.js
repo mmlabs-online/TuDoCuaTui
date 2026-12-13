@@ -4,6 +4,8 @@
 // Order used by renderRoute.js (F-711.4): loadRenderSources -> findLatestRender (a hit ends here) -> claimRender ->
 // credit reserve -> provider -> storeRenderFile -> completeRender (on null or a throw, deleteRenderFiles). Every exit
 // without a ready row ends in abandonRender; a redraw then deletes the superseded renders.
+// Lock order (F-711.5): item_photos before tryon_renders. completeRender key-shares its photo rows, then updates the
+// render; every cascade (items -> item_photos delete -> deleteRendersForPhotosOn) deletes the photos first, then renders.
 import { withUser } from "../db.js";
 import { isUuid } from "../validate.js";
 import { getCharacterRef } from "./characterStore.js";
@@ -98,7 +100,10 @@ export async function claimRender(pool, userId, meta, { leaseMs = RENDER_LEASE_M
 }
 
 /**
- * pending -> ready. Null when the row is gone, not pending or not the caller's: the caller then deletes its file.
+ * pending -> ready. Null when the row is gone, not pending or not the caller's, or when a photo of its key was
+ * deleted: the caller then deletes its file. Lock order: item_photos (FOR KEY SHARE) before tryon_renders, the same
+ * as the cascades, so a concurrent photo delete either commits first (fewer rows here) or waits for this transaction
+ * and its render delete then sees the ready row.
  * @param {import("../items.js").Pool} pool @param {string} userId @param {string} renderId
  * @param {{ driveFileId: string, bytes: number, mimeType: string }} f
  */
@@ -106,17 +111,30 @@ export async function completeRender(pool, userId, renderId, { driveFileId, byte
   if (!Number.isInteger(bytes) || bytes < 1) throw new RenderFileError("render_bad_type");
   if (bytes > RENDER_MAX_BYTES) throw new RenderFileError("render_too_large");
   if (!RENDER_MIME_TYPES.includes(mimeType)) throw new RenderFileError("render_bad_type");
-  const r = await withUser(pool, /** @type {any} */ (userId), (c) =>
-    c.query(
+  return withUser(pool, /** @type {any} */ (userId), async (c) => {
+    // Takes no lock on tryon_renders.
+    const cur = await c.query(
+      "select photo_ids from tryon_renders where id = $1 and user_id = $2 and state = 'pending'",
+      [renderId, userId],
+    );
+    if (!cur.rows[0]) return null;
+    /** @type {string[]} */
+    const photoIds = cur.rows[0].photo_ids;
+    const live = await c.query(
+      "select id from item_photos where user_id = $1 and id = any($2::uuid[]) for key share",
+      [userId, photoIds],
+    );
+    if ((live.rowCount ?? 0) < photoIds.length) return null;
+    const r = await c.query(
       `update tryon_renders
          set state = 'ready', drive_file_id = $3, mime_type = $4, bytes = $5,
              ready_at = now(), updated_at = now(), claim_expires_at = null
        where id = $1 and user_id = $2 and state = 'pending'
        returning *`,
       [renderId, userId, driveFileId, mimeType, bytes],
-    ),
-  );
-  return r.rows[0] ?? null;
+    );
+    return r.rows[0] ?? null;
+  });
 }
 
 /** Deletes a pending row only. @param {import("../items.js").Pool} pool @param {string} userId @param {string} renderId */
@@ -130,30 +148,53 @@ export async function abandonRender(pool, userId, renderId) {
   return (r.rowCount ?? 0) > 0;
 }
 
-/** Seam for F-711.5. @param {import("../items.js").Pool} pool @param {string} userId @param {string} photoId */
-export async function listRendersByPhoto(pool, userId, photoId) {
+/**
+ * The ready render's Drive file and stored type for the owner, or null (missing, pending, another user's).
+ * @param {import("../items.js").Pool} pool @param {string} userId @param {string} renderId
+ * @returns {Promise<{ drive_file_id: string, mime_type: string } | null>}
+ */
+export async function getReadyRenderFile(pool, userId, renderId) {
   const r = await withUser(
     pool,
     /** @type {any} */ (userId),
     (c) =>
       c.query(
-        "select id, drive_file_id from tryon_renders where user_id = $1 and photo_ids @> array[$2::uuid]",
-        [userId, photoId],
+        "select drive_file_id, mime_type from tryon_renders where id = $1 and user_id = $2 and state = 'ready'",
+        [renderId, userId],
       ),
     { readOnly: true },
+  );
+  return r.rows[0] ?? null;
+}
+
+/**
+ * In the caller's transaction, AFTER the item_photos rows are deleted (lock order: item_photos before tryon_renders):
+ * deletes the user's renders, pending included, whose key contains any of these photo ids. The caller deletes the
+ * Drive files with deleteRenderFiles after commit.
+ * @param {any} client @param {string} userId @param {string[]} photoIds
+ * @returns {Promise<{ id: string, drive_file_id: string | null }[]>}
+ */
+export async function deleteRendersForPhotosOn(client, userId, photoIds) {
+  if (photoIds.length === 0) return [];
+  const r = await client.query(
+    "delete from tryon_renders where user_id = $1 and photo_ids && $2::uuid[] returning id, drive_file_id",
+    [userId, photoIds],
   );
   return r.rows;
 }
 
-/** Seam for F-711.5. @param {import("../items.js").Pool} pool @param {string} userId @param {string} renderId */
-export async function deleteRender(pool, userId, renderId) {
-  const r = await withUser(pool, /** @type {any} */ (userId), (c) =>
-    c.query(
-      "delete from tryon_renders where id = $1 and user_id = $2 returning id, drive_file_id",
-      [renderId, userId],
-    ),
+/**
+ * In the caller's transaction: deletes every render of the user (account deletion, F-104, calls this and then
+ * deleteRenderFiles after commit).
+ * @param {any} client @param {string} userId
+ * @returns {Promise<{ id: string, drive_file_id: string | null }[]>}
+ */
+export async function deleteAllRendersOn(client, userId) {
+  const r = await client.query(
+    "delete from tryon_renders where user_id = $1 returning id, drive_file_id",
+    [userId],
   );
-  return r.rows[0] ?? null;
+  return r.rows;
 }
 
 /**

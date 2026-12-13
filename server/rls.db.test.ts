@@ -201,8 +201,15 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
   });
 
   it("FK actions under RLS: removeItem cascades photos and wear logs; deleting a location nulls location_id", async () => {
-    const photos = await removeItem(pool, OWNER_A, ITEM_A);
+    const { photos, renders } = await removeItem(pool, OWNER_A, ITEM_A);
     expect(photos).toEqual([{ id: uuid(11), drive_file_id: "driveFileA0001" }]);
+    expect(renders).toEqual([{ id: expect.any(String), drive_file_id: null }]);
+    expect(
+      (await admin.query("select 1 from tryon_renders where user_id = $1", [OWNER_A])).rowCount,
+    ).toBe(0);
+    expect(
+      (await admin.query("select 1 from tryon_renders where user_id = $1", [OWNER_B])).rowCount,
+    ).toBe(1);
     expect(
       (await admin.query("select 1 from item_photos where item_id = $1", [ITEM_A])).rowCount,
     ).toBe(0);
