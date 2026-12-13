@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T10:53:38Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/157 |
 
 ## Goal
 Give admins a screen to edit prices, the cap and the try-on switch next to the spend view.
@@ -56,3 +56,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: plan READY and approved in batch 2026-12-13-1.
 - Next: next batch, after F-1201.4 merges (rebase onto F-1200/F-1201.3 first).
 - Gotchas: shared files with F-1200/F-1201.3 (AdminModal, copy.ts, aiAdmin.ts).
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 in this batch (implementer×1 opus 73k, reviewer×1 opus 61k; planner in batch 2026-12-13-1).
+- Done: admin AI settings screen, PR #157. Reviewer PASS attempt 1.
+- In progress / next: CI, then agent merge (approved in batch 2026-12-13-2).
+- Gotchas: the test DB cluster can stop between runs; restart it (pg_ctlcluster) before DB tests.
