@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -55,3 +55,4 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: built in parallel with F-1201.1 (depends only on merged F-1200); review PASS; PR #149 (medium; merge approved by Ming in the batch round).
 - In progress / next: CI, then agent squash-merge under the batch merge rule.
 - Gotchas: BUG-018 flake may fail CI's renderRoute.db test; re-run failed jobs if so.
+- 2026-12-13 — claude — MERGED by agent (batch 2026-12-13-1 merge rule: medium, Merge approved by Ming, review PASS, CI green after re-running the BUG-018 flake). Checks on updated main: typecheck, format, build pass; tests 3089/3090, the one failure is the known TryOnPanel "slow note" timing flake (33/33 on two re-runs).
