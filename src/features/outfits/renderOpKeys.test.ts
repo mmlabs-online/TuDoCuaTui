@@ -156,6 +156,31 @@ describe("keyFor / settle", () => {
   });
 });
 
+describe("write fails but read works", () => {
+  const boom = () => {
+    throw new Error("blocked");
+  };
+  const check = (storage: () => { getItem: (k: string) => string | null; setItem: () => void }) => {
+    let n = 0;
+    const store = createRenderOpKeys({ storage, uuid: () => `w-${++n}`, now: () => 5 });
+    const a = store.keyFor(fpOf(1));
+    expect(store.keyFor(fpOf(1))).toBe(a);
+    store.settle(fpOf(1), "unknown");
+    expect(store.keyFor(fpOf(1))).toBe(a);
+    store.settle(fpOf(1), "definitive");
+    expect(store.keyFor(fpOf(1))).not.toBe(a);
+  };
+
+  it("getItem returns null, setItem throws", () => {
+    check(() => ({ getItem: () => null, setItem: boom }));
+  });
+
+  it("getItem returns an old list, setItem throws", () => {
+    const old = JSON.stringify([{ fp: fpOf(2), key: "old", createdAt: 1 }]);
+    check(() => ({ getItem: () => old, setItem: boom }));
+  });
+});
+
 describe("renderOutcome", () => {
   const e = (status: number, code: AiErrorCode) => new AiSettingsError(status, code);
 

@@ -202,7 +202,7 @@ describe("tryOnReducer: paid taps", () => {
       kind: "generating",
       seq: 2,
     });
-    expect(tryOnReducer(n, { type: "DECLINE_NOTICE" })).toBe(r);
+    expect(tryOnReducer(n, { type: "DECLINE_NOTICE" })).toEqual(r);
   });
 
   it("notice accepted → generating with the intent and cost", () => {
@@ -251,7 +251,7 @@ describe("tryOnReducer: redraw", () => {
       intent: { redraw: true },
       previous: { renderId: "r2", stale: false },
     });
-    expect(tryOnReducer(n, { type: "DECLINE_NOTICE" })).toBe(d);
+    expect(tryOnReducer(n, { type: "DECLINE_NOTICE" })).toEqual(d);
   });
 
   it("from ready with a stale renderId behaves the same; without one it is ignored", () => {
@@ -274,6 +274,26 @@ describe("tryOnReducer: redraw", () => {
 });
 
 describe("tryOnReducer: results", () => {
+  it("DECLINE_NOTICE after a retry keeps seq from going backwards", () => {
+    const f = failed(false);
+    const n = tryOnReducer(f, {
+      type: "TAP_RETRY",
+      availability: READY_AV,
+      noticeAccepted: false,
+    });
+    expect(n.kind).toBe("needs_notice");
+    const back = tryOnReducer(n, { type: "DECLINE_NOTICE" });
+    expect(back.kind).toBe("ready");
+    expect(back.seq).toBe(f.seq);
+    expect(back.seq).toBeGreaterThan(1);
+  });
+
+  it("done reached through RENDER_OK keeps a lookup that makes redraw ready", () => {
+    const d = done();
+    if (d.kind !== "done") throw new Error("expected done");
+    expect(aiRenderAvailability(loaded(), d.lookup, "redraw")).toMatchObject({ kind: "ready" });
+  });
+
   it("RENDER_OK → done render; null renderId → blocked", () => {
     expect(done()).toMatchObject({ kind: "done", source: "render", renderId: "r2", cached: false });
     expect(

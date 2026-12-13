@@ -55,10 +55,13 @@ export function createRenderOpKeys(deps: Deps = {}): RenderOpKeys {
   const now = deps.now ?? (() => Date.now());
   // Mirrors the last write, so a blocked storage still gives stable keys for this store's lifetime.
   let memory: Entry[] = [];
+  // Once a write failed, storage may be unreadable-as-truth (empty or stale), so memory wins.
+  let writeFailed = false;
 
   const load = (): Entry[] => {
     let raw: unknown = memory;
     try {
+      if (writeFailed) throw new Error("memory is authoritative");
       const text = storage().getItem(RENDER_OPS_KEY);
       try {
         raw = text === null ? [] : JSON.parse(text);
@@ -82,8 +85,9 @@ export function createRenderOpKeys(deps: Deps = {}): RenderOpKeys {
         RENDER_OPS_KEY,
         JSON.stringify(entries.map(({ fp, key, createdAt }) => ({ fp, key, createdAt }))),
       );
+      writeFailed = false;
     } catch {
-      // Storage blocked: the in-memory copy stays.
+      writeFailed = true; // Storage blocked: the in-memory copy stays.
     }
   };
 

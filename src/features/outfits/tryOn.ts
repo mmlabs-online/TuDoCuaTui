@@ -63,6 +63,7 @@ interface DoneState {
   notShown: string[];
   cached: boolean;
   source: "lookup" | "render";
+  lookup: RenderLookup;
 }
 
 type Back = ReadyState | DoneState;
@@ -143,7 +144,8 @@ const toDone = (
   r: { renderId: string; stale: boolean; notShown: string[] },
   cached: boolean,
   source: "lookup" | "render",
-): DoneState => ({ kind: "done", seq, selection, ...r, cached, source });
+  lookup: RenderLookup,
+): DoneState => ({ kind: "done", seq, selection, ...r, cached, source, lookup });
 
 const BLOCKING: ReadonlySet<string> = new Set([
   "ai_off",
@@ -226,7 +228,14 @@ export function tryOnReducer(state: TryOnState, event: TryOnEvent): TryOnState {
       const { lookup } = event;
       if (lookup.cost === 0) {
         return lookup.renderId !== null
-          ? toDone(state.seq, selection, { ...lookup, renderId: lookup.renderId }, true, "lookup")
+          ? toDone(
+              state.seq,
+              selection,
+              { ...lookup, renderId: lookup.renderId },
+              true,
+              "lookup",
+              lookup,
+            )
           : { kind: "blocked", seq: state.seq, selection, reason: "nothing_to_draw" };
       }
       return { kind: "ready", seq: state.seq, selection, lookup };
@@ -253,6 +262,7 @@ export function tryOnReducer(state: TryOnState, event: TryOnEvent): TryOnState {
           { ...state.lookup, renderId: availability.renderId },
           true,
           "lookup",
+          state.lookup,
         );
       }
       return startPaid(
@@ -314,7 +324,7 @@ export function tryOnReducer(state: TryOnState, event: TryOnEvent): TryOnState {
       return { kind: "generating", seq: state.seq + 1, intent, cost, back, previous };
     }
     case "DECLINE_NOTICE":
-      return state.kind === "needs_notice" ? state.back : state;
+      return state.kind === "needs_notice" ? { ...state.back, seq: state.seq } : state;
     case "RENDER_OK": {
       if (state.kind !== "generating" || event.seq !== state.seq) return state;
       const selection = selectionOf(state.intent);
@@ -328,6 +338,7 @@ export function tryOnReducer(state: TryOnState, event: TryOnEvent): TryOnState {
         { renderId: result.renderId, stale: result.stale, notShown: result.notShown },
         result.cached,
         "render",
+        state.back.lookup,
       );
     }
     case "RENDER_FAILED": {

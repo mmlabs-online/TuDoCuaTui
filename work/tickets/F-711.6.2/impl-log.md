@@ -37,3 +37,26 @@ None. `server/**` and `vitest.config.ts` untouched. No new non-test file contain
 ### Scope self-check
 - Could the diff be smaller? No; pure modules plus their tests only.
 - Diff size: +~1410 lines across 8 new files (about 480 production, rest tests), -0.
+
+## Attempt 2 — 2026-12-13 (REWORK, review attempt 1)
+
+### Files touched
+- `src/features/outfits/renderOpKeys.ts`: a `writeFailed` flag, set in `save`'s catch and cleared on a successful write. While it is set, `load()` uses `memory`. Required because: Issue 1 (blocker), a key could be re-minted when storage reads fine but writes throw.
+- `src/features/outfits/tryOn.ts`: DECLINE_NOTICE returns `{ ...state.back, seq: state.seq }` (Issue 2). `DoneState` has `lookup: RenderLookup` again; `toDone` takes it. LOOKUP_OK and TAP_RENDER (free) pass their lookup, RENDER_OK passes `state.back.lookup` (Issue 3).
+- Tests: `renderOpKeys.test.ts` (read works and write throws, for `getItem` null and for `getItem` returning an old list; the key stays stable on unknown and changes on definitive), `tryOn.test.ts` (DECLINE_NOTICE seq not lower; `done` via RENDER_OK has a lookup that gives `ready` for redraw). Two existing DECLINE_NOTICE assertions changed from `toBe` to `toEqual`, because the state is now a new object.
+
+### Checks
+- `pnpm typecheck`: clean.
+- `pnpm format:check`: all files correctly formatted.
+- `pnpm test` with TEST_DATABASE_URL (throwaway PG16 on port 55451, scram-sha-256): 203 files, 2943 tests passed. The `ai_busy` flake did not occur, so no re-run was needed.
+- `pnpm build`: built OK.
+- The cluster was stopped and deleted.
+
+### Out-of-plan files
+None.
+
+### Follow-ups
+None new. A7 non-blocking notes not acted on, as instructed.
+
+### Scope self-check
+Only the three review issues were changed. Nothing committed.
