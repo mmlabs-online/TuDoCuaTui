@@ -11,8 +11,8 @@
 | Needs Ming | M-57 |
 | Attempts | 0 |
 | Created | 2026-12-12 |
-| Claimed by | claude@2026-12-13T02:00:00Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/140 |
 
 ## Goal
 Remove render files that no row points to, and report renders whose source is gone, so nothing outlives its source. Proposed to land before the OpenAI shared key is set (F-711.5 A4).
@@ -53,3 +53,9 @@ Plan approved 2026-12-13 (Ming, M-67): defaults A1–A12. A12 recorded as D59(2)
 - Done: consults saved; plan READY. Migration `20261213120000_render_sweep_read.sql` (SELECT-only), new `server/render-sweep.js` (mirrors photo-sweep; photo-sweep.js byte-identical), `renderFilesQuery`, `render-sweep` maintenance task, tests incl. rls/migrator/db/fake-drive updates.
 - In progress / next: Ming approves the plan (M-67), then implement.
 - Gotchas: migrator test `beforeCredit` must unlink the new migration; fake Drive must accept `tudo-render`.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: implementer×1 opus 90k, reviewer×1 opus 90k, security-ai-generated-code-auditor×1 opus 62k (consults and planner in the BLOCKED entry).
+- Done: attempt 1 PASS; security clean (4 🟢). PR https://github.com/mmlabs-online/TuDoCuaTui/pull/140 opened. M-68 added (apply migration + production dry-run = D59(2)(d)).
+- In progress / next: Ming merges; then M-68.
+- Gotchas: renderRoute.db.test.ts concurrency flake now fails often (3/5 full runs here, 1/5 on main); propose a BUG ticket. Board rows adjacent to PR #139's; whichever merges second may conflict on work/backlog.md.
