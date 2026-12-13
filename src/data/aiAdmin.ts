@@ -1,3 +1,4 @@
+import { isTryOnCharacterId } from "@/constants/characters";
 import { isAdminKeyProvider, type AdminKeyProvider } from "@/features/admin/adminProviders";
 import { isServerErrorCode, type AiServerErrorCode } from "@/shared/ai/errors";
 import { ApiError } from "./apiErrors";
@@ -12,6 +13,9 @@ export const ADMIN_ERROR_CODES = [
   "invalid_input",
   "unknown_user",
   "grant_key_mismatch",
+  "conflict",
+  "photos_unavailable",
+  "character_store_failed",
 ] as const;
 export type AdminErrorCode = AiServerErrorCode | (typeof ADMIN_ERROR_CODES)[number] | "network";
 
@@ -66,6 +70,19 @@ export interface AdminGrantResult {
   replay: boolean;
 }
 
+export interface AdminCharacter {
+  id: string;
+  version: number | null;
+  ready: boolean;
+  updatedAt: string | null;
+}
+export interface AdminCharacterResult {
+  id: string;
+  version: number;
+  ready: true;
+  updatedAt: string;
+}
+
 export interface AiAdminClient {
   me(): Promise<AdminMe>;
   listKeys(): Promise<AdminKeyInfo[]>;
@@ -81,6 +98,9 @@ export interface AiAdminClient {
   listPending(): Promise<AdminPendingAccount[]>;
   approvePending(userId: string): Promise<AdminApproveResult>;
   addCredits(userId: string, amount: number, requestKey: string): Promise<AdminGrantResult>;
+  listCharacters(): Promise<AdminCharacter[]>;
+  /** Generates or regenerates the reference render (a paid provider call). Sends no body. */
+  generateCharacter(id: string): Promise<AdminCharacterResult>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -236,6 +256,34 @@ export function createHttpAiAdmin(
       const j = await call("POST", `${userPath("users", userId)}/grants`, { amount, requestKey });
       if (!isObj(j) || !isObj(j.grant) || !isInt(j.grant.amount)) throw bad();
       return { amount: j.grant.amount, replay: j.replay === true };
+    },
+    listCharacters: async () => {
+      const j = await call("GET", "/admin/characters");
+      if (!isObj(j) || !Array.isArray(j.characters)) throw bad();
+      return j.characters.map((c: unknown) => {
+        if (
+          !isObj(c) ||
+          !isTryOnCharacterId(c.id) ||
+          typeof c.ready !== "boolean" ||
+          (c.version !== null && !isInt(c.version)) ||
+          (c.updatedAt !== null && typeof c.updatedAt !== "string")
+        )
+          throw bad();
+        return { id: c.id, version: c.version, ready: c.ready, updatedAt: c.updatedAt };
+      });
+    },
+    generateCharacter: async (id) => {
+      if (!isTryOnCharacterId(id)) throw new AiAdminError(400, "invalid_input");
+      const j = await call("POST", `/admin/characters/${id}/generate`);
+      if (
+        !isObj(j) ||
+        j.id !== id ||
+        !isInt(j.version) ||
+        j.ready !== true ||
+        typeof j.updatedAt !== "string"
+      )
+        throw bad();
+      return { id, version: j.version, ready: true, updatedAt: j.updatedAt };
     },
   };
 }

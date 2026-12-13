@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { characterLabel, isTryOnCharacterId, TRYON_CHARACTERS } from "./characters";
+// @ts-expect-error the server module is plain JavaScript without declarations
+import { estimateMicroUsd } from "../../server/ai/spendPrices.js";
+import {
+  CHARACTER_REF_COST_MICRO_USD,
+  characterLabel,
+  isTryOnCharacterId,
+  TRYON_CHARACTERS,
+} from "./characters";
 
 describe("try-on characters", () => {
   it("ids are nu, nam in that order; labels are the Vietnamese names", () => {
@@ -22,5 +29,11 @@ describe("try-on characters", () => {
     const text = readFileSync("server/ai/characters.js", "utf8");
     const serverIds = [...text.matchAll(/^\s*id:\s*"([^"]+)"/gm)].map((m) => m[1]);
     expect(serverIds).toEqual(TRYON_CHARACTERS.map((c) => c.id));
+  });
+
+  it("CHARACTER_REF_COST_MICRO_USD equals the server estimate for character_ref", () => {
+    expect(CHARACTER_REF_COST_MICRO_USD).toBe(
+      estimateMicroUsd("openai", "gpt-image-2.6-flare", "character_ref"),
+    );
   });
 });

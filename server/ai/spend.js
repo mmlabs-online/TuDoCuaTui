@@ -1,15 +1,15 @@
 // @ts-check
 // App-wide monthly spend meter (F-706.2, D53).
-// Manages reservations, settlement and monthly budget against MONTHLY_CAP_MICRO_USD.
+// Manages reservations, settlement and monthly budget against the cap in ai_config (F-1201.1, read in each transaction).
 // Every operation runs in a short withSpendMeter transaction; no I/O inside.
 // Business outcomes are returned as status values, never thrown.
 import { withSpendMeter } from "../db.js";
 import { toUserId } from "../user.js";
+import { readCapMicroUsd } from "./aiConfig.js";
 import {
   estimateMicroUsd,
   isConfirmedNoCharge,
   KIND_CEILINGS,
-  MONTHLY_CAP_MICRO_USD,
   PRICE_VERSION,
   spendPeriod,
 } from "./spendPrices.js";
@@ -68,9 +68,10 @@ export function cheapestEstimate(provider, model) {
  * The one refusal rule: unpriced, or the call would push the month over the cap.
  * @param {number} spentMicroUsd
  * @param {number | null} est
+ * @param {number} capMicroUsd
  */
-export function wouldRefuse(spentMicroUsd, est) {
-  return est === null || spentMicroUsd + est > MONTHLY_CAP_MICRO_USD;
+export function wouldRefuse(spentMicroUsd, est, capMicroUsd) {
+  return est === null || spentMicroUsd + est > capMicroUsd;
 }
 
 /**
@@ -104,14 +105,15 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
 
       return await withSpendMeter(pool, async (/** @type {any} */ client) => {
         await client.query("select pg_advisory_xact_lock(hashtextextended('ai-spend', 0))");
+        const cap = await readCapMicroUsd(client);
         const period = spendPeriod(now());
         const res = await client.query(SPENT_SQL, [period]);
         const spent = Number(res.rows[0].spent);
-        if (wouldRefuse(spent, est)) {
+        if (wouldRefuse(spent, est, cap)) {
           return {
             status: "cap_reached",
             spentMicroUsd: spent,
-            capMicroUsd: MONTHLY_CAP_MICRO_USD,
+            capMicroUsd: cap,
             period,
           };
         }
@@ -165,14 +167,15 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
       return await withSpendMeter(
         pool,
         async (/** @type {any} */ client) => {
+          const cap = await readCapMicroUsd(client);
           const period = spendPeriod(now());
           const res = await client.query(SPENT_SQL, [period]);
           const spent = Number(res.rows[0].spent);
           return {
             period,
-            capMicroUsd: MONTHLY_CAP_MICRO_USD,
+            capMicroUsd: cap,
             spentMicroUsd: spent,
-            remainingMicroUsd: Math.max(MONTHLY_CAP_MICRO_USD - spent, 0),
+            remainingMicroUsd: Math.max(cap - spent, 0),
             priceVersion: PRICE_VERSION,
           };
         },
@@ -193,8 +196,9 @@ export function createSpendMeter(pool, { now = Date.now } = {}) {
       return await withSpendMeter(
         pool,
         async (/** @type {any} */ client) => {
+          const cap = await readCapMicroUsd(client);
           const res = await client.query(SPENT_SQL, [spendPeriod(now())]);
-          return wouldRefuse(Number(res.rows[0].spent), est);
+          return wouldRefuse(Number(res.rows[0].spent), est, cap);
         },
         { readOnly: true },
       );

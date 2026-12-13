@@ -222,6 +222,9 @@ describe.skipIf(!dbAvailable)(
       logs = [];
       fetches = [];
       respond = okResponse;
+      await admin.query(
+        "update ai_config set price_outfit_render = 13, tryon_enabled = true, monthly_cap_micro_usd = 20000000",
+      );
       await createAppKeyStore(pool, kek).put("openai", OPENAI_KEY, OWNER_A);
       sd.files.set(CHAR_FILE, webp(1024, 1536, 5000));
       await admin.query(
@@ -284,6 +287,66 @@ describe.skipIf(!dbAvailable)(
       expect(await balance(OWNER_A)).toBe(bal);
       expect(await rows("select 1 from credit_ops")).toHaveLength(1);
       expect(await rows("select 1 from ai_spend_ops")).toHaveLength(1);
+    });
+
+    it("try-on off: POST 409 tryon_off, fetch never called, no credit_ops / ai_spend_ops / tryon_renders row", async () => {
+      await admin.query("update ai_config set tryon_enabled = false");
+      const base = await start();
+      const s = await seed(OWNER_A, ["top", "bottom", "shoes"]);
+      const before = await balance(OWNER_A);
+      for (const extra of [{}, { redraw: true }]) {
+        const res = await post(base, tap(base, s.itemIds, extra));
+        expect(res.status).toBe(409);
+        expect(await code(res)).toBe("tryon_off");
+      }
+      expect(fetches).toHaveLength(0);
+      expect(await balance(OWNER_A)).toBe(before);
+      expect(await rows("select 1 from credit_ops")).toHaveLength(0);
+      expect(await rows("select 1 from ai_spend_ops")).toHaveLength(0);
+      expect(await rows("select 1 from tryon_renders")).toHaveLength(0);
+      expect(logs.find((l) => l.event === "ai_render")).toMatchObject({ code: "tryon_off" });
+    });
+
+    it("try-on off: a ready render answers a normal tap (200 cached, 0 credits, balance unchanged); GET lookup returns renderId and cost 0", async () => {
+      const s = await seed(OWNER_A, ["dress", "shoes"]);
+      const first = (await (await post(await start(), tap("", s.itemIds))).json()) as any;
+      expect(first.cached).toBe(false);
+      await admin.query("update ai_config set tryon_enabled = false");
+      const base = await start();
+      const bal = await balance(OWNER_A);
+      const again = await post(base, tap(base, s.itemIds));
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual({
+        renderId: first.renderId,
+        cached: true,
+        stale: false,
+        notShown: [],
+      });
+      expect(await balance(OWNER_A)).toBe(bal);
+      expect(fetches).toHaveLength(1);
+      const look = await fetch(`${base}/api/ai/render?items=${s.itemIds.join(",")}&character=nu`, {
+        headers: { "x-test-user": "a" },
+      });
+      expect(await look.json()).toMatchObject({ renderId: first.renderId, cost: 0 });
+    });
+
+    it("render price 0 + try-on on: a first tap draws (provider called once), a 0-credit op is committed", async () => {
+      await admin.query("update ai_config set price_outfit_render = 0");
+      const base = await start();
+      const s = await seed(OWNER_A, ["dress", "shoes"]);
+      const look = await fetch(`${base}/api/ai/render?items=${s.itemIds.join(",")}&character=nu`, {
+        headers: { "x-test-user": "a" },
+      });
+      expect(await look.json()).toMatchObject({ renderId: null, cost: 0 });
+      const bal = await balance(OWNER_A);
+      const res = await post(base, tap(base, s.itemIds));
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as any).cached).toBe(false);
+      expect(fetches).toHaveLength(1);
+      expect(await balance(OWNER_A)).toBe(bal);
+      expect(await rows("select state, credits from credit_ops")).toEqual([
+        { state: "committed", credits: 0 },
+      ]);
     });
 
     it("after the character version bump -> hit with stale:true, 0 fetches (OQ-22)", async () => {

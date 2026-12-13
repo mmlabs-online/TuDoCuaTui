@@ -79,6 +79,7 @@ export const AI_ERRORS: Record<AiErrorCode, string> = {
   ai_cap_reached: CREDITS_COPY.states.capOff,
   credits_exhausted: "Bạn đã hết credit AI",
   welcome_pending: "Credit chào mừng đang chờ duyệt",
+  tryon_off: "Thử đồ trên nhân vật đang tạm tắt",
   not_available: "Tính năng AI chỉ có khi dùng máy chủ",
   network: "Không kết nối được máy chủ — kiểm tra mạng hoặc tải lại trang để đăng nhập lại",
 };

@@ -26,9 +26,16 @@ describe("credit ledger (no database)", () => {
   const ledger = createCreditLedger(pool);
 
   it("reserve/commit/refund/balance throw on a non-canonical userId, an invalid opKey or an unknown kind before touching the pool", async () => {
-    await expect(ledger.reserve("nope", "k1", "sticker")).rejects.toThrow("userId required");
-    await expect(ledger.reserve(OWNER_A, "bad key", "sticker")).rejects.toThrow("invalid opKey");
-    await expect(ledger.reserve(OWNER_A, "k1", "toString")).rejects.toThrow("unknown kind");
+    await expect(ledger.reserve("nope", "k1", "sticker", 10)).rejects.toThrow("userId required");
+    await expect(ledger.reserve(OWNER_A, "bad key", "sticker", 10)).rejects.toThrow(
+      "invalid opKey",
+    );
+    await expect(ledger.reserve(OWNER_A, "k1", "toString", 1)).rejects.toThrow("unknown kind");
+    for (const price of [-1, 101, 1.5, "13" as unknown as number]) {
+      await expect(ledger.reserve(OWNER_A, "k1", "photo_fill", price)).rejects.toThrow(
+        "invalid price",
+      );
+    }
     await expect(ledger.commit("nope", "k1")).rejects.toThrow("userId required");
     await expect(ledger.commit(OWNER_A, "")).rejects.toThrow("invalid opKey");
     await expect(ledger.refund(OWNER_A, "đ")).rejects.toThrow("invalid opKey");
@@ -53,7 +60,7 @@ describe("credit ledger (no database)", () => {
     expect([...kinds].sort()).toEqual(Object.keys(CREDIT_PRICES).sort());
   });
 
-  it("only app.js, creditsRoute.js and paidCall.js import credits.js (F-706.4, F-706.9), and only credits.js and renderPlan.js import creditMath.js", () => {
+  it("only app.js and paidCall.js import credits.js (F-706.4; creditsRoute.js reads prices from ai_config since F-1201.1), and only aiConfigRules.js, credits.js and paidCall.js import creditMath.js", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
@@ -65,13 +72,13 @@ describe("credit ledger (no database)", () => {
       importers("credits")
         .map((f) => path.basename(f))
         .sort(),
-    ).toEqual(["app.js", "creditsRoute.js", "paidCall.js"]);
-    // renderPlan.js reads the render price from it (F-711.5.1) and nothing else.
+    ).toEqual(["app.js", "paidCall.js"]);
+    // paidCall.js maps a price from the config; aiConfigRules.js holds the defaults and the kind list.
     expect(
       importers("creditMath")
         .map((f) => path.basename(f))
         .sort(),
-    ).toEqual(["credits.js", "renderPlan.js"]);
+    ).toEqual(["aiConfigRules.js", "credits.js", "paidCall.js"]);
   });
 
   it("backup.js never mentions credit_", () => {

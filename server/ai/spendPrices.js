@@ -1,12 +1,9 @@
 // @ts-check
-// Model price table, token ceilings, spend cap and no-charge rules (F-706.2, D53).
+// Model price table, token ceilings and no-charge rules (the monthly cap lives in ai_config, F-1201.1) (F-706.2, D53).
 // Pure logic, no I/O.
 import { vnToday } from "../validate.js";
 
 export const PRICE_VERSION = "2026-12-08";
-
-/** App-wide monthly AI spend cap ($20 in micro-USD). */
-export const MONTHLY_CAP_MICRO_USD = 20_000_000;
 
 /**
  * Worst-case input tokens for one photo under MAX_BYTES (2 MiB, any dimensions).

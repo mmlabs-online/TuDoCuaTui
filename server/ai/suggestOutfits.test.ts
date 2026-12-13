@@ -8,6 +8,7 @@ import { importKek } from "./crypto.js";
 import { SHARED_TEXT } from "./shared.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A, OWNER_B, OWNER_C } from "../test/auth.js";
+import { fakeAiConfig } from "../test/aiConfig.js";
 import {
   fakeAppKeys,
   fakeCredits,
@@ -74,6 +75,7 @@ type Fetch = (url: string, init: RequestInit) => Response | Promise<Response>;
 
 async function start(
   opts: {
+    aiConfig?: ReturnType<typeof fakeAiConfig>;
     ai?: boolean;
     pool?: boolean;
     fetch?: Fetch;
@@ -151,6 +153,7 @@ async function start(
               appKeys: appKeys as never,
               credits: credits as never,
               spend: spend as never,
+              aiConfig: (opts.aiConfig ?? fakeAiConfig()) as never,
               suggestCache: suggestCache as never,
               fetch: fetchFn,
             },
@@ -253,6 +256,13 @@ describe("shared key and credits", () => {
     });
     const res = await post(s.base);
     expect(await res.json()).toEqual({ outfits: [{ itemIds: [uid(3), uid(4)], reason: REASON }] });
+  });
+
+  it("try-on off does not affect suggest-outfits (200, charged)", async () => {
+    const s = await start({ aiConfig: fakeAiConfig({ tryOnEnabled: false }) });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
   });
 
   it("missing or invalid Idempotency-Key -> 400 bad_request before any reserve", async () => {

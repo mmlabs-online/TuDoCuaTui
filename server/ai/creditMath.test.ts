@@ -22,13 +22,14 @@ describe("creditMath", () => {
     expect(RESERVATION_TTL_MS).toBe(600_000);
   });
 
-  it("creditPrice returns null for an unknown kind, '' and 'toString'", () => {
-    expect(creditPrice("sticker")).toBe(10);
-    expect(creditPrice("nope")).toBeNull();
-    expect(creditPrice("")).toBeNull();
-    expect(creditPrice("toString")).toBeNull();
-    expect(creditPrice("__proto__")).toBeNull();
-    expect(creditPrice(undefined)).toBeNull();
+  it("creditPrice(kind, prices): the configured value for photo_fill/suggest/outfit_render incl. 0; null for sticker, 'nope', '', 'toString'", () => {
+    const prices = { photo_fill: 4, suggest: 0, outfit_render: 7, sticker: 10 };
+    expect(creditPrice("photo_fill", prices)).toBe(4);
+    expect(creditPrice("suggest", prices)).toBe(0);
+    expect(creditPrice("outfit_render", prices)).toBe(7);
+    for (const k of ["sticker", "nope", "", "toString", "__proto__", undefined]) {
+      expect(creditPrice(k, prices)).toBeNull();
+    }
   });
 
   it("vnMonth: 2026-11-30T16:59:59.999Z -> 2026-11; 2026-11-30T17:00:00Z -> 2026-12; 2026-12-31T17:00:00Z -> 2027-01; 2026-02-28T17:00:00Z -> 2026-03", () => {

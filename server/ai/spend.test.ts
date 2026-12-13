@@ -2,9 +2,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CAP_MICRO_USD as MONTHLY_CAP_MICRO_USD } from "./aiConfigRules.js";
 import { SHARED_IMAGE, SHARED_TEXT } from "./shared.js";
 import { cheapestEstimate, createSpendMeter, USER_KINDS, wouldRefuse } from "./spend.js";
-import { estimateMicroUsd, KIND_CEILINGS, MONTHLY_CAP_MICRO_USD } from "./spendPrices.js";
+import { estimateMicroUsd, KIND_CEILINGS } from "./spendPrices.js";
 
 const aiDir = import.meta.dirname;
 const server = path.resolve(aiDir, "..");
@@ -144,10 +145,12 @@ describe("spend meter (no database)", () => {
 
 describe("cap helpers (F-706.9)", () => {
   it("wouldRefuse: spent + est > CAP is true; spent + est = CAP is false; null est is true", () => {
-    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 11)).toBe(true);
-    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 10)).toBe(false);
-    expect(wouldRefuse(0, 10)).toBe(false);
-    expect(wouldRefuse(0, null)).toBe(true);
+    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 11, MONTHLY_CAP_MICRO_USD)).toBe(true);
+    expect(wouldRefuse(MONTHLY_CAP_MICRO_USD - 10, 10, MONTHLY_CAP_MICRO_USD)).toBe(false);
+    expect(wouldRefuse(0, 10, MONTHLY_CAP_MICRO_USD)).toBe(false);
+    expect(wouldRefuse(0, 1, 0)).toBe(true);
+    expect(wouldRefuse(0, 0, 0)).toBe(false);
+    expect(wouldRefuse(0, null, MONTHLY_CAP_MICRO_USD)).toBe(true);
   });
 
   it("cheapestEstimate: gemini shared model is the photo_fill estimate; unknown model is null; USER_KINDS", () => {

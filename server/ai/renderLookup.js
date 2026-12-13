@@ -10,7 +10,7 @@ import {
   parseRenderQuery,
   planGarments,
   renderCacheKey,
-  renderCost,
+  needsDraw,
 } from "./renderPlan.js";
 import { findLatestRender, loadRenderSources } from "./renders.js";
 import { KIND_TARGET } from "./shared.js";
@@ -90,7 +90,7 @@ export async function handleRenderLookup(req, res, { ai, pool, userId, query, id
   if (!ai) return fail(503, "server_misconfigured");
   const parsed = parseRenderQuery(query);
   if (!parsed) return fail(400, "bad_request");
-  if (!pool) return fail(503, "db_unavailable");
+  if (!pool || !ai.aiConfig) return fail(503, "db_unavailable");
   try {
     const r = await resolveRender(pool, userId, parsed.itemIds, parsed.characterId);
     if (r.status === "not_found") return fail(404, "not_found");
@@ -102,7 +102,7 @@ export async function handleRenderLookup(req, res, { ai, pool, userId, query, id
       sendJson(res, 200, {
         renderId: r.latest?.id ?? null,
         stale,
-        cost: renderCost(r, { redraw: false }),
+        cost: needsDraw(r, { redraw: false }) ? (await ai.aiConfig.get()).prices.outfit_render : 0,
         notShown: r.notShown,
       });
     }

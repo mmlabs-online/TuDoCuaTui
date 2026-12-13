@@ -2,6 +2,7 @@
 // Request router: health, readiness, /api guard, static SPA. Injectable for tests.
 import { randomUUID } from "node:crypto";
 import { createAdminAuditLog } from "./ai/adminAudit.js";
+import { createAiConfig } from "./ai/aiConfig.js";
 import { createAppKeyStore } from "./ai/appKeys.js";
 import { createCharacterStore } from "./ai/characterStore.js";
 import { createCreditLedger } from "./ai/credits.js";
@@ -25,7 +26,7 @@ import { serveStatic } from "./static.js";
  * @param {{
  *   pool: { query(text: string, values?: unknown[]): Promise<any>, connect?(): Promise<any> } | null,
  *   distDir: string,
- *   ai?: { kek: import("./ai/crypto.js").AiKek, store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, suggestCache?: ReturnType<typeof import("./ai/suggestCache.js").createSuggestCache>, fetch?: typeof globalThis.fetch } | null,
+ *   ai?: { kek: import("./ai/crypto.js").AiKek, store?: import("./ai/store.js").AiStore, appKeys?: ReturnType<typeof import("./ai/appKeys.js").createAppKeyStore>, credits?: ReturnType<typeof import("./ai/credits.js").createCreditLedger>, spend?: import("./ai/spend.js").SpendMeter, aiConfig?: ReturnType<typeof import("./ai/aiConfig.js").createAiConfig>, suggestCache?: ReturnType<typeof import("./ai/suggestCache.js").createSuggestCache>, fetch?: typeof globalThis.fetch } | null,
  *   creditAdmin?: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter?: import("./ai/spend.js").SpendMeter | null,
  *   adminAudit?: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
@@ -91,6 +92,8 @@ export function createApp({
     // Credits and the spend cap (F-706.4): every paid AI call reserves both; injectable for tests.
     credits: ai.credits ?? (pool ? createCreditLedger(pool, { now }) : null),
     spend: ai.spend ?? (pool ? createSpendMeter(pool, { now }) : null),
+    // Prices, try-on switch and cap (F-1201.1): one cached reader per app instance.
+    aiConfig: ai.aiConfig ?? (pool ? createAiConfig(pool, { now }) : null),
     // Same-day outfit-suggestion cache (F-707.3).
     suggestCache: ai.suggestCache ?? (pool ? createSuggestCache(pool) : null),
     limiter: createLimiter({ now, ownerSub }),
