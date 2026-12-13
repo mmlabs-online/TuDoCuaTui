@@ -106,7 +106,7 @@ Limits: body 8 MiB (413 `payload_too_large`, also by declared `Content-Length`, 
 
 Every TuDo table has RLS `ENABLE` + `FORCE`; all but `credit_settings` (app-wide amounts, select-only policy `credit_settings_read`, F-706.1) and `ai_spend_ops` (spend meter, policies keyed on `tudo.maintenance = 'ai-spend'`, reached only through `withSpendMeter`, no delete policy, F-706.2) use the policy `owner_only`: `user_id = app_user_id()`, which reads the transaction-local setting `app.user_id`. `withUser(pool, userId, fn, { readOnly })` in `server/db.js` is the only way to query user tables: it opens a transaction, sets `app.user_id`, runs `fn(client)` and commits. Without it every table reads 0 rows and writes fail with 42501. `items_with_stats` is `security_invoker`. A transaction never spans Drive IO or streaming (pool `max: 5`).
 
-- Maintenance path: the photo sweep needs all users' `item_photos` rows. It uses `withMaintenance(pool, "photo-sweep", fn)` (read-only, sets `tudo.maintenance`), which the SELECT-only policy `photo_sweep_read` on `item_photos` accepts. No other table, and no write, is reachable that way. No extra DB role exists (D24).
+- Maintenance path: the photo sweep needs all users' `item_photos` rows. It uses `withMaintenance(pool, "photo-sweep", fn)` (read-only, sets `tudo.maintenance`), which the SELECT-only policy `photo_sweep_read` on `item_photos` accepts. No other table, and no write, is reachable that way. The render sweep (F-711.5.2) does the same for `tryon_renders` with `withMaintenance(pool, "render-sweep", fn)` and the SELECT-only policy `render_sweep_read`. No extra DB role exists (D24).
 - What it protects: a second layer against app bugs (a forgotten `where user_id`). It does not protect against stolen DB credentials or arbitrary SQL on the app connection: the owner can `no force`, and any session can set any setting. Splitting roles is the D24 follow-up.
 - psql checks: run them as `postgres` (`psql -U postgres -d tudocuatui`), or set `select set_config('app.user_id', '<sub>', false);` first. As the `tudocuatui` role they return 0 rows, which is expected.
 
@@ -146,6 +146,27 @@ Runbook (dry-run first, then `--apply`):
 ```
 docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/photo-sweep.js
 docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/photo-sweep.js --apply
+```
+
+Scheduling it is a deployment-repo follow-up.
+
+## Render sweep (F-711.5.2)
+
+`node server/render-sweep.js [--apply] [--grace-minutes N] [--max-delete N]` finds Drive try-on render files (`appProperties app=tudo-render`) that no `tryon_renders` row references and deletes them. Dry-run by default; Drive deletes are permanent, so run it without `--apply` first. `server/photo-sweep.js` is separate and never touches render files.
+
+- Lists the root and each user subfolder one level down (summary `folders N`), never deletes folders. Reads `tryon_renders` of all users through `withMaintenance(pool, "render-sweep")` (policy `render_sweep_read`, SELECT only) and `item_photos` through the `"photo-sweep"` task for the stale report.
+- Kept, never deleted: files not tagged `tudo-render` (`untagged`, including `app=tudo` photos); files referenced by a row's `drive_file_id`; files whose `renderId` is a row id (`pending` row, or `duplicate` for a ready row with another file); root-level files (`misplaced`); files whose `renderId` or `userId` tag is not a UUID or differs from the subfolder's `userId` (`mismatch`); files with no creation time (`no_time`) or younger than the grace period (`young`; `--grace-minutes` 30 to 43200, default 60). The DB is re-checked (by file id or row id) right before each delete.
+- `--max-delete` (1 to 10000, default 50): with `--apply`, more candidates than this means nothing is deleted and exit 1.
+- With `--apply` it refuses (exit 1, nothing deleted, prints `refusing: no listed render file is referenced (check DATABASE_URL)`) when there are candidates but no listed file is matched by any row; dry-run prints the same warning.
+- Reports only, rows are never written: `missing file for render <row id>`, `stale render <row id>` (a photo in its key is gone for that user), `stale pending <row id>` (lease expired longer than the grace period ago). They never change the exit code.
+- Needs the four Google variables and `DATABASE_URL`. Exit codes: 0 ok, 1 a step failed (folder check, list, DB, a delete, refused, too many candidates), 2 bad usage or not configured.
+- Output: `would delete <renderId>`, `delete <renderId>: ok|FAIL <code>`, `keep <renderId>: referenced|misplaced|mismatch`, the report lines, then one summary line with the counts. `<renderId>` is the tag (`-` if not a UUID). Drive ids, user ids, page tokens, tokens and Google text are never printed.
+
+Runbook (dry-run first, then `--apply`):
+
+```
+docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/render-sweep.js
+docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/render-sweep.js --apply
 ```
 
 Scheduling it is a deployment-repo follow-up.
