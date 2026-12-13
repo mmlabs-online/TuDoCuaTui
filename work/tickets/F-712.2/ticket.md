@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | architecture, security, data |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-13T08:19:59Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -71,6 +71,13 @@ working when that provider fails by falling back to the other one.
 - Manual: with each env value, a suggestion returns 3 outfits; credit balance drops by 3.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier)
 - 2026-12-13 (brainstorm): "flexible giữa Claude sonnet 5.5 và gemini"; "admin chọn + tự động dự phòng, biến môi trường, 3.8 flash"; "tăng 3 credit".
 
 ## Handoff
+
+### 2026-12-13 — claude — BLOCKED
+- Agent calls: 2 (software-architect×1 default 90k; planner×1 default; in/out split not reported)
+- Done: architecture consult saved; plan.md written, Status READY.
+- In progress / next: Ming approves plan.md and confirms A1–A16 (M-72), then `/run F-712.2` resumes at IMPLEMENT.
+- Gotchas: capacity under the $20 cap drops to ~190–205 Claude suggestions/month (A6); Claude key must stay unstored until M-69 (A11). Board on `main` not updated (session may push only to its own branch).
