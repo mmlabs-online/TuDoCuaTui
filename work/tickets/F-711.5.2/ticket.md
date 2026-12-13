@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | security, db, architecture |
@@ -30,11 +30,11 @@ Remove render files that no row points to, and report renders whose source is go
 - Deleting stale rows (report only); per-user render cap / LRU.
 
 ## Acceptance criteria
-- [ ] An orphan `tudo-render` file older than grace is deleted with `--apply`; referenced, young and `tudo`-tagged files are kept (DB test).
-- [ ] The refuse guard and `--max-delete` stop a mass delete (test).
-- [ ] Dry-run deletes nothing (test).
-- [ ] Stale and missing rows are reported, never deleted (test).
-- [ ] The policy allows SELECT only: INSERT, UPDATE and DELETE fail in the maintenance context (RLS test).
+- [x] An orphan `tudo-render` file older than grace is deleted with `--apply`; referenced, young and `tudo`-tagged files are kept (DB test).
+- [x] The refuse guard and `--max-delete` stop a mass delete (test).
+- [x] Dry-run deletes nothing (test).
+- [x] Stale and missing rows are reported, never deleted (test).
+- [x] The policy allows SELECT only: INSERT, UPDATE and DELETE fail in the maintenance context (RLS test).
 
 ## Technical notes
 - High paths: `db/migrations/**`, `server/**` → plan approval.
