@@ -47,6 +47,8 @@ Let admins change credit prices, the monthly spend cap and the try-on switch wit
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
+Split approved (batch Q2): this ticket is plan slice a (config store + wiring); the admin GET/PUT API (slice b) is F-1201.4. Price 0 = free, still draws (Q5); sticker price not editable (Q6).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
