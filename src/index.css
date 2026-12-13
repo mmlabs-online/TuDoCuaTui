@@ -3119,6 +3119,30 @@ main {
   outline: 2px solid var(--green-ink);
   outline-offset: 2px;
 }
+.outfit-color-chip {
+  gap: 6px;
+  padding: 0 12px;
+}
+.outfit-color-chip:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.outfit-color-chip input:disabled {
+  cursor: not-allowed;
+}
+.outfit-color-swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.outfit-color-hint {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
 .outfit-list {
   display: flex;
   flex-direction: column;

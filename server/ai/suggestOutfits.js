@@ -2,7 +2,7 @@
 // POST /api/ai/suggest-outfits: candidate item ids -> up to 3 AI-picked outfits (DB ids only), using the shared key
 // (F-706.4). The candidates are reloaded from the DB (own, active, outfit categories), so a foreign or unknown id
 // never reaches the provider. Text only: no photos. A paid call (suggest) unless fewer than 2 candidates remain,
-// which answers [] for free. Max 30 candidates (F-712.2), optional occasion (F-707.2).
+// which answers [] for free. Max 30 candidates (F-712.2), optional occasion (F-707.2) and 1-3 dominant colours (F-712.3, soft preference, part of the cache key).
 // The provider is Claude or Gemini by TUDO_SUGGEST_PROVIDER with one fallback to the other (F-712.2, D62); every
 // ai_suggest line carries provider, fallback and primaryCode (fixed enums). The Idempotency-Key header is required.
 // Same-day cache (F-707.3): a repeat with the same wardrobe fingerprint, occasion and weather bucket is answered from
@@ -79,7 +79,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
     const parsed = parseSuggestBody(body.value);
     if (!parsed.ok) return fail(400, parsed.code);
     if (!pool) return fail(503, "db_unavailable");
-    const { candidateIds, season, weather, avoidIds, occasion } = parsed.value;
+    const { candidateIds, season, weather, avoidIds, occasion, colors } = parsed.value;
     const today = vnToday(now());
     const rows = await loadSuggestCandidates(pool, userId, candidateIds, SUGGEST_CATEGORIES);
     if (rows.length < 2) {
@@ -90,7 +90,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
     const cache = ai.suggestCache;
     const cacheKey = {
       day: today,
-      fingerprint: suggestFingerprint(rows),
+      fingerprint: suggestFingerprint(rows, colors),
       occasion: cacheOccasion(occasion),
       weatherBucket: weatherBucket(season, weather),
     };
@@ -114,6 +114,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
       weather,
       avoidIds,
       occasion,
+      colors,
     });
     const categories = new Map(rows.map((x) => [x.id, x.category]));
     const schema = buildSuggestSchema(aliases);
@@ -146,6 +147,7 @@ export async function handleSuggestOutfits(req, res, { ai, pool, userId, id, log
           weather,
           avoidIds,
           ...(occasion ? { occasion } : {}),
+          ...(colors.length ? { colors } : {}),
         }),
         input: null,
       }),

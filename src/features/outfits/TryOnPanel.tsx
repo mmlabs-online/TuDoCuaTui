@@ -56,13 +56,14 @@ export function TryOnPanel({
     if (reason === "welcome_pending") return CREDITS_COPY.states.welcomePending;
     if (reason === "not_configured") return COPY.blocked.notConfigured;
     if (reason === "nothing_to_draw") return COPY.blocked.nothingToDraw;
+    if (reason === "tryon_off") return COPY.blocked.tryOnOff;
     return cost !== null && total > 0
       ? COPY.blocked.short(total, cost)
       : CREDITS_COPY.states.outOfCredit;
   };
   const blocked = (reason: BlockedReason, cost: number | null) => (
     <>
-      {reason !== "nothing_to_draw" && (
+      {reason !== "nothing_to_draw" && reason !== "tryon_off" && (
         <Btn kind="secondary" disabled>
           {COPY.open}
         </Btn>

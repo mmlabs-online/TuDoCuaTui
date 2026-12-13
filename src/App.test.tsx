@@ -90,7 +90,7 @@ describe("App (UI)", () => {
       capReached: false,
       costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
       provider: "gemini",
-      render: { provider: "openai", capReached: false },
+      render: { provider: "openai", capReached: false, enabled: true },
     };
     // Only /api/ai/credits is stubbed for availability; /api/ai-settings is the old-key row only.
     const stubCredits = (credits: unknown) => {
@@ -837,7 +837,7 @@ describe("App (no sign-in)", () => {
                         capReached: false,
                         costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
                         provider: "gemini",
-                        render: { provider: "openai", capReached: false },
+                        render: { provider: "openai", capReached: false, enabled: true },
                       },
                     }
                   : url.endsWith("/locations")

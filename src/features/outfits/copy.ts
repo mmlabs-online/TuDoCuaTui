@@ -23,6 +23,7 @@ export const OUTFITS_COPY = {
     cold: COLD,
     hot: HOT,
     rain: "Có thể mưa",
+    color: "Có màu bạn chọn",
   },
   weather: {
     label: "Thời tiết",
@@ -36,13 +37,20 @@ export const OUTFITS_COPY = {
     creditUrl: "https://open-meteo.com/",
   },
   occasion: { label: "Dịp", any: "Tất cả" },
+  colors: {
+    label: "Màu chủ đạo",
+    any: "Tự do",
+    hint: "Chọn tối đa 3 màu",
+    full: "Đã chọn 3/3 màu, bỏ bớt để chọn màu khác",
+    noMatch: "Chưa có bộ nào có màu bạn chọn, đây là gợi ý gần nhất.",
+  },
   ai: {
     icon: "✨",
     toggle: "Gợi ý bằng AI",
     chip: "AI",
     loading: "Đang nhờ AI gợi ý…",
     run: "Nhờ AI gợi ý",
-    stale: "Thời tiết hoặc dịp đã đổi. Bấm “Nhờ AI gợi ý” để AI gợi ý lại.",
+    stale: "Thời tiết, dịp hoặc màu đã đổi. Bấm “Nhờ AI gợi ý” để AI gợi ý lại.",
     note: (code: string): string => {
       if (code === "rate_limited") return "Hôm nay đã dùng hết lượt AI, đang dùng gợi ý thường.";
       if (code === "provider_rate_limited")
@@ -102,6 +110,7 @@ export const TRYON_COPY = {
     aiOff: "Tính năng này chưa sẵn sàng.",
     notConfigured: "Nhân vật chưa sẵn sàng, thử lại sau.",
     nothingToDraw: "Bộ đồ này chưa có ảnh để vẽ.",
+    tryOnOff: "Thử đồ trên nhân vật đang tạm tắt.",
     short: (total: number, cost: number) => `Còn ${total} credit, chưa đủ ${cost} credit để vẽ.`,
   },
   image: {

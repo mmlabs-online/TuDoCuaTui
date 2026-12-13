@@ -60,6 +60,16 @@ describe("suggestFingerprint", () => {
     for (const c of changes) expect(fp(c)).not.toBe(base);
   });
 
+  it("colours change it, order does not, [] equals the old two-argument value", () => {
+    const base = fp(ROWS);
+    const withC = (c: string[]) => suggestFingerprint(ROWS as never, c);
+    expect(withC([])).toBe(base);
+    expect(withC(["navy"])).not.toBe(base);
+    expect(withC(["navy"])).not.toBe(withC(["trang"]));
+    expect(withC(["navy", "trang"])).not.toBe(withC(["navy"]));
+    expect(withC(["trang", "navy"])).toBe(withC(["navy", "trang"]));
+  });
+
   it("unchanged by wear_count, last_worn and by row order", () => {
     const base = fp(ROWS);
     expect(fp([item("a", { wear_count: 9, last_worn: "2026-11-18" }), ROWS[1]])).toBe(base);

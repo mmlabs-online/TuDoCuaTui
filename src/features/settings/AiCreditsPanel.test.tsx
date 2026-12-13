@@ -15,7 +15,7 @@ const credits = (o: Partial<CreditView> = {}): CreditView => ({
   capReached: false,
   costs: { photo_fill: 1, suggest: 2, outfit_render: 13 },
   provider: "gemini",
-  render: { provider: "openai", capReached: false },
+  render: { provider: "openai", capReached: false, enabled: true },
   ...o,
 });
 const KEY: AiSettingsView = {

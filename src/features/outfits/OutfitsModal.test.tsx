@@ -13,6 +13,8 @@ import type { AiCharacter, AiRenderClient, RenderLookup } from "@/data/aiRender"
 import { CHARACTER_KEY, AI_RENDER_NOTICE_KEY } from "./tryOnPrefs";
 import { TRYON_COPY } from "./copy";
 import { OCCASION_IDS, OCCASION_LABELS } from "@/constants/occasions";
+import { OUTFIT_COLOR_IDS } from "@/constants/outfitColors";
+import { COLOR_FROM_DB } from "@/data/mappers";
 import type { Item } from "@/types/item";
 
 const NOW = Date.UTC(2026, 6, 15, 5);
@@ -200,7 +202,7 @@ const viewOf = (o: Partial<CreditView> = {}, total = 5): CreditView => ({
   capReached: false,
   costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
   provider: "gemini",
-  render: { provider: "openai", capReached: false },
+  render: { provider: "openai", capReached: false, enabled: true },
   ...o,
 });
 const viewReady = viewOf();
@@ -1178,4 +1180,146 @@ test("try-on: the notice accepted on one card is not shown on another", async ()
   expect(document.querySelector(".outfit-render-notice")).toBeNull();
   await settle();
   expect(r.render).toHaveBeenCalledTimes(2);
+});
+
+// ---- F-712.3: dominant colour picker ----
+const pickColor = (label: string) => fireEvent.click(screen.getByRole("checkbox", { name: label }));
+const colorBox = (label: string) =>
+  screen.getByRole("checkbox", { name: label }) as HTMLInputElement;
+const colorFieldset = () => document.querySelector(".outfit-color") as HTMLElement | null;
+const colored = () => [
+  ...dresses(2, { colors: ["Navy"] }),
+  ...dresses(2, { colors: ["Trắng"] }),
+  ...dresses(2, { colors: ["Đỏ"] }),
+  ...dresses(2, { colors: ["Đen"] }),
+  ...dresses(1, { colors: ["Hoạ tiết"] }),
+  mk("Giày/dép"),
+];
+const colorLabels = () =>
+  [...(colorFieldset()?.querySelectorAll("input") ?? [])].map(
+    (i) => (i.parentElement as HTMLElement).textContent,
+  );
+
+test("colour picker: Tự do + only present colours as checkboxes, Hoạ tiết never shown, Tự do checked on open", () => {
+  renderModal(colored());
+  expect(colorFieldset()?.querySelector("legend")?.textContent).toBe(OUTFITS_COPY.colors.label);
+  const present = new Set(["Đen", "Trắng", "Đỏ", "Navy"]);
+  expect(colorLabels()).toEqual([
+    OUTFITS_COPY.colors.any,
+    ...OUTFIT_COLOR_IDS.map((id) => COLOR_FROM_DB[id]).filter((l) => present.has(l)),
+  ]);
+  expect(colorLabels()).not.toContain("Hoạ tiết");
+  expect(colorBox(OUTFITS_COPY.colors.any).checked).toBe(true);
+  expect(colorBox("Navy").checked).toBe(false);
+  expect(screen.getByText(OUTFITS_COPY.colors.hint)).toBeTruthy();
+});
+
+test("colour picker hidden when no eligible item has a pickable colour", () => {
+  renderModal([...dresses(3), ...dresses(1, { colors: ["Hoạ tiết"] })]);
+  expect(colorFieldset()).toBeNull();
+  expect(document.querySelectorAll(".outfit-card").length).toBeGreaterThan(0);
+});
+
+test("after 3 colours the other chips are disabled and the hint says full; deselecting re-enables; Tự do clears all", () => {
+  renderModal(colored());
+  pickColor("Navy");
+  expect(colorBox(OUTFITS_COPY.colors.any).checked).toBe(false);
+  pickColor("Trắng");
+  pickColor("Đỏ");
+  expect(colorBox("Navy").checked).toBe(true);
+  expect(colorBox("Đen").disabled).toBe(true);
+  expect(colorBox("Navy").disabled).toBe(false);
+  expect(screen.getByText(OUTFITS_COPY.colors.full)).toBeTruthy();
+  pickColor("Đỏ");
+  expect(colorBox("Đen").disabled).toBe(false);
+  expect(screen.getByText(OUTFITS_COPY.colors.hint)).toBeTruthy();
+  pickColor(OUTFITS_COPY.colors.any);
+  expect(colorBox(OUTFITS_COPY.colors.any).checked).toBe(true);
+  expect(colorBox("Navy").checked).toBe(false);
+  expect(colorBox("Trắng").checked).toBe(false);
+});
+
+test("picking colours makes no AI call (AI off and on)", async () => {
+  const items = colored();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  pickColor("Navy");
+  await settle();
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+  await turnOn();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  pickColor("Trắng");
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("toggle-on call carries sorted colors and the colour-ordered pool; no colors key when none picked", async () => {
+  const items = colored();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue({ outfits: [] });
+  renderAi(items, ai);
+  await settle();
+  pickColor("Trắng");
+  pickColor("Navy");
+  await turnOn();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  const [input] = ai.outfits.suggest.mock.calls[0];
+  expect(input.colors).toEqual(["navy", "trang"]);
+  expect(input.candidateIds).toEqual(
+    candidatePool(items, {
+      now: NOW,
+      seed: aiPoolSeed(NOW, 0),
+      colors: ["navy", "trang"],
+    }).map((i) => i.id),
+  );
+  cleanup();
+  const ai2 = aiProps();
+  ai2.outfits.suggest.mockResolvedValue({ outfits: [] });
+  renderAi(items, ai2);
+  await settle();
+  await turnOn();
+  expect("colors" in ai2.outfits.suggest.mock.calls[0][0]).toBe(false);
+});
+
+test("colour change while an AI result is shown: stale note, rule cards, no call; occasion change keeps the colour selection", async () => {
+  const items = colored();
+  const ai = aiProps();
+  ai.outfits.suggest.mockResolvedValue(three(items));
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  expect(hasChip()).toBe(3);
+  pickColor("Navy");
+  await settle();
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+  expect(hasChip()).toBe(0);
+  expect(screen.getByRole("status").textContent).toBe(OUTFITS_COPY.ai.stale);
+  pickOcc(OCCASION_LABELS.hen_ho);
+  await settle();
+  expect(colorBox("Navy").checked).toBe(true);
+  expect(ai.outfits.suggest).toHaveBeenCalledTimes(1);
+});
+
+test("rule cards: color chip on matching outfits; no-match note when none matches", () => {
+  const items = [
+    ...dresses(3, { colors: ["Navy"] }),
+    ...dresses(3, { colors: ["Đen"] }),
+    mk("Giày/dép", { colors: ["Trắng"] }),
+  ];
+  renderModal(items);
+  pickColor("Navy");
+  expect(screen.getAllByText(OUTFITS_COPY.reasons.color).length).toBeGreaterThan(0);
+  expect(screen.queryByText(OUTFITS_COPY.colors.noMatch)).toBeNull();
+  pickColor("Navy");
+  expect(screen.queryByText(OUTFITS_COPY.reasons.color)).toBeNull();
+  // Only a pair in the shoes: the colour is offered (present) but no main piece has it.
+  cleanup();
+  renderModal(items);
+  pickColor("Trắng");
+  expect(screen.queryByText(OUTFITS_COPY.reasons.color)).toBeNull();
+  expect(screen.getByText(OUTFITS_COPY.colors.noMatch)).toBeTruthy();
+  pickColor(OUTFITS_COPY.colors.any);
+  expect(screen.queryByText(OUTFITS_COPY.colors.noMatch)).toBeNull();
 });

@@ -8,7 +8,8 @@ export type BlockedReason =
   | "welcome_pending"
   | "out_of_credit"
   | "not_configured"
-  | "nothing_to_draw";
+  | "nothing_to_draw"
+  | "tryon_off";
 
 export type RenderAvailability =
   | { kind: "loading" | "load_error" | "checking" }
@@ -31,6 +32,7 @@ export function aiRenderAvailability(
   if (load.state === "loading") return { kind: "loading" };
   if (load.state === "error") return { kind: "load_error" };
   const { view } = load;
+  if (!view.render.enabled) return { kind: "tryon_off" };
   if (view.render.provider === null) return { kind: "ai_off" };
   if (view.render.capReached) return { kind: "cap_off" };
   const cost = action === "redraw" ? view.costs.outfit_render : lookup.cost;
@@ -208,6 +210,7 @@ const BLOCKING_RENDER_CODES: Record<string, BlockedReason> = {
   welcome_pending: "welcome_pending",
   ai_cap_reached: "cap_off",
   not_configured: "not_configured",
+  tryon_off: "tryon_off",
 };
 
 export function tryOnReducer(state: TryOnState, event: TryOnEvent): TryOnState {
