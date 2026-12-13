@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | REWORK |
 | Priority | P1 |
 | Size | M |
 | Areas | ui, ux, data |
 | Gate | none |
 | Depends on | F-711.6.2 |
 | Needs Ming | M-57 |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-13 |
-| Claimed by | |
+| Claimed by | claude@2026-12-13T09:00:00Z |
 | PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/142 |
 
 ## Goal
@@ -46,6 +46,7 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 - As listed in the acceptance criteria.
 
 ## Notes / answers from Ming
+2026-12-13 (Ming): "sửa lỗi ảnh cũ sau khi xáo trộn trong PR #142 đi" — fix the review should-fix (Issue 1) in this PR.
 
 ## Handoff
 
