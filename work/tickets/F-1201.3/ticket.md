@@ -1,0 +1,49 @@
+# F-1201.3: Characters admin screen
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P1 |
+| Size | S |
+| Areas | ui, ux |
+| Gate | none |
+| Depends on | F-1200 |
+| Needs Ming | — |
+| Attempts | 0 |
+| Created | 2026-12-13 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+Let admins see both try-on characters and generate or regenerate their reference render from the admin screen.
+
+## Scope reference
+`docs/feature-list.md` E12 → F-1201.3, F-711.3; D59(9), D61.
+
+## Scope
+- List both characters with reference state, style version and date.
+- Generate/regenerate via the existing F-711.3 routes, showing the provider cost before the tap and that old renders stay until users redraw.
+
+## Out of scope
+- Editing character descriptions or adding characters (D59(9)).
+- Uploading any image.
+
+## Acceptance criteria
+- [ ] The screen lists both characters with state, style version and date (test).
+- [ ] Generate/regenerate calls the existing route through `src/data/aiAdmin.ts` after a confirmation that shows the cost (test).
+- [ ] No image upload control exists.
+- [ ] Vietnamese copy in one place (R6); 390px and dark mode (R9).
+
+## Technical notes
+- Files / notes: Uses `/api/admin/characters` and `/api/admin/characters/:id/generate`.
+- Privacy boundary of E12 applies (no photo, render or item contents in admin responses).
+
+## Test plan
+- Unit/DB: one test per acceptance criterion above.
+- Manual: admin screen at 390px and dark mode where UI changes.
+
+## Notes / answers from Ming
+Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
+
+## Handoff
+- 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.

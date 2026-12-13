@@ -20,7 +20,7 @@ users stop getting ugly or unreasonable combinations.
 
 ## Scope reference
 - `docs/feature-list.md` F-712 (F-712.1); amends F-704 ("stale items first") and the F-707 candidate pool.
-- `work/decisions.md` D60 (1), (2).
+- `work/decisions.md` D62 (1), (2).
 
 ## Scope
 - Remove every wear signal from suggestions: `wearCount` and `daysSinceWorn` are no longer sent to the model; the

@@ -1,0 +1,50 @@
+# F-1202: Admin audit log
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P1 |
+| Size | S |
+| Areas | security, db |
+| Gate | plan-approval |
+| Depends on | F-1200 |
+| Needs Ming | — |
+| Attempts | 0 |
+| Created | 2026-12-13 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+Keep an append-only record of every admin action, so changes by different admins can be traced.
+
+## Scope reference
+`docs/feature-list.md` E12 → F-1202; D60, D61 (OQ-29).
+
+## Scope
+- New append-only table (migration with RLS/narrow access path): actor user id, time, action, target user id (if any), old and new values; no secrets, key hints or user content.
+- Existing admin actions write to it: key replace, grant settings, approvals, manual credits, character generate.
+- Owner/admin can read it in the admin screen (latest first, paged).
+
+## Out of scope
+- Audit entries for F-1201/F-1203/F-1204 actions (added in those tickets).
+
+## Acceptance criteria
+- [ ] No admin route succeeds without its audit row in the same transaction (test).
+- [ ] The table has no update or delete path from the app (DB test).
+- [ ] A key change records only "replaced", never the key or its hint (test).
+- [ ] Entries record which admin acted (actor user id) (test).
+- [ ] The admin screen lists entries latest first, paged; 390px and dark mode.
+
+## Technical notes
+- Files / notes: High path `db/migrations/**`, `server/**`. Retention: kept indefinitely (OQ-29).
+- Privacy boundary of E12 applies (no photo, render or item contents in admin responses).
+
+## Test plan
+- Unit/DB: one test per acceptance criterion above.
+- Manual: admin screen at 390px and dark mode where UI changes.
+
+## Notes / answers from Ming
+Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
+
+## Handoff
+- 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.

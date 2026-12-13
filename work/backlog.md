@@ -157,3 +157,12 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-712.1 | Style-first outfit suggestions (drop wear signals, styling rules, rule check) | BACKLOG | P1 | M | data, security | — | plan-approval | 0 | 2026-12-13 |
 | F-712.2 | Suggestion provider switch (Claude Sonnet 5.5 / Gemini 3.8 Flash) with fallback | BACKLOG | P1 | M | architecture, security, data | F-712.1 | plan-approval | 0 | 2026-12-13 |
 | F-712.3 | Dominant colour picker for outfit suggestions | BACKLOG | P1 | M | ui, ux, data, security | F-712.2 | plan-approval | 0 | 2026-12-13 |
+| F-1200 | Admin role from mmlabs Identity | BACKLOG | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
+| F-1202 | Admin audit log | BACKLOG | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
+| F-1201.1 | AI settings store and API | BACKLOG | P1 | M | security, db, architecture | F-1200, F-1202 | plan-approval | 0 | 2026-12-13 |
+| F-1201.2 | AI settings screen | BACKLOG | P1 | S | ui, ux | F-1201.1 | none | 0 | 2026-12-13 |
+| F-1201.3 | Characters admin screen | BACKLOG | P1 | S | ui, ux | F-1200 | none | 0 | 2026-12-13 |
+| F-1203.1 | Admin user list API | BACKLOG | P1 | M | security, db, architecture, data | F-1202 | plan-approval | 0 | 2026-12-13 |
+| F-1203.2 | Admin user list screen | BACKLOG | P1 | S | ui, ux | F-1203.1 | none | 0 | 2026-12-13 |
+| F-1204.1 | Account deletion engine | BACKLOG | P2 | M | security, db, architecture | F-1202, F-1203.1 | plan-approval | 0 | 2026-12-13 |
+| F-1204.2 | Admin delete-user flow | BACKLOG | P2 | S | security, ui | F-1204.1 | plan-approval | 0 | 2026-12-13 |

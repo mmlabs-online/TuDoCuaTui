@@ -19,7 +19,7 @@ Users can pick up to 3 dominant colours, and the suggested outfits try to featur
 
 ## Scope reference
 - `docs/feature-list.md` F-712 (F-712.3).
-- `work/decisions.md` D60 (7).
+- `work/decisions.md` D62 (7).
 
 ## Scope
 - Colour chips next to the occasion picker in the outfits modal; 0–3 selectable; default none ("Tự do").
@@ -34,7 +34,7 @@ Users can pick up to 3 dominant colours, and the suggested outfits try to featur
 - Rule-based suggestions apply the same soft preference.
 
 ## Out of scope
-- Colour tone presets (trung tính, pastel, nổi bật…): not chosen (D60).
+- Colour tone presets (trung tính, pastel, nổi bật…): not chosen (D62).
 - Free-text colours.
 
 ## Acceptance criteria

@@ -1,0 +1,53 @@
+# F-1201.1: AI settings store and API
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P1 |
+| Size | M |
+| Areas | security, db, architecture |
+| Gate | plan-approval |
+| Depends on | F-1200, F-1202 |
+| Needs Ming | — |
+| Attempts | 0 |
+| Created | 2026-12-13 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+Let admins change credit prices, the monthly spend cap and the try-on switch without a release.
+
+## Scope reference
+`docs/feature-list.md` E12 → F-1201.1; D53, D59(5), D61 (OQ-24, OQ-25, OQ-28, OQ-35, OQ-36).
+
+## Scope
+- One app-wide settings row (new migration, narrow access path) with price per action, monthly cap and try-on switch; defaults equal today's constants.
+- Admin `GET`/`PUT`; raising the cap is owner-only (OQ-36).
+- Reserve, spend and render paths read the settings with a short TTL; DB read failure fails closed.
+
+## Out of scope
+- Provider/model switching (OQ-24).
+- Editing the model price table.
+- The settings screen (F-1201.2).
+
+## Acceptance criteria
+- [ ] Non-admins get 403; raising the cap as a non-owner admin gets 403 (tests).
+- [ ] A price change applies to reservations made after it; an open reservation commits or refunds at its reserved amount (DB test).
+- [ ] Try-on off: the render route answers a distinct error with no provider call and no reservation; existing renders stay viewable at 0 credits; photo fill and suggestions unaffected (tests).
+- [ ] The cap is between $0 and the $20 hard ceiling in server config; prices are whole numbers 0–100 (tests); lowering the cap below this month's spend turns AI off at once.
+- [ ] `GET /api/ai/credits` reflects new prices and try-on state within the TTL (test).
+- [ ] Every change writes an audit entry with old and new values (test).
+
+## Technical notes
+- Files / notes: `server/ai/creditMath.js` (`CREDIT_PRICES`), `server/ai/spendPrices.js` (`MONTHLY_CAP_MICRO_USD`), render route, credits route, `server/db.js`. Unpriced models stay refused (D53).
+- Privacy boundary of E12 applies (no photo, render or item contents in admin responses).
+
+## Test plan
+- Unit/DB: one test per acceptance criterion above.
+- Manual: admin screen at 390px and dark mode where UI changes.
+
+## Notes / answers from Ming
+Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
+
+## Handoff
+- 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.

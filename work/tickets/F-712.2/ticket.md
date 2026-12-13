@@ -20,7 +20,7 @@ working when that provider fails by falling back to the other one.
 
 ## Scope reference
 - `docs/feature-list.md` F-712 (F-712.2).
-- `work/decisions.md` D60 (3)–(6); amends D52 ("Gemini for text by default") for suggestions only; credit price under D53.
+- `work/decisions.md` D62 (3)–(6); amends D52 ("Gemini for text by default") for suggestions only; credit price under D53.
 
 ## Scope
 - Env var `TUDO_SUGGEST_PROVIDER` = `claude` | `gemini` (default `claude`). The other provider is the fallback.
@@ -41,7 +41,7 @@ working when that provider fails by falling back to the other one.
 - Logs add `provider` and `fallback` (fixed fields only).
 
 ## Out of scope
-- Admin UI for the provider choice (env var only, D60).
+- Admin UI for the provider choice (env var only, D62).
 - Per-user model choice.
 - Changing the photo-fill provider.
 
@@ -61,6 +61,7 @@ working when that provider fails by falling back to the other one.
 - `KIND_TARGET.suggest` is a single target today; the plan decides how `runPaidCall` handles a second provider call
   inside one credit op (idempotency replay must still return the stored result).
 - The same-day cache key is unchanged (no provider in the key).
+- Overlap with F-1201.1 (admin-editable credit prices, D61): both touch `CREDIT_PRICES` in `server/ai/creditMath.js`. Here 3 is the default suggestion price; if F-1201.1 lands first, set the default there and keep the admin override. Provider switching stays out of the admin screen (OQ-24, D61); the env var is the only switch.
 - Release precondition (Ming, M-69): Claude shared key on a paid tier with no training on inputs (D54), Anthropic
   console spend cap, live Sonnet 5.5 price confirmed in `spendPrices.js`, env var set on the home server.
 - High path (`server/**`): plan approval; security review runs.
