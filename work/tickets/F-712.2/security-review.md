@@ -85,3 +85,36 @@ Verdict: **REWORK** — 1 🔴, 3 🟡, 5 💭. Read-only review; no shell, so `
 ### Follow-ups (out of scope)
 - Duplicate-version check in `server/migrator.js` (S5).
 - From attempt 1: code gate for D62(8); validate stored `colors` on write and restore; A12; A1.
+
+## Attempt 3
+
+**Verdict: PASS.** No 🔴. S4 resolved. S5 unchanged, non-blocking 🟡. Nothing new weakens the spend guard, RLS or key handling. Read-only review, no shell; check results quoted from `impl-log.md:102-106`.
+
+### 🟢 S4 resolved
+- `server/ai/spendPrices.test.ts:174,177,179`: name and material `"\u{1F455}".repeat(SUGGEST_LIMITS.*)` (60 four-byte code points); `:193` checks all 60 survive.
+- Longest value for every other input: occasion `di_choi` (`:187`, longest in `OCCASION_PROMPT`, `outfitSuggest.js:23-29`); weather all `false` (`:185`); category `accessory` (`outfitSuggest.js:32-41`); all colours and seasons (`:180-181`, allow-listed at `outfitSuggest.js:159-160,164,170`); all candidates avoided (`:186`).
+- No user text yields more bytes: `promptText` (`outfitSuggest.js:131-140`) strips C0/DEL; `"`/`\` escape to 2 bytes; U+2028 not escaped; valid UTF-8 from Postgres; cut after NFC.
+- `:196` asserts `inputTokens === needed`, `:195` ≤ 32,000.
+
+### 🟢 Ceiling 25,000 → 26,000 only makes the guard safer
+- `server/ai/spendPrices.js:26`; `estimateMicroUsd` (`:124-135`) reserves slightly more (pessimistic). Formula checked (`spendPrices.test.ts:220-232`). Guard `suggestOutfits.js:122-125` reads the same frozen constant, refuses before any reserve; missing ceiling = 0. No other hardcoded 25,000. Comment `spendPrices.js:18-19` matches.
+
+### 🟢 Test-only fixes weaken no security assertion
+- `server/migrator.db.test.ts:770` copies `AI_CONFIG_SUGGEST` back like `:756-769`; still asserts the `credit_ops` RLS error, rollback and `credit_ops:true:true` (`:771-775`).
+- `server/ai/creditsRoute.db.test.ts:150` expects `suggest: 3` (matches `creditMath.js:8`, AC3).
+- `server/isolation.db.test.ts:415` adds `suggestProvider: "gemini"` only; key header recording (`:402`) and isolation assertions (`:438-454`) unchanged.
+- None touch migrations, policies, grants, `appKeys`, `paidCall.js`, `claude.js`, `gemini.js`.
+
+### 🟢 Key handling unchanged (N1, N2 hold; R3 holds).
+
+### 🟡 S5 partly addressed (non-blocking)
+- Recorded in `work/tickets/F-712.2/plan.md:178`, but `work/tickets/F-1201.1/plan.md:296` still plans `20261213170000_ai_config_audit.sql` and `work/tickets/F-1201.4/ticket.md` does not mention it; migrator has no duplicate-version check (`server/migrator.js:44-90`).
+- Fix (paperwork on `main`): note on F-1201.4 that `20261213170000` is taken. Follow-up: duplicate-version check in `readMigrationFiles`.
+
+### 💭 Notes
+- M-75 (`work/ming-todo.md:371`) names `20261213170000` as a pre-deploy step.
+- A6 now ~26,000 in / 4,096 out per suggest call (`impl-log.md:96-97`).
+
+### Follow-ups (out of scope)
+- Duplicate-version check in `server/migrator.js` (S5).
+- From attempts 1–2: code gate for D62(8); validate stored `colors` on write and restore; A12; A1.
