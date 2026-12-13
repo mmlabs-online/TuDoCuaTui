@@ -284,7 +284,7 @@ Locked by Ming on 2026-11-21; open questions answered on 2026-11-22 and recorded
 |---|---|
 | Cached suggestion, or viewing an existing render | 0 |
 | AI photo fill | 1 |
-| New AI suggestion | 1 |
+| New AI suggestion | 3 (F-712.2, D62(5); stored in `ai_config.price_suggest`, set to 3 by migration `20261213170000`) |
 | Draw or redraw a try-on render | 13 (OQ-17 answered 2026-12-12; D53 priced a sticker at 10) |
 | Welcome grant | +300 |
 | Monthly grant (no rollover) | +60 |
@@ -329,11 +329,11 @@ The admin can adjust the grant numbers and add credits manually.
 - **F-707.4 Occasion UI:** occasion picker in the outfits modal; AI runs only on an explicit action.
 - **AC:**
   - Occasion is validated against the enum; free text is rejected with 400.
-  - At most 20 candidates reach the provider, enforced on the server (target about 15 to 20, down from 40).
+  - At most 20 candidates reach the provider, enforced on the server (target about 15 to 20, down from 40). F-712.2: 30.
   - The suggestion request contains no image data (test on the outgoing provider payload).
   - A repeat request on the same UTC+7 day with the same wardrobe fingerprint, occasion and weather bucket makes no provider call and costs 0 credits.
   - The fingerprint covers item ids and prompt metadata, not wear logs, so logging a wear does not spend a credit.
-  - The existing shuffle action is a new AI suggestion (1 credit) and replaces the cached result.
+  - The existing shuffle action is a new AI suggestion (3 credits) and replaces the cached result.
   - Changing weather or place never triggers a paid call by itself. Today the modal calls the AI automatically on these changes; this must be removed.
   - A client disconnect after dispatch does not waste the call: the result is stored and committed, and a retry with the same idempotency key gets it.
 
@@ -495,7 +495,7 @@ Each has a proposed default. None of these defaults is a decision until Ming con
 | Add credits manually to one account | Built | F-706.5 `/api/admin/credits/users/:userId/grants`, F-706.6.2 screen |
 | This month's spend against the cap | Built (read only) | F-706.5 `/api/admin/spend` |
 | Characters: generate the reference render | API built, **no admin screen** | F-711.3 `/api/admin/characters`, `/api/admin/characters/:id/generate`; ids and labels in `src/constants/characters.ts` and `server/ai/characters.js` |
-| Credit price per action | **Not built**: code constant `CREDIT_PRICES` in `server/ai/creditMath.js` (photo fill 1, suggestion 1, render 13; D53, D59(5)) | New: F-1201 |
+| Credit price per action | Price stored in `ai_config` (F-1201.1; photo fill 1, suggestion 3 via migration `20261213170000`, render 13); `CREDIT_PRICES` in `server/ai/creditMath.js` is the default/fallback (D53, D59(5), D62(5)). Admin screen: not built | New: F-1201 |
 | Spend cap amount | **Not built**: code constant `MONTHLY_CAP_MICRO_USD` ($20, D53) | New: F-1201 (OQ-25) |
 | Try-on on/off | **Not built** as a switch. Today try-on is off only when the OpenAI key is unset or the cap is reached | New: F-1201 |
 | Provider or model choice | **Not configurable**, by decision: text provider per D52, image model per D59(1); a model needs a priced row (D53) | Non-goal v1 (OQ-24) |

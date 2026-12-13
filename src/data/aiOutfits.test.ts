@@ -107,6 +107,18 @@ describe("createHttpAiOutfits", () => {
     expect(bodyOf(b.fetchFn)).toEqual({ ...bodyOf(a.fetchFn), occasion: "hen_ho" });
   });
 
+  it("body carries colors when given; no colors key when empty or absent", async () => {
+    const a = make(() => json({ outfits: [] }));
+    await a.client.suggest(INPUT);
+    expect(bodyOf(a.fetchFn)).not.toHaveProperty("colors");
+    const b = make(() => json({ outfits: [] }));
+    await b.client.suggest({ ...INPUT, colors: [] });
+    expect(bodyOf(b.fetchFn)).not.toHaveProperty("colors");
+    const c = make(() => json({ outfits: [] }));
+    await c.client.suggest({ ...INPUT, colors: ["navy", "trang"] });
+    expect(bodyOf(c.fetchFn)).toEqual({ ...bodyOf(a.fetchFn), colors: ["navy", "trang"] });
+  });
+
   it("adds the bearer token", async () => {
     const { fetchFn, client } = make(() => json({ outfits: [] }), { getToken: async () => "t1" });
     await client.suggest(INPUT);

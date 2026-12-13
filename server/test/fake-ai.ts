@@ -5,7 +5,7 @@ export const SHARED_KEY = "AIza-SHARED-SENTINEL-0123456789abcdef";
 
 const PRICES: Record<string, number> = {
   photo_fill: 1,
-  suggest: 1,
+  suggest: 3,
   sticker: 10,
   outfit_render: 13,
 };
@@ -15,6 +15,8 @@ export function fakeAppKeys(
     key?: string | null;
     unreadable?: boolean;
     has?: boolean | Record<string, boolean>;
+    /** Per provider (F-712.2): a key, null (not_configured) or "unreadable"; a provider not listed uses `key`. */
+    keys?: Record<string, string | null | "unreadable">;
   } = {},
 ) {
   const calls: string[] = [];
@@ -29,6 +31,10 @@ export function fakeAppKeys(
     },
     async open(provider: string) {
       calls.push(provider);
+      const per = opts.keys && Object.hasOwn(opts.keys, provider) ? opts.keys[provider] : undefined;
+      if (per === "unreadable") return { ok: false as const, status: 409, code: "key_unreadable" };
+      if (per === null) return { ok: false as const, status: 409, code: "not_configured" };
+      if (typeof per === "string") return { ok: true as const, key: per };
       if (opts.unreadable) return { ok: false as const, status: 409, code: "key_unreadable" };
       const key = opts.key === undefined ? SHARED_KEY : opts.key;
       if (key === null) return { ok: false as const, status: 409, code: "not_configured" };
@@ -59,6 +65,7 @@ export function fakeCredits(
   } = {},
 ) {
   const ops = new Map<string, FakeOp>();
+  const paid = new Map<string, number>();
   const log: string[] = [];
   const state = { balance: opts.balance ?? 10, lastPrice: undefined as number | undefined };
   const key = (u: string, k: string) => `${u}:${k}`;
@@ -97,6 +104,7 @@ export function fakeCredits(
         };
       }
       state.balance -= price;
+      paid.set(key(userId, opKey), price);
       const op: FakeOp = {
         opKey,
         kind,
@@ -130,14 +138,20 @@ export function fakeCredits(
       if (op.state !== "reserved") return { status: "noop" as const, op };
       op.state = "refunded";
       op.errorCode = data.errorCode ?? null;
-      state.balance += PRICES[op.kind];
+      state.balance += paid.get(key(userId, opKey)) ?? PRICES[op.kind];
       return { status: "refunded" as const, op };
     },
   };
 }
 
 export function fakeSpend(
-  opts: { cap?: boolean; unpriced?: boolean; capReached?: boolean | Record<string, boolean> } = {},
+  opts: {
+    cap?: boolean;
+    unpriced?: boolean;
+    capReached?: boolean | Record<string, boolean>;
+    /** Answer cap_reached on the Nth reserve only (F-712.2). */
+    capOn?: number;
+  } = {},
 ) {
   const state = {
     cap: opts.cap ?? false,
@@ -160,7 +174,7 @@ export function fakeSpend(
     async reserve(p: { provider: string; model: string; kind: string }) {
       reserves.push(p);
       if (state.unpriced) return { status: "unpriced" as const };
-      if (state.cap) {
+      if (state.cap || opts.capOn === reserves.length) {
         return {
           status: "cap_reached" as const,
           spentMicroUsd: 0,

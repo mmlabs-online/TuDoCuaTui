@@ -2,10 +2,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { importKek } from "./crypto.js";
-import { SHARED_TEXT } from "./shared.js";
+import { SUGGEST_MODELS } from "./shared.js";
+import { CLAUDE_MESSAGES_URL } from "./claude.js";
+import { GEMINI_BASE } from "./gemini.js";
 import type { AiStore } from "./store.js";
 import { fixedAuth, headerAuth, OWNER_A, OWNER_B, OWNER_C } from "../test/auth.js";
 import { fakeAiConfig } from "../test/aiConfig.js";
@@ -22,6 +24,24 @@ import { SUGGEST_CATEGORIES } from "./outfitSuggest.js";
 
 const URL_ = "/api/ai/suggest-outfits";
 const JSON_H = { "Content-Type": "application/json" };
+// Lets one test lower the suggest input ceiling to prove the runtime guard; null = the real value.
+const ceilingOverride = vi.hoisted(() => ({ value: null as number | null }));
+vi.mock("./spendPrices.js", async (orig) => {
+  const real = await orig<typeof import("./spendPrices.js")>();
+  return {
+    ...real,
+    KIND_CEILINGS: {
+      ...real.KIND_CEILINGS,
+      suggest: {
+        ...real.KIND_CEILINGS.suggest,
+        get inputTokens() {
+          return ceilingOverride.value ?? real.KIND_CEILINGS.suggest!.inputTokens;
+        },
+      },
+    },
+  };
+});
+
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const NAME_SENTINEL = "Áo-TÊN-RIÊNG-123";
 const REASON = "Áo mới chưa mặc, hợp trời lạnh";
@@ -69,6 +89,13 @@ const geminiAnswer = (input: unknown) =>
       candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(input) }] } }],
     }),
   );
+const claudeAnswer = (input: unknown) =>
+  new Response(
+    JSON.stringify({
+      stop_reason: "tool_use",
+      content: [{ type: "tool_use", name: "suggest_outfits", input }],
+    }),
+  );
 const GOOD = { outfits: [{ items: ["i1", "i2"], reason: REASON }] };
 
 type Fetch = (url: string, init: RequestInit) => Response | Promise<Response>;
@@ -91,6 +118,9 @@ async function start(
     storedModel?: string;
     appKeys?: Parameters<typeof fakeAppKeys>[0];
     suggestCache?: Parameters<typeof fakeSuggestCache>[0];
+    suggestProvider?: "claude" | "gemini";
+    capOn?: number;
+    omitProvider?: boolean;
   } = {},
 ) {
   const kek = await importKek(randomBytes(32).toString("base64"));
@@ -111,12 +141,18 @@ async function start(
         : null;
     },
   } as unknown as AiStore;
-  const appKeys = fakeAppKeys(opts.appKeys);
+  // Default harness (provider gemini) has no Claude key, so a Gemini failure does not fall back and the
+  // Gemini-shaped fixtures below see one fetch (F-712.2, A10). Tests that pick a provider store both keys.
+  const appKeys = fakeAppKeys(
+    opts.suggestProvider || opts.omitProvider
+      ? opts.appKeys
+      : { keys: { claude: null }, ...opts.appKeys },
+  );
   const credits = fakeCredits({
     balance: opts.balance ?? 1000,
     welcomePending: opts.welcomePending,
   });
-  const spend = fakeSpend({ cap: opts.cap });
+  const spend = fakeSpend({ cap: opts.cap, capOn: opts.capOn });
   const suggestCache = fakeSuggestCache(opts.suggestCache);
   const fetchFn = (async (url: string, init: RequestInit) => {
     state.fetches.push({ url, init });
@@ -149,6 +185,8 @@ async function start(
           ? null
           : {
               kek,
+              // The default stays gemini so the Gemini-shaped fixtures below keep passing (F-712.2, A10).
+              suggestProvider: opts.omitProvider ? undefined : (opts.suggestProvider ?? "gemini"),
               store,
               appKeys: appKeys as never,
               credits: credits as never,
@@ -213,13 +251,13 @@ describe("shared key and credits", () => {
     const s = await start({ storedModel: "gemini-2.5-pro" });
     const res = await post(s.base);
     expect(res.status).toBe(200);
-    expect(s.state.fetches[0].url).toContain("gemini-3.5-flash-lite:generateContent");
+    expect(s.state.fetches[0].url).toContain("gemini-3.8-flash:generateContent");
     expect(s.spend.reserves).toEqual([
-      { provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" },
+      { provider: "gemini", model: SUGGEST_MODELS.gemini, kind: "suggest" },
     ]);
   });
 
-  it("shared key: reserves suggest (1 credit) and commits; outfits use the candidates' real ids", async () => {
+  it("shared key: reserves suggest (3 credits) and commits; outfits use the candidates' real ids", async () => {
     const s = await start();
     const res = await post(s.base);
     expect(res.status).toBe(200);
@@ -228,7 +266,7 @@ describe("shared key and credits", () => {
       outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }],
     });
     expect(s.state.fetches).toHaveLength(1);
-    expect(s.state.fetches[0].url).toContain("gemini-3.5-flash-lite:generateContent");
+    expect(s.state.fetches[0].url).toContain("gemini-3.8-flash:generateContent");
     expect((s.state.fetches[0].init.headers as Record<string, string>)["x-goog-api-key"]).toBe(
       SHARED_KEY,
     );
@@ -237,10 +275,25 @@ describe("shared key and credits", () => {
     expect(sent).not.toContain(uid(1));
     expect(sent).not.toContain("inline_data");
     expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
-    expect(s.credits.state.balance).toBe(999);
+    expect(s.credits.state.balance).toBe(997);
     expect(s.spend.reserves).toEqual([
-      { provider: "gemini", model: SHARED_TEXT.model, kind: "suggest" },
+      { provider: "gemini", model: SUGGEST_MODELS.gemini, kind: "suggest" },
     ]);
+  });
+
+  it("prompt larger than the suggest input ceiling -> 503 server_misconfigured, no reserve, no spend, no provider call", async () => {
+    const s = await start();
+    ceilingOverride.value = 1_500;
+    try {
+      const res = await post(s.base);
+      expect(res.status).toBe(503);
+      expect(await err(res)).toBe("server_misconfigured");
+    } finally {
+      ceilingOverride.value = null;
+    }
+    expect(s.state.fetches).toHaveLength(0);
+    expect(s.credits.log).toEqual([]);
+    expect(s.spend.reserves).toEqual([]);
   });
 
   it("an alias outside the sent set is dropped; an outfit that breaks the rules is dropped", async () => {
@@ -293,14 +346,14 @@ describe("shared key and credits", () => {
     expect(a.state.fetches.length + b.state.fetches.length).toBe(0);
   });
 
-  it("replay same key + same body -> stored outfits, one call, one credit; other body -> 400", async () => {
+  it("replay same key + same body -> stored outfits, one call, 3 credits; other body -> 400", async () => {
     const s = await start();
     const a = await post(s.base, BODY, {}, "op-1");
     const first = await a.json();
     const b = await post(s.base, BODY, {}, "op-1");
     expect([b.status, await b.json()]).toEqual([200, first]);
     expect(s.state.fetches).toHaveLength(1);
-    expect(s.credits.state.balance).toBe(999);
+    expect(s.credits.state.balance).toBe(997);
     const c = await post(s.base, { ...BODY, season: "summer" }, {}, "op-1");
     expect([c.status, await err(c)]).toEqual([400, "bad_request"]);
     expect(s.state.fetches).toHaveLength(1);
@@ -322,13 +375,13 @@ describe("shared key and credits", () => {
     }
   });
 
-  it("occasion is accepted, appears in the sent prompt, and costs 1 credit", async () => {
+  it("occasion is accepted, appears in the sent prompt, and costs 3 credits", async () => {
     const s = await start();
     const res = await post(s.base, { ...BODY, occasion: "du_tiec" });
     expect(res.status).toBe(200);
     expect(String(s.state.fetches[0].init.body)).toContain("Occasion: party (du_tiec)");
     expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
-    expect(s.credits.state.balance).toBe(999);
+    expect(s.credits.state.balance).toBe(997);
   });
 
   it("replay same key with a different occasion -> 400; same occasion -> stored result, one call", async () => {
@@ -340,6 +393,46 @@ describe("shared key and credits", () => {
     expect([b.status, await b.json()]).toEqual([200, first]);
     expect(s.state.fetches).toHaveLength(1);
     const c = await post(s.base, { ...BODY, occasion: "di_choi" }, {}, "op-occ");
+    expect([c.status, await err(c)]).toEqual([400, "bad_request"]);
+    expect(s.state.fetches).toHaveLength(1);
+  });
+
+  it("colors: invalid body -> 400 before any reserve", async () => {
+    const s = await start();
+    const cases: unknown[] = [
+      [],
+      ["hoatiet"],
+      ["den", "trang", "xam", "kem"],
+      "navy",
+      ["Navy"],
+      [5],
+    ];
+    for (const colors of cases) {
+      const res = await post(s.base, { ...BODY, colors });
+      expect([res.status, await err(res)]).toEqual([400, "bad_request"]);
+    }
+    expect(s.state.fetches).toHaveLength(0);
+    expect(s.state.queries).toHaveLength(0);
+    expect(s.credits.log).toEqual([]);
+  });
+
+  it("colors appear in the sent prompt; no colors -> no colour line", async () => {
+    const s = await start();
+    expect((await post(s.base, { ...BODY, colors: ["trang", "navy"] })).status).toBe(200);
+    expect(String(s.state.fetches[0].init.body)).toContain("Preferred colors (soft): navy, trang.");
+    const s2 = await start();
+    expect((await post(s2.base)).status).toBe(200);
+    expect(String(s2.state.fetches[0].init.body)).not.toContain("Preferred colors");
+  });
+
+  it("replay same key with different colours -> 400; same colours (other order) -> stored result, one call", async () => {
+    const s = await start();
+    const a = await post(s.base, { ...BODY, colors: ["navy", "trang"] }, {}, "op-col");
+    const first = await a.json();
+    const b = await post(s.base, { ...BODY, colors: ["trang", "navy"] }, {}, "op-col");
+    expect([b.status, await b.json()]).toEqual([200, first]);
+    expect(s.state.fetches).toHaveLength(1);
+    const c = await post(s.base, { ...BODY, colors: ["navy"] }, {}, "op-col");
     expect([c.status, await err(c)]).toEqual([400, "bad_request"]);
     expect(s.state.fetches).toHaveLength(1);
   });
@@ -407,22 +500,22 @@ describe("candidates", () => {
     expect(params).toEqual([OWNER_A, BODY.candidateIds, SUGGEST_CATEGORIES]);
   });
 
-  it("21 candidate ids -> 400 before any DB query or reserve; 20 -> 200 with aliases i1..i20 and no i21", async () => {
-    const wardrobe = Array.from({ length: 20 }, (_, i) =>
+  it("31 candidate ids -> 400 before any DB query or reserve; 30 -> 200 with aliases i1..i30 and no i31", async () => {
+    const wardrobe = Array.from({ length: 30 }, (_, i) =>
       row(i + 1, i % 2 === 0 ? "top" : "bottom"),
     );
     const s = await start({ wardrobe });
     const ids = (n: number) => Array.from({ length: n }, (_, i) => uid(i + 1));
-    const over = await post(s.base, { ...BODY, candidateIds: ids(21) });
+    const over = await post(s.base, { ...BODY, candidateIds: ids(31) });
     expect([over.status, await err(over)]).toEqual([400, "bad_request"]);
     expect(s.state.queries).toHaveLength(0);
     expect(s.credits.log).toEqual([]);
     expect(s.state.fetches).toHaveLength(0);
-    const ok = await post(s.base, { ...BODY, candidateIds: ids(20) });
+    const ok = await post(s.base, { ...BODY, candidateIds: ids(30) });
     expect(ok.status).toBe(200);
     const sent = String(s.state.fetches[0].init.body);
     expect(sent).toContain('\\"alias\\":\\"i20\\"');
-    expect(sent).not.toContain("i21");
+    expect(sent).not.toContain("i31");
   });
 
   it("ids the DB does not return never reach the prompt", async () => {
@@ -665,7 +758,15 @@ describe("secrets and logs", () => {
     const entries = s.logs.filter((l) => l.event === "ai_suggest");
     expect(entries).toHaveLength(2);
     for (const l of entries) {
-      expect(Object.keys(l).sort()).toEqual(["code", "event", "id", "ms"]);
+      expect(Object.keys(l).sort()).toEqual([
+        "code",
+        "event",
+        "fallback",
+        "id",
+        "ms",
+        "primaryCode",
+        "provider",
+      ]);
       expect(typeof l.ms).toBe("number");
     }
     expect(entries.map((l) => l.code)).toEqual(["ok", "bad_request"]);
@@ -685,7 +786,7 @@ describe("same-day cache", () => {
     expect([b.status, await b.json()]).toEqual([200, first]);
     expect(s.state.fetches).toHaveLength(1);
     expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
-    expect(s.credits.state.balance).toBe(999);
+    expect(s.credits.state.balance).toBe(997);
     expect(s.spend.reserves).toHaveLength(1);
     expect(s.logs.some((l) => l.event === "ai_suggest" && l.cache === "hit")).toBe(true);
   });
@@ -720,7 +821,22 @@ describe("same-day cache", () => {
     s.wardrobe[0].name = "Tên mới";
     await post(s.base);
     expect(s.state.fetches).toHaveLength(6);
-    expect(s.credits.state.balance).toBe(994);
+    expect(s.credits.state.balance).toBe(982);
+  });
+
+  it("cache: different colours miss and pay; same colours in another order hit; no colours vs colours miss", async () => {
+    const s = await start();
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(1);
+    await post(s.base, { ...BODY, colors: ["navy", "trang"] });
+    expect(s.state.fetches).toHaveLength(2);
+    await post(s.base, { ...BODY, colors: ["trang", "navy"] });
+    expect(s.state.fetches).toHaveLength(2);
+    await post(s.base, { ...BODY, colors: ["navy"] });
+    expect(s.state.fetches).toHaveLength(3);
+    await post(s.base);
+    expect(s.state.fetches).toHaveLength(3);
+    expect(s.credits.state.balance).toBe(991);
   });
 
   it("logging a wear (wear_count / last_worn change) between two requests is still a hit", async () => {
@@ -730,10 +846,10 @@ describe("same-day cache", () => {
     s.wardrobe[0].last_worn = "2026-11-18";
     await post(s.base);
     expect(s.state.fetches).toHaveLength(1);
-    expect(s.credits.state.balance).toBe(999);
+    expect(s.credits.state.balance).toBe(997);
   });
 
-  it("shuffle (non-empty avoidIds) bypasses a cached row, pays 1 credit, and the next normal request returns the shuffle result", async () => {
+  it("shuffle (non-empty avoidIds) bypasses a cached row, pays 3 credits, and the next normal request returns the shuffle result", async () => {
     let n = 0;
     const s = await start({ fetch: () => geminiAnswer(n++ === 0 ? GOOD : SECOND) });
     await post(s.base);
@@ -741,7 +857,7 @@ describe("same-day cache", () => {
     const body = { outfits: [{ itemIds: [uid(3), uid(4)], reason: "Bản đổi" }] };
     expect(await shuffled.json()).toEqual(body);
     expect(s.state.fetches).toHaveLength(2);
-    expect(s.credits.state.balance).toBe(998);
+    expect(s.credits.state.balance).toBe(994);
     const next = await post(s.base);
     expect(await next.json()).toEqual(body);
     expect(s.state.fetches).toHaveLength(2);
@@ -819,7 +935,7 @@ describe("same-day cache", () => {
       { outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }] },
     ]);
     expect(s.state.fetches).toHaveLength(1);
-    expect(s.credits.state.balance).toBe(999);
+    expect(s.credits.state.balance).toBe(997);
   });
 
   it("cache write fails: 200, same-key retry served by the credit replay; logs carry no reason text or key", async () => {
@@ -844,5 +960,183 @@ describe("same-day cache", () => {
     expect(res.status).toBe(200);
     expect(s.state.fetches).toHaveLength(1);
     expect(JSON.stringify(s.logs)).toContain("suggest_cache_read_failed");
+  });
+});
+
+describe("provider switch and fallback (F-712.2)", () => {
+  const byUrl =
+    (claude: () => Response, gemini: () => Response): Fetch =>
+    (url) =>
+      url === CLAUDE_MESSAGES_URL ? claude() : gemini();
+  const status = (n: number) => () => new Response("{}", { status: n });
+  const okClaude = () => claudeAnswer(GOOD);
+  const okGemini = () => geminiAnswer(GOOD);
+  const FIELDS = ["code", "event", "fallback", "id", "ms", "primaryCode", "provider"];
+  const lastLog = (s: Awaited<ReturnType<typeof start>>) =>
+    s.logs.filter((l) => l.event === "ai_suggest").at(-1)!;
+
+  it("provider claude: one fetch to CLAUDE_MESSAGES_URL, model claude-sonnet-5-5, max_tokens 2048, x-api-key only", async () => {
+    const s = await start({ suggestProvider: "claude", fetch: byUrl(okClaude, okGemini) });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(s.state.fetches).toHaveLength(1);
+    const { url, init } = s.state.fetches[0];
+    expect(url).toBe(CLAUDE_MESSAGES_URL);
+    const body = JSON.parse(String(init.body));
+    expect(body.model).toBe("claude-sonnet-5-5");
+    expect(body.max_tokens).toBe(2048);
+    expect(init.headers).toMatchObject({ "x-api-key": SHARED_KEY });
+    expect(String(init.body)).not.toContain(SHARED_KEY);
+    expect(s.spend.reserves).toEqual([
+      { provider: "claude", model: "claude-sonnet-5-5", kind: "suggest" },
+    ]);
+    expect(s.credits.state.balance).toBe(997);
+    expect(lastLog(s)).toMatchObject({ provider: "claude", fallback: false, primaryCode: null });
+  });
+
+  it("provider gemini: one fetch to the gemini-3.8-flash endpoint, thinkingLevel low", async () => {
+    const s = await start({ suggestProvider: "gemini", fetch: byUrl(okClaude, okGemini) });
+    expect((await post(s.base)).status).toBe(200);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.state.fetches[0].url).toBe(GEMINI_BASE + "gemini-3.8-flash:generateContent");
+    expect(String(s.state.fetches[0].init.body)).toContain('"thinkingLevel":"low"');
+    expect(lastLog(s)).toMatchObject({ provider: "gemini", fallback: false, primaryCode: null });
+  });
+
+  it("ai without suggestProvider -> claude", async () => {
+    const s = await start({ omitProvider: true, fetch: byUrl(okClaude, okGemini) });
+    expect((await post(s.base)).status).toBe(200);
+    expect(s.state.fetches.map((f) => f.url)).toEqual([CLAUDE_MESSAGES_URL]);
+  });
+
+  it("claude 503 -> gemini answers: 200, two fetches, one commit, balance 997, fallback logged", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      fetch: byUrl(status(503), okGemini),
+    });
+    const res = await post(s.base);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ outfits: [{ itemIds: [uid(1), uid(2)], reason: REASON }] });
+    expect(s.state.fetches.map((f) => f.url)).toEqual([
+      CLAUDE_MESSAGES_URL,
+      GEMINI_BASE + "gemini-3.8-flash:generateContent",
+    ]);
+    expect(s.credits.log).toEqual(["reserve:suggest", "commit"]);
+    expect(s.credits.state.balance).toBe(997);
+    expect(s.spend.reserves.map((r) => r.provider)).toEqual(["claude", "gemini"]);
+    expect(s.spend.settles.map((x) => x.outcome)).toEqual(["provider_unavailable", "ok"]);
+    expect(lastLog(s)).toMatchObject({
+      code: "ok",
+      provider: "gemini",
+      fallback: true,
+      primaryCode: "provider_unavailable",
+    });
+  });
+
+  it("claude answer fails validateSuggestions -> gemini called once", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      fetch: byUrl(
+        () => claudeAnswer({ outfits: [{ items: ["i1", "i9"], reason: "x" }] }),
+        okGemini,
+      ),
+    });
+    expect((await post(s.base)).status).toBe(200);
+    expect(s.state.fetches).toHaveLength(2);
+    expect(lastLog(s)).toMatchObject({ provider: "gemini", primaryCode: "provider_bad_response" });
+  });
+
+  it("both fail: 502, balance unchanged, same-key replay answers the last code with no fetch", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      fetch: byUrl(status(503), status(429)),
+    });
+    const key = randomUUID();
+    const res = await post(s.base, BODY, {}, key);
+    expect([res.status, await err(res)]).toEqual([429, "provider_rate_limited"]);
+    expect(s.state.fetches).toHaveLength(2);
+    expect(s.credits.state.balance).toBe(1000);
+    expect(s.credits.log).toEqual(["reserve:suggest", "refund"]);
+    expect(lastLog(s)).toMatchObject({ provider: "gemini", fallback: true });
+    const again = await post(s.base, BODY, {}, key);
+    expect(await err(again)).toBe("provider_rate_limited");
+    expect(s.state.fetches).toHaveLength(2);
+  });
+
+  it("claude 401 (invalid_key) -> no gemini call, refund", async () => {
+    const s = await start({ suggestProvider: "claude", fetch: byUrl(status(401), okGemini) });
+    const res = await post(s.base);
+    expect(await err(res)).toBe("invalid_key");
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.credits.state.balance).toBe(1000);
+  });
+
+  it("no claude key, gemini key -> one gemini fetch, fallback:true, primaryCode not_configured", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      appKeys: { keys: { claude: null } },
+      fetch: byUrl(okClaude, okGemini),
+    });
+    expect((await post(s.base)).status).toBe(200);
+    expect(s.state.fetches).toHaveLength(1);
+    expect(s.state.fetches[0].url).toContain("gemini-3.8-flash");
+    expect(s.spend.reserves.map((r) => r.provider)).toEqual(["gemini"]);
+    expect(lastLog(s)).toMatchObject({
+      provider: "gemini",
+      fallback: true,
+      primaryCode: "not_configured",
+    });
+  });
+
+  it("replay of a committed fallback op returns the stored outfits, no fetch", async () => {
+    const s = await start({ suggestProvider: "claude", fetch: byUrl(status(503), okGemini) });
+    const key = randomUUID();
+    const first = await post(s.base, BODY, {}, key);
+    const body = await first.json();
+    const again = await post(s.base, BODY, {}, key);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(body);
+    expect(s.state.fetches).toHaveLength(2);
+    expect(s.credits.state.balance).toBe(997);
+  });
+
+  it("30 candidates + 40 avoid ids fit in 8192 bytes", async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => uid(i + 1));
+    const avoid = Array.from({ length: 40 }, (_, i) => uid(i + 101));
+    const body = { ...BODY, candidateIds: ids, avoidIds: avoid, occasion: "di_lam" };
+    expect(Buffer.byteLength(JSON.stringify(body))).toBeLessThan(8192);
+    const s = await start();
+    expect((await post(s.base, body)).status).toBe(200);
+  });
+
+  it("ai_suggest log keys per path: exactly the fixed set; no key, names, reasons or result", async () => {
+    // primary ok
+    const a = await start({ suggestProvider: "claude", fetch: byUrl(okClaude, okGemini) });
+    await (await post(a.base)).text();
+    // fallback ok, then a replay of the same key, then a cache hit
+    const b = await start({ suggestProvider: "claude", fetch: byUrl(status(503), okGemini) });
+    const key = randomUUID();
+    await (await post(b.base, BODY, {}, key)).text();
+    await (await post(b.base, BODY, {}, key)).text();
+    await (await post(b.base)).text();
+    // both fail
+    const c = await start({ suggestProvider: "claude", fetch: byUrl(status(503), status(503)) });
+    await (await post(c.base)).text();
+    // missing primary key
+    const d = await start({
+      suggestProvider: "claude",
+      appKeys: { keys: { claude: null } },
+      fetch: byUrl(okClaude, okGemini),
+    });
+    await (await post(d.base)).text();
+    const all = [a, b, c, d].flatMap((s) => s.logs.filter((l) => l.event === "ai_suggest"));
+    expect(all.length).toBeGreaterThanOrEqual(6);
+    for (const l of all) {
+      const expected = l.cache ? [...FIELDS, "cache"].sort() : FIELDS;
+      expect(Object.keys(l).sort()).toEqual(expected);
+    }
+    expect(all.filter((l) => l.cache === "hit")).toHaveLength(2);
+    const text = JSON.stringify([a, b, c, d].flatMap((s) => s.logs));
+    for (const secret of [SHARED_KEY, NAME_SENTINEL, REASON]) expect(text).not.toContain(secret);
   });
 });

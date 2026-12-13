@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | — |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/154 |
 
 ## Goal
 Let admins read the audit log in the admin screen, latest first.
@@ -41,7 +41,18 @@ Let admins read the audit log in the admin screen, latest first.
 - One test per acceptance criterion.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-2). Ming: "duyệt hết, 3 câu theo mặc định, cho merge F-1202.2, F-1201.5, F-1201.2" — batch questions 1–3 answered with their defaults (see work/batches/2026-12-13-2.md).
+Merge approved (2026-12-13, batch 2026-12-13-2).
 Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the defaults, 2026-12-13).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from batch 2026-12-13-1.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 (planner×1, implementer×1 opus 53k, reviewer×1 opus 45k; batch 2026-12-13-2).
+- Done: admin audit screen (`listAudit`, `AuditSection`, summaries), PR #154. Reviewer PASS attempt 1.
+- In progress / next: CI, then agent merge (approved in batch).
+- Gotchas: parallel reviewers shared scratchpad log names; reviewers now write to per-ticket folders.
+
+### 2026-12-13 — claude — MERGED
+- Merged #154 (squash 91e0e82) under the batch merge rule.

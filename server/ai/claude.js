@@ -36,10 +36,19 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 /**
  * One forced tool-use call with the pinned URL, key header, size cap and abort handling. Returns the raw
  * (unsanitized) tool input. No retries, no logging, response text never returned.
- * @param {{ fetch: typeof globalThis.fetch, key: string, model: string, content: unknown[], tool: { name: string, description: string, input_schema: unknown }, signal?: AbortSignal, timeoutMs: number }} p
+ * @param {{ fetch: typeof globalThis.fetch, key: string, model: string, content: unknown[], tool: { name: string, description: string, input_schema: unknown }, signal?: AbortSignal, timeoutMs: number, maxTokens?: number }} p
  * @returns {Promise<{ ok: true, input: Record<string, unknown> } | { ok: false, code: ReturnType<typeof mapClaudeError> | "provider_bad_response" }>}
  */
-async function claudeToolCall({ fetch, key, model, content, tool, signal, timeoutMs }) {
+async function claudeToolCall({
+  fetch,
+  key,
+  model,
+  content,
+  tool,
+  signal,
+  timeoutMs,
+  maxTokens = 1024,
+}) {
   /** @type {Response | undefined} */
   let res;
   try {
@@ -52,7 +61,7 @@ async function claudeToolCall({ fetch, key, model, content, tool, signal, timeou
       },
       body: JSON.stringify({
         model,
-        max_tokens: 1024,
+        max_tokens: maxTokens,
         tools: [tool],
         tool_choice: { type: "tool", name: tool.name },
         messages: [{ role: "user", content }],
@@ -133,6 +142,7 @@ export function suggestWithClaude({
     model,
     signal,
     timeoutMs,
+    maxTokens: 2048,
     tool: {
       name: SUGGEST_TOOL_NAME,
       description: "Record the suggested outfits.",

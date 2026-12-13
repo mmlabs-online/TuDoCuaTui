@@ -343,7 +343,7 @@ describe("ImportPhotosTab AI", () => {
       capReached: false,
       costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
       provider: "claude" as const,
-      render: { provider: "openai" as const, capReached: false },
+      render: { provider: "openai" as const, capReached: false, enabled: true },
     }),
   };
   const tagger = { tag: vi.fn() };

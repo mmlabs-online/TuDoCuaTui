@@ -83,6 +83,20 @@ export interface AdminCharacterResult {
   updatedAt: string;
 }
 
+export interface AdminAuditEntry {
+  id: string;
+  createdAt: string;
+  actorUserId: string;
+  action: string;
+  targetUserId: string | null;
+  oldValue: Record<string, unknown> | null;
+  newValue: Record<string, unknown> | null;
+}
+export interface AdminAuditPage {
+  entries: AdminAuditEntry[];
+  nextBefore: string | null;
+}
+
 export interface AiAdminClient {
   me(): Promise<AdminMe>;
   listKeys(): Promise<AdminKeyInfo[]>;
@@ -101,12 +115,15 @@ export interface AiAdminClient {
   listCharacters(): Promise<AdminCharacter[]>;
   /** Generates or regenerates the reference render (a paid provider call). Sends no body. */
   generateCharacter(id: string): Promise<AdminCharacterResult>;
+  /** Latest first; pass the previous page's `nextBefore` to continue. */
+  listAudit(before?: string): Promise<AdminAuditPage>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const bad = () => new AiAdminError(200, "internal");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const AUDIT_ID_RE = /^[1-9][0-9]{0,17}$/;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 const toSettings = (j: unknown): AdminGrantSettings => {
@@ -284,6 +301,45 @@ export function createHttpAiAdmin(
       )
         throw bad();
       return { id, version: j.version, ready: true, updatedAt: j.updatedAt };
+    },
+    listAudit: async (before) => {
+      if (before !== undefined && (typeof before !== "string" || !AUDIT_ID_RE.test(before)))
+        throw new AiAdminError(400, "invalid_input");
+      const j = await call("GET", `/admin/audit${before === undefined ? "" : `?before=${before}`}`);
+      if (
+        !isObj(j) ||
+        !Array.isArray(j.entries) ||
+        (j.nextBefore !== null &&
+          !(typeof j.nextBefore === "string" && AUDIT_ID_RE.test(j.nextBefore)))
+      )
+        throw bad();
+      const values = (v: unknown) => {
+        if (v !== null && !isObj(v)) throw bad();
+        return v as Record<string, unknown> | null;
+      };
+      const entries = j.entries.map((e: unknown): AdminAuditEntry => {
+        if (
+          !isObj(e) ||
+          typeof e.id !== "string" ||
+          !AUDIT_ID_RE.test(e.id) ||
+          typeof e.createdAt !== "string" ||
+          Number.isNaN(Date.parse(e.createdAt)) ||
+          typeof e.actorUserId !== "string" ||
+          typeof e.action !== "string" ||
+          (e.targetUserId !== null && typeof e.targetUserId !== "string")
+        )
+          throw bad();
+        return {
+          id: e.id,
+          createdAt: e.createdAt,
+          actorUserId: e.actorUserId,
+          action: e.action,
+          targetUserId: e.targetUserId,
+          oldValue: values(e.oldValue),
+          newValue: values(e.newValue),
+        };
+      });
+      return { entries, nextBefore: j.nextBefore };
     },
   };
 }

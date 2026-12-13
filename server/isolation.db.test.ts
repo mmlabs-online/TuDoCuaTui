@@ -412,6 +412,7 @@ describe.skipIf(!dbAvailable)("isolation between two users (real Postgres)", () 
           ai: {
             kek,
             fetch: fakeFetch,
+            suggestProvider: "gemini",
             appKeys: fakeAppKeys() as never,
             credits: fakeCredits({ balance: 1000 }) as never,
             spend: fakeSpend() as never,
