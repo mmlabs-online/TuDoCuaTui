@@ -10,7 +10,14 @@ describe("admin copy", () => {
       expect(adminErrorMessage(code).length).toBeGreaterThan(0);
     }
     expect(adminErrorMessage("forbidden")).toBe(ADMIN_ERRORS.forbidden);
-    for (const code of ["invalid_input", "unknown_user", "grant_key_mismatch"] as const) {
+    for (const code of [
+      "invalid_input",
+      "unknown_user",
+      "grant_key_mismatch",
+      "conflict",
+      "photos_unavailable",
+      "character_store_failed",
+    ] as const) {
       expect(adminErrorMessage(code)).toBe(ADMIN_ERRORS[code]);
       expect(adminErrorMessage(code)).not.toBe(adminErrorMessage("internal"));
     }
