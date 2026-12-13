@@ -88,8 +88,9 @@ describe("App (UI)", () => {
       balance: { period: "2026-12", monthly: 3, lasting: 2, total: 5 },
       welcome: "approved",
       capReached: false,
-      costs: { photo_fill: 1, suggest: 1 },
+      costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
       provider: "gemini",
+      render: { provider: "openai", capReached: false },
     };
     // Only /api/ai/credits is stubbed for availability; /api/ai-settings is the old-key row only.
     const stubCredits = (credits: unknown) => {
@@ -826,8 +827,9 @@ describe("App (no sign-in)", () => {
                         balance: { period: "2026-12", monthly: 3, lasting: 2, total: 5 },
                         welcome: "approved",
                         capReached: false,
-                        costs: { photo_fill: 1, suggest: 1 },
+                        costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
                         provider: "gemini",
+                        render: { provider: "openai", capReached: false },
                       },
                     }
                   : url.endsWith("/locations")
