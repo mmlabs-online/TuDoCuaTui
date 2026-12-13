@@ -38,6 +38,7 @@ From a suggested outfit, let the user see it worn by their chosen character, kno
 - [ ] Works at 390px and in dark mode (R9); copy only in the feature's copy module (R6); no direct `fetch` in components (R1).
 
 ## Technical notes
+- Carry-over from the F-711.6 review (should-fix): make `image()` in `src/data/aiRender.ts` throw only `ApiError` (network failure → `ApiError(0, "network")`) so image errors never show as AI errors; add a test. Content-type check case-insensitive like `photoUrls.ts`.
 - No user photo reaches OpenAI until Ming meets D59(2) (a)–(d); the OpenAI shared key stays unset (A14).
 
 ## Test plan
