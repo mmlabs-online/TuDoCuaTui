@@ -60,6 +60,16 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
   listPending: vi.fn(async () => PENDING.map((a) => ({ ...a }))),
   approvePending: vi.fn(async () => ({ status: "approved" as const, amount: 300 })),
   addCredits: vi.fn(async (_u: string, amount: number) => ({ amount, replay: false })),
+  listCharacters: vi.fn(async () => [
+    { id: "nu", version: 1, ready: true, updatedAt: "2026-12-10T10:00:00Z" },
+    { id: "nam", version: null, ready: false, updatedAt: null },
+  ]),
+  generateCharacter: vi.fn(async () => ({
+    id: "nu",
+    version: 2,
+    ready: true as const,
+    updatedAt: "2026-12-13T00:00:00Z",
+  })),
   ...o,
 });
 async function open(client: AiAdminClient, { isOwner = true } = {}) {
@@ -97,6 +107,17 @@ describe("AdminModal sections", () => {
     expect(screen.getAllByText(adminErrorMessage("forbidden"))).toHaveLength(2);
     expect(screen.queryByRole("button", { name: COPY.retry })).toBeNull();
     expect(document.querySelector("[data-provider]")).toBeNull();
+  });
+});
+
+describe("AdminModal characters", () => {
+  it("renders the characters section for owner and for admin", async () => {
+    for (const isOwner of [true, false]) {
+      await open(fake(), { isOwner });
+      expect(section("admin-characters-title")).toBeTruthy();
+      expect(document.querySelector('[data-character-id="nam"]')).toBeTruthy();
+      cleanup();
+    }
   });
 });
 

@@ -205,4 +205,73 @@ describe("createHttpAiAdmin", () => {
       expect(await failure(client.addCredits(ID, 1, "k"))).toMatchObject({ status, code });
     }
   });
+
+  it("listCharacters parses ready and not-ready characters", async () => {
+    const characters = [
+      {
+        id: "nu",
+        version: 2,
+        ready: true,
+        promptVersion: "p",
+        generatedPromptVersion: "p",
+        updatedAt: "2026-12-10T10:00:00Z",
+      },
+      {
+        id: "nam",
+        version: null,
+        ready: false,
+        promptVersion: "p",
+        generatedPromptVersion: null,
+        updatedAt: null,
+      },
+    ];
+    const { fetchFn, client } = make(() => json({ characters }));
+    expect(await client.listCharacters()).toEqual([
+      { id: "nu", version: 2, ready: true, updatedAt: "2026-12-10T10:00:00Z" },
+      { id: "nam", version: null, ready: false, updatedAt: null },
+    ]);
+    expect(call(fetchFn)[0]).toBe("/api/admin/characters");
+  });
+
+  it("listCharacters rejects a bad body or field", async () => {
+    for (const body of [
+      {},
+      { characters: [{ id: "evil", version: null, ready: false, updatedAt: null }] },
+      { characters: [{ id: "nu", version: 1.5, ready: true, updatedAt: null }] },
+      { characters: [{ id: "nu", version: 1, ready: "yes", updatedAt: null }] },
+    ])
+      expect((await failure(make(() => json(body)).client.listCharacters())).code).toBe("internal");
+  });
+
+  it("generateCharacter POSTs the exact path with no body and no Content-Type", async () => {
+    const result = { id: "nam", version: 1, ready: true, updatedAt: "2026-12-13T03:00:00Z" };
+    const { fetchFn, client } = make(() => json(result));
+    expect(await client.generateCharacter("nam")).toEqual(result);
+    const [url, init] = call(fetchFn);
+    expect(url).toBe("/api/admin/characters/nam/generate");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+  });
+
+  it("generateCharacter rejects an unknown id before any request and a malformed result", async () => {
+    const { fetchFn, client } = make(() => json({ id: "nu", version: 1, ready: false }));
+    expect((await failure(client.generateCharacter("../x"))).code).toBe("invalid_input");
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect((await failure(client.generateCharacter("nu"))).code).toBe("internal");
+  });
+
+  it("maps character route errors to codes", async () => {
+    for (const [code, status] of [
+      ["conflict", 409],
+      ["ai_cap_reached", 503],
+      ["ai_busy", 503],
+      ["photos_unavailable", 503],
+      ["character_store_failed", 502],
+      ["forbidden", 403],
+    ] as const) {
+      const { client } = make(() => json({ error: { code } }, status));
+      expect(await failure(client.generateCharacter("nu"))).toMatchObject({ status, code });
+    }
+  });
 });
