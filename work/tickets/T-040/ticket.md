@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P2 |
 | Size | S |
 | Areas | data, security, ui |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-14T10:43:21Z |
 | PR | — |
 
 ## Goal
@@ -51,6 +51,7 @@ D64 (amends D59 and OQ-20), D59(4) (cache key and style version), OQ-22 (stale r
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) (M-82)
+- Plan approved (2026-12-14): Ming "duyệt plan T-040"; defaults A1–A8 accepted.
 - 2026-12-14: "Vẽ mọi phụ kiện" (chosen over keeping accessories out, or drawing bags only). Recorded as D64.
 
 ## Handoff
