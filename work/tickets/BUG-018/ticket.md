@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | REVIEW |
+| State | DONE |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -13,7 +13,7 @@
 | Introduced in | AI path: suspected d04238a (#162, 2026-12-14) added "add a bag or accessory when one suits" to the prompt; the server never enforced variety. Rule path: unknown (reuse fallback predates F-712). |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-14 |
 | Claimed by | claude@2026-12-14T06:48:41Z |
 | PR | — |
