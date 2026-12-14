@@ -216,7 +216,7 @@ export function buildSuggestPrompt(candidates, { season, weather, avoidIds, occa
     "- Shoes: pick shoes that suit the occasion and the weather.\n" +
     "- Climate: Vietnam is hot and humid; prefer light, breathable pieces when hot, add a layer only when cold, " +
     "and when rain=true avoid pieces that suffer in rain (high heels, suede, silk, satin; prefer flat shoes).\n" +
-    "- Variety: do not repeat a piece across outfits if another fits; add a bag or accessory when one suits.\n" +
+    "- Variety: do not repeat a piece across outfits if another fits. An accessory is optional: use each accessory in at most one outfit and leave it out rather than repeat it.\n" +
     `- Think through about 6 possible outfits, then return only the best ${SUGGEST_LIMITS.outfits}.\n` +
     `- For each outfit write one short reason in Vietnamese, at most ${SUGGEST_LIMITS.reason} characters, saying why the pieces go well together.\n` +
     "Color ids: den=black, trang=white, xam=gray, kem=cream, be=beige, nau=brown, navy=navy, do=red, hong=pink, cam=orange, vang=yellow, xanhla=green, reu=olive green, xanhduong=blue, tim=purple, hoatiet=patterned.\n" +
@@ -299,7 +299,7 @@ export function arrange(ids, categoryById) {
 }
 
 /**
- * The trusted check of the model's answer: only sent aliases, valid combinations, clean reasons, no duplicates.
+ * The trusted check of the model's answer: only sent aliases, valid combinations, clean reasons, no duplicates, no accessory repeated across outfits.
  * Anything else is dropped; when nothing survives the answer is a bad provider response.
  * @param {unknown} raw
  * @param {Record<string, string>} aliases alias -> real id, as sent
@@ -315,6 +315,8 @@ export function validateSuggestions(raw, aliases, categoryById, colorsById) {
   /** @type {{ itemIds: string[], reason: string }[]} */
   const out = [];
   const seen = new Set();
+  /** Accessories already used by a kept outfit: a later outfit loses them (BUG-018). */
+  const usedAccessories = new Set();
   for (const entry of list) {
     if (out.length >= SUGGEST_LIMITS.outfits) break;
     if (!isPlain(entry)) continue;
@@ -333,11 +335,15 @@ export function validateSuggestions(raw, aliases, categoryById, colorsById) {
     if (ids.length !== picked.length) continue;
     const ordered = arrange(ids, categoryById);
     if (!ordered) continue;
-    if (!passesStyleRules(ordered.map((id) => colorsById.get(id) ?? []))) continue;
-    const key = [...ordered].sort().join(",");
+    const kept = ordered.filter(
+      (id) => categoryById.get(id) !== "accessory" || !usedAccessories.has(id),
+    );
+    if (!passesStyleRules(kept.map((id) => colorsById.get(id) ?? []))) continue;
+    const key = [...kept].sort().join(",");
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ itemIds: ordered, reason });
+    for (const id of kept) if (categoryById.get(id) === "accessory") usedAccessories.add(id);
+    out.push({ itemIds: kept, reason });
   }
   return out.length === 0 ? bad : { ok: true, outfits: out };
 }

@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { hashJson } from "./paidCall.js";
 import {
   cacheOccasion,
   isUsableCached,
+  SUGGEST_CACHE_VERSION,
   suggestFingerprint,
   weatherBucket,
 } from "./suggestCache.js";
@@ -58,6 +60,22 @@ describe("suggestFingerprint", () => {
       [...ROWS, item("c")],
     ];
     for (const c of changes) expect(fp(c)).not.toBe(base);
+  });
+
+  it("BUG-018: cache version is 3 and a v2 fingerprint no longer matches", () => {
+    expect(SUGGEST_CACHE_VERSION).toBe(3);
+    const items = [...ROWS]
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .map((r) => ({
+        id: r.id,
+        category: r.category,
+        colors: r.colors,
+        seasons: r.seasons,
+        material: r.material,
+        name: r.name,
+      }));
+    expect(fp(ROWS)).not.toBe(hashJson({ v: 2, items }));
+    expect(fp(ROWS)).toBe(hashJson({ v: 3, items }));
   });
 
   it("colours change it, order does not, [] equals the old two-argument value", () => {

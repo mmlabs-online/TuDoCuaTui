@@ -693,6 +693,56 @@ describe("toAiOutfits", () => {
     expect(run2([o([dress.id])])).toHaveLength(1);
   });
 
+  it("BUG-018: an accessory shared by 3 outfits is kept only in the first", () => {
+    const acc = mk("Phụ kiện");
+    const d2 = mk("Đầm");
+    const d3 = mk("Đầm");
+    const got = toAiOutfits(
+      {
+        outfits: [
+          o([top.id, bottom.id, acc.id], "a"),
+          o([d2.id, acc.id], "b"),
+          o([d3.id, acc.id], "c"),
+        ],
+      },
+      [top, bottom, d2, d3, acc],
+    );
+    expect(got.map((x) => x.pieces.map((p) => p.id))).toEqual([
+      [top.id, bottom.id, acc.id],
+      [d2.id],
+      [d3.id],
+    ]);
+  });
+
+  it("BUG-018: outfits identical after stripping collapse; an accessory-only repeat is dropped", () => {
+    const acc = mk("Phụ kiện");
+    const got = toAiOutfits(
+      {
+        outfits: [
+          o([top.id, bottom.id, acc.id], "a"),
+          o([dress.id, acc.id], "b"),
+          o([dress.id], "c"),
+          o([acc.id], "d"),
+        ],
+      },
+      [...items, acc],
+    );
+    expect(got.map((x) => x.pieces.map((p) => p.id))).toEqual([
+      [top.id, bottom.id, acc.id],
+      [dress.id],
+    ]);
+  });
+
+  it("BUG-018: repeated shoes and outer are untouched", () => {
+    const outer = mk("Khoác");
+    const d2 = mk("Đầm");
+    const got = toAiOutfits(
+      { outfits: [o([top.id, bottom.id, outer.id, shoes.id]), o([d2.id, outer.id, shoes.id])] },
+      [...items, outer, d2],
+    );
+    expect(got.map((x) => x.pieces.length)).toEqual([4, 3]);
+  });
+
   it("drops an outfit whose reason is empty after cleaning; {outfits: []} -> []", () => {
     expect(run2([o([top.id], " ​‮ "), o([bottom.id], "ok")])).toHaveLength(1);
     expect(run2([])).toEqual([]);
@@ -840,6 +890,29 @@ describe("variety and rain (UX review)", () => {
       expect(shoes).toHaveLength(3);
       expect(new Set(shoes).size).toBe(3);
       expect(new Set(acc).size).toBe(3);
+    }
+  });
+
+  it("BUG-018: one accessory appears in at most one outfit (seeds 1-20, dry and rain)", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const items = [...many("Đầm", 3), mk("Phụ kiện")];
+      for (const weather of [undefined, RAIN]) {
+        const { outfits } = suggestOutfits(items, { now: JULY, seed, weather });
+        expect(outfits).toHaveLength(3);
+        expect(outfits.flatMap((o) => extras(o, "Phụ kiện")).length).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("BUG-018: a used accessory is not reused when the unused one breaks the style rules", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const plain = mk("Phụ kiện");
+      const patterned = mk("Phụ kiện", { colors: ["Hoạ tiết"] });
+      const items = [...many("Đầm", 3, { colors: ["Hoạ tiết"] }), plain, patterned];
+      const { outfits } = suggestOutfits(items, { now: JULY, seed });
+      const acc = outfits.flatMap((o) => extras(o, "Phụ kiện"));
+      expect(acc.filter((a) => a === plain.id).length).toBeLessThanOrEqual(1);
+      expect(acc).not.toContain(patterned.id);
     }
   });
 

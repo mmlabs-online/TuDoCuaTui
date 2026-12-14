@@ -6,8 +6,8 @@
 import { withUser } from "../db.js";
 import { hashJson } from "./paidCall.js";
 
-/** Bump to invalidate same-day rows after a prompt change. */
-export const SUGGEST_CACHE_VERSION = 2;
+/** Bump to invalidate same-day rows after a prompt change. 3: BUG-018 (accessory used once per round). */
+export const SUGGEST_CACHE_VERSION = 3;
 
 /** @param {string} season @param {{ cold: boolean, hot: boolean, rain: boolean }} weather */
 export const weatherBucket = (season, { cold, hot, rain }) =>
