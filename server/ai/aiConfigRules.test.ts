@@ -3,12 +3,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  aiConfigAuditValue,
   DEFAULT_AI_CONFIG,
   DEFAULT_CAP_MICRO_USD,
   HARD_CAP_CEILING_MICRO_USD,
   parseAiConfigRow,
   PRICE_MAX,
   PRICED_KINDS,
+  sameAiConfig,
+  toAiConfigView,
 } from "./aiConfigRules.js";
 import { CREDIT_PRICES } from "./creditMath.js";
 
@@ -81,5 +84,46 @@ describe("aiConfigRules", () => {
       expect(() => parseAiConfigRow(row(over)), JSON.stringify(over)).toThrow("ai config invalid");
     }
     expect(() => parseAiConfigRow(undefined)).toThrow("ai config invalid");
+  });
+});
+
+describe("F-1201.4 helpers", () => {
+  const cfg = parseAiConfigRow(row());
+
+  it("aiConfigAuditValue flattens to the 5 keys, no key matches the audit secret regex; sameAiConfig true for equal values (ignores updatedAt), false for each single difference", () => {
+    const v = aiConfigAuditValue(cfg);
+    expect(v).toEqual({
+      photoFill: 1,
+      suggest: 1,
+      outfitRender: 13,
+      capMicroUsd: 20_000_000,
+      tryOnEnabled: true,
+    });
+    for (const k of Object.keys(v)) expect(k).not.toMatch(/key|hint|cipher|secret|token|prompt/i);
+    expect(sameAiConfig(cfg, parseAiConfigRow(row({ updated_at: new Date(5) })))).toBe(true);
+    for (const over of [
+      { price_photo_fill: 2 },
+      { price_suggest: 2 },
+      { price_outfit_render: 14 },
+      { monthly_cap_micro_usd: 1 },
+      { tryon_enabled: false },
+    ]) {
+      expect(sameAiConfig(cfg, parseAiConfigRow(row(over)))).toBe(false);
+    }
+  });
+
+  it("toAiConfigView: ceiling, priceMax, ISO updatedAt from a Date, canRaiseCap passed through, prices copied", () => {
+    const view = toAiConfigView(cfg, true);
+    expect(view).toEqual({
+      prices: { photo_fill: 1, suggest: 1, outfit_render: 13 },
+      capMicroUsd: 20_000_000,
+      capCeilingMicroUsd: 20_000_000,
+      priceMax: 100,
+      tryOnEnabled: true,
+      updatedAt: "1970-01-01T00:00:00.000Z",
+      canRaiseCap: true,
+    });
+    expect(view.prices).not.toBe(cfg.prices);
+    expect(toAiConfigView(cfg, false).canRaiseCap).toBe(false);
   });
 });

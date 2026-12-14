@@ -30,15 +30,31 @@ afterAll(async () => {
 async function start(opts: {
   pool?: { query(sql: string): Promise<unknown>; connect?(): Promise<unknown> } | null;
   allow?: boolean | null;
+  accountDeletion?: { isWriteBlocked(userId: string): Promise<boolean> } & Record<string, unknown>;
+  ownerSub?: UserId | null;
+  userId?: UserId;
+  isAdmin?: boolean;
 }) {
   const auth = {
     authenticate: async () =>
       opts.allow === false
         ? { ok: false as const, code: "ERR_X" }
-        : { ok: true as const, userId: OWNER_A, email: null, isAdmin: false },
+        : {
+            ok: true as const,
+            userId: opts.userId ?? OWNER_A,
+            email: null,
+            isAdmin: opts.isAdmin === true,
+          },
   };
   const server = http.createServer(
-    createApp({ pool: opts.pool ?? null, distDir: dir, auth, log: (e) => logs.push(e) }),
+    createApp({
+      pool: opts.pool ?? null,
+      distDir: dir,
+      auth,
+      log: (e) => logs.push(e),
+      accountDeletion: opts.accountDeletion ?? { isWriteBlocked: async () => false },
+      ownerSub: opts.ownerSub ?? null,
+    }),
   );
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   servers.push(server);
@@ -265,6 +281,7 @@ describe("identity auth", () => {
   async function startIdentity(
     pool: Parameters<typeof createApp>[0]["pool"] = null,
     ownerSub: UserId | null = null,
+    extra: Partial<Parameters<typeof createApp>[0]> = {},
   ) {
     const { publicKey, privateKey } = await generateKeyPair("ES256");
     const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "ES256" };
@@ -280,6 +297,7 @@ describe("identity auth", () => {
         authMode: "identity",
         ownerSub,
         log: (e) => logs.push(e),
+        ...extra,
       }),
     );
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -497,16 +515,131 @@ describe("identity auth", () => {
   }
   const OTHER_OWNER = "55555555-5555-4555-8555-555555555555";
 
-  it('GET /api/auth/me -> 200 {id, email, role:"user"} from the token, no-store, no pool call', async () => {
+  it('GET /api/auth/me -> 200 {id, email, role:"user"} from the token, no-store, touch once, no pool call', async () => {
     const { pool, calls } = recordingPool();
-    const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId);
+    const touch = vi.fn(async () => ({ status: "ok" as const }));
+    const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId, {
+      accountStore: {
+        touch,
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      } as never,
+    });
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
     });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({ id: SUB, email: "me@example.com", role: "user" });
+    expect(touch).toHaveBeenCalledTimes(1);
+    expect(touch).toHaveBeenCalledWith(SUB, "me@example.com", { isAdmin: false });
     expect(calls).toEqual([]);
+  });
+
+  it("GET /api/auth/me: touch rejects -> still 200; log has event account_touch with a code only", async () => {
+    const touch = vi.fn(async () => {
+      throw Object.assign(new Error("boom me@example.com"), { code: "57P01" });
+    });
+    const { base, token } = await startIdentity(null, null, {
+      accountStore: {
+        touch,
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      } as never,
+    });
+    const res = await fetch(base + "/api/auth/me", {
+      headers: { Authorization: `Bearer ${await token()}` },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: SUB, email: "me@example.com", role: "user" });
+    const entry = logs.find((e) => e.event === "account_touch");
+    expect(entry).toMatchObject({ code: "57P01" });
+    const all = JSON.stringify(logs);
+    expect(all).not.toContain(SUB);
+    expect(all).not.toContain("me@example.com");
+  });
+
+  it("GET /api/admin/accounts: member token -> 403 forbidden; admin token and owner -> 200", async () => {
+    const listForAdmin = vi.fn(async () => ({ accounts: [], nextCursor: null }));
+    const extra = {
+      accountStore: { touch: async () => ({ status: "ok" as const }), listForAdmin } as never,
+    };
+    const a = await startIdentity(null, null, extra);
+    const r403 = await fetch(a.base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await a.token({ roles: ["tudocuatui:member"] })}` },
+    });
+    expect(r403.status).toBe(403);
+    expect(((await r403.json()) as { error: { code: string } }).error.code).toBe("forbidden");
+    expect(listForAdmin).not.toHaveBeenCalled();
+    const r200 = await fetch(a.base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await a.token({ roles: ["tudocuatui:admin"] })}` },
+    });
+    expect(r200.status).toBe(200);
+    expect(await r200.json()).toEqual({ accounts: [], nextCursor: null });
+    const o = await startIdentity(null, SUB as UserId, extra);
+    const ro = await fetch(o.base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await o.token()}` },
+    });
+    expect(ro.status).toBe(200);
+  });
+
+  it("GET /api/admin/accounts/:id: member 403; admin and owner 200; bad id 400; unknown 404; zero Drive calls", async () => {
+    const ID = "44444444-4444-4444-8444-444444444444";
+    const driveCalls: string[] = [];
+    const drive = new Proxy(
+      {},
+      {
+        get: (_t, name) => () => {
+          driveCalls.push(String(name));
+          throw new Error("drive must not be called");
+        },
+      },
+    );
+    const getAccount = vi.fn(async ({ userId }: { userId: string }) =>
+      userId === ID ? { account: { userId }, grants: [] } : null,
+    );
+    const extra = {
+      drive: drive as never,
+      accountStore: { touch: async () => ({ status: "ok" as const }), getAccount } as never,
+    };
+    const a = await startIdentity(null, null, extra);
+    const get = (base: string, tok: string, id: string) =>
+      fetch(`${base}/api/admin/accounts/${id}`, { headers: { authorization: `Bearer ${tok}` } });
+    const member = await a.token({ roles: ["tudocuatui:member"] });
+    expect((await get(a.base, member, ID)).status).toBe(403);
+    expect(getAccount).not.toHaveBeenCalled();
+    const adminTok = await a.token({ roles: ["tudocuatui:admin"] });
+    const ok = await get(a.base, adminTok, ID);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ account: { userId: ID }, grants: [] });
+    expect((await get(a.base, adminTok, "not-a-uuid")).status).toBe(400);
+    expect((await get(a.base, adminTok, "55555555-5555-4555-8555-555555555555")).status).toBe(404);
+    const o = await startIdentity(null, SUB as UserId, extra);
+    expect((await get(o.base, await o.token(), ID)).status).toBe(200);
+    expect(driveCalls).toEqual([]);
+  });
+
+  it("GET /api/admin/accounts with a Drive stub that records and throws -> 200, zero Drive calls", async () => {
+    const driveCalls: string[] = [];
+    const drive = new Proxy(
+      {},
+      {
+        get: (_t, name) => () => {
+          driveCalls.push(String(name));
+          throw new Error("drive must not be called");
+        },
+      },
+    );
+    const { base, token } = await startIdentity(null, null, {
+      drive: drive as never,
+      accountStore: {
+        touch: async () => ({ status: "ok" as const }),
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      } as never,
+    });
+    const res = await fetch(base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await token({ roles: ["tudocuatui:admin"] })}` },
+    });
+    expect(res.status).toBe(200);
+    expect(driveCalls).toEqual([]);
   });
 
   it('GET /api/auth/me as TUDO_OWNER_SUB -> role "owner"', async () => {
@@ -617,5 +750,196 @@ describe("identity auth", () => {
       expect(res.status, p).toBe(404);
       expect(await res.json()).toMatchObject({ error: { code: "not_found" } });
     }
+  });
+});
+
+describe("account deletion write gate (F-1204.1)", () => {
+  const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const put = (base: string, headers: Record<string, string> = {}) =>
+    fetch(`${base}/api/items/${ID}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ name: "x" }),
+    });
+  const spyPool = () => {
+    const calls: string[] = [];
+    const stub = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    return { calls, pool: fakePool(stub) };
+  };
+
+  it("isWriteBlocked true -> 403 account_deletion_pending for non-GET, the handler is not reached; GET never asks", async () => {
+    const isWriteBlocked = vi.fn(async () => true);
+    const { pool, calls } = spyPool();
+    const base = await start({ pool, accountDeletion: { isWriteBlocked } });
+    for (const [method, url] of [
+      ["PUT", `/api/items/${ID}`],
+      ["DELETE", `/api/items/${ID}`],
+      ["POST", "/api/restore"],
+    ]) {
+      const res = await fetch(base + url, { method });
+      expect(res.status, method + url).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: "account_deletion_pending" } });
+    }
+    expect(isWriteBlocked).toHaveBeenCalledWith(OWNER_A);
+    expect(calls).toEqual([]);
+    isWriteBlocked.mockClear();
+    const get = await fetch(`${base}/api/items`);
+    expect(get.status).toBe(200);
+    expect(isWriteBlocked).not.toHaveBeenCalled();
+  });
+
+  it("isWriteBlocked false -> the request goes on to its route", async () => {
+    const { pool, calls } = spyPool();
+    const base = await start({ pool, accountDeletion: { isWriteBlocked: async () => false } });
+    const res = await put(base);
+    expect(res.status).not.toBe(403);
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("isWriteBlocked throws -> 503 db_unavailable, the log has a code only", async () => {
+    logs.length = 0;
+    const base = await start({
+      accountDeletion: {
+        isWriteBlocked: async () => {
+          throw Object.assign(new Error("secret detail"), { code: "57P01" });
+        },
+      },
+    });
+    const res = await put(base);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: { code: "db_unavailable" } });
+    const entry = logs.find((e) => e.event === "account_deletion_gate");
+    expect(entry).toMatchObject({ code: "57P01" });
+    expect(JSON.stringify(logs)).not.toContain("secret detail");
+  });
+
+  it("the owner never asks; a cross-site POST is 403 forbidden_origin before the gate", async () => {
+    const isWriteBlocked = vi.fn(async () => true);
+    const owner = await start({ accountDeletion: { isWriteBlocked }, ownerSub: OWNER_A });
+    const res = await put(owner);
+    expect(res.status).not.toBe(403);
+    expect(isWriteBlocked).not.toHaveBeenCalled();
+    const other = await start({ accountDeletion: { isWriteBlocked } });
+    const cross = await put(other, { "sec-fetch-site": "cross-site" });
+    expect(cross.status).toBe(403);
+    expect(await cross.json()).toMatchObject({ error: { code: "forbidden_origin" } });
+    expect(isWriteBlocked).not.toHaveBeenCalled();
+  });
+
+  it("busy probe: an upload in flight for A makes the default engine defer A's purge as busy; the busy sum names every slot kind", async () => {
+    const lines: Record<string, unknown>[] = [];
+    let claimed = false;
+    const calls: string[] = [];
+    const stub = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes("update account_deletions set state = 'purging'") && !claimed) {
+          claimed = true;
+          return {
+            rows: [
+              { id: "1", user_id: OWNER_A, requested_by: OWNER_A, attempts: 1, drive_failures: 0 },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (sql.includes("select exists")) return { rows: [{ blocked: false }], rowCount: 1 };
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const handler = createApp({
+      pool: fakePool(stub) as never,
+      drive: {} as never, // the upload route needs a Drive client before it takes a slot
+      distDir: dir,
+      auth: fixedAuth(OWNER_A),
+      log: (e) => lines.push(e),
+    });
+    const server = http.createServer(handler);
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    servers.push(server);
+    const port = (server.address() as AddressInfo).port;
+    const sock = net.connect(port, "127.0.0.1");
+    sock.write(
+      `PUT /api/items/${ID}/photo HTTP/1.1\r\nHost: x\r\nContent-Type: image/jpeg\r\nContent-Length: 1000\r\n\r\n0123456789`,
+    );
+    await new Promise((r) => setTimeout(r, 150)); // the slot is held while the body is read
+    const engine = handler.accountDeletion as unknown as { runDue(): Promise<unknown> };
+    expect(await engine.runDue()).toEqual({ done: 0, deferred: 1, failed: 0 });
+    expect(lines.find((l) => l.event === "account_deletion" && l.action === "run")).toMatchObject({
+      code: "busy",
+    });
+    sock.destroy();
+    const src = fs.readFileSync(path.join(import.meta.dirname, "app.js"), "utf8");
+    const busy = src.slice(src.indexOf("const busy"), src.indexOf("const deletion"));
+    for (const k of [
+      "photoSlots",
+      "backup.slots",
+      "characterSlots",
+      "tagSlots",
+      "suggestSlots",
+      "renderSlots",
+    ]) {
+      expect(busy, k).toContain(k);
+    }
+  });
+});
+
+describe("admin deletion routes wiring (F-1204.2)", () => {
+  const T = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const url = (base: string) => `${base}/api/admin/accounts/${T}/deletion`;
+  const stub = () => ({
+    isWriteBlocked: async () => false,
+    preview: vi.fn(async () => ({
+      account: { itemCount: 1, photoCount: 2, renderCount: 3, renderBytes: 4 },
+      protected: null,
+      confirmIdentifier: "a@b.c",
+      job: null,
+    })),
+    schedule: vi.fn(async () => ({ status: "scheduled", purgeAfter: "2026-12-21T00:00:00.000Z" })),
+    cancel: vi.fn(async () => ({ status: "cancelled" })),
+  });
+
+  it("a member gets 403 forbidden on GET/PUT/DELETE and the engine is not called", async () => {
+    const engine = stub();
+    const base = await start({ accountDeletion: engine, ownerSub: null });
+    for (const method of ["GET", "PUT", "DELETE"]) {
+      const res = await fetch(url(base), { method, body: method === "PUT" ? "{}" : undefined });
+      expect(res.status, method).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: "forbidden" } });
+    }
+    expect(engine.preview).not.toHaveBeenCalled();
+    expect(engine.schedule).not.toHaveBeenCalled();
+    expect(engine.cancel).not.toHaveBeenCalled();
+  });
+
+  it("POST -> 405 with Allow; a cross-site PUT -> 403 forbidden_origin", async () => {
+    const engine = stub();
+    const base = await start({ accountDeletion: engine, isAdmin: true });
+    const post = await fetch(url(base), { method: "POST" });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET, PUT, DELETE");
+    const cross = await fetch(url(base), {
+      method: "PUT",
+      headers: { "sec-fetch-site": "cross-site", "content-type": "application/json" },
+      body: JSON.stringify({ confirm: "a@b.c" }),
+    });
+    expect(cross.status).toBe(403);
+    expect(await cross.json()).toMatchObject({ error: { code: "forbidden_origin" } });
+    expect(engine.schedule).not.toHaveBeenCalled();
+  });
+
+  it("an admin and the owner reach the engine on GET", async () => {
+    const engine = stub();
+    const admin = await start({ accountDeletion: engine, isAdmin: true });
+    const a = await fetch(url(admin));
+    expect(a.status).toBe(200);
+    expect(await a.json()).toMatchObject({ counts: { items: 1, renderBytes: 4 } });
+    expect(engine.preview).toHaveBeenCalledWith(T, { actorUserId: OWNER_A, origin: "admin" });
+    const owner = await start({ accountDeletion: engine, ownerSub: OWNER_A });
+    expect((await fetch(url(owner))).status).toBe(200);
   });
 });

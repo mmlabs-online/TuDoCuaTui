@@ -164,13 +164,13 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | T-038 | Accept only known colour ids when saving an item | BACKLOG | P2 | S | data, security | — | plan-approval | 0 | 2026-12-14 |
 | F-1200 | Admin role from mmlabs Identity | MERGED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 | F-1202 | Admin audit log | MERGED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
-| F-1202.2 | Admin audit screen | DONE | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
+| F-1202.2 | Admin audit screen | MERGED | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
 | F-1201.1 | AI settings store and API | MERGED | P1 | M | security, db, architecture | F-1200, F-1202 | plan-approval | 0 | 2026-12-13 |
-| F-1201.4 | AI config admin API | IN_PROGRESS | P1 | S | security, architecture | F-1201.1 | plan-approval | 0 | 2026-12-13 |
-| F-1201.5 | Try-on screen off state | IN_PROGRESS | P1 | S | ui, data | F-1201.1 | none | 0 | 2026-12-13 |
-| F-1201.2 | AI settings screen | PLANNING | P1 | S | ui, ux | F-1201.4 | none | 0 | 2026-12-13 |
+| F-1201.4 | AI config admin API | MERGED | P1 | S | security, architecture | F-1201.1 | plan-approval | 1 | 2026-12-13 |
+| F-1201.5 | Try-on screen off state | MERGED | P1 | S | ui, data | F-1201.1 | none | 0 | 2026-12-13 |
+| F-1201.2 | AI settings screen | MERGED | P1 | S | ui, ux | F-1201.4 | none | 0 | 2026-12-13 |
 | F-1201.3 | Characters admin screen | MERGED | P1 | S | ui, ux | F-1200 | none | 0 | 2026-12-13 |
-| F-1203.1 | Admin user list API | BACKLOG | P1 | M | security, db, architecture, data | F-1202 | plan-approval | 0 | 2026-12-13 |
-| F-1203.2 | Admin user list screen | BACKLOG | P1 | S | ui, ux | F-1203.1 | none | 0 | 2026-12-13 |
-| F-1204.1 | Account deletion engine | BACKLOG | P2 | M | security, db, architecture | F-1202, F-1203.1 | plan-approval | 0 | 2026-12-13 |
-| F-1204.2 | Admin delete-user flow | BACKLOG | P2 | S | security, ui | F-1204.1 | plan-approval | 0 | 2026-12-13 |
+| F-1203.1 | Admin user list API | MERGED | P1 | M | security, db, architecture, data | F-1202 | plan-approval | 0 | 2026-12-14 |
+| F-1203.2 | Admin user list screen | MERGED | P1 | S | ui, ux | F-1203.1 | plan-approval | 0 | 2026-12-14 |
+| F-1204.1 | Account deletion engine | MERGED | P2 | M | security, db, architecture | F-1202, F-1203.1 | plan-approval | 2 | 2026-12-14 |
+| F-1204.2 | Admin delete-user flow | MERGED | P2 | S | security, ui | F-1204.1 | plan-approval | 1 | 2026-12-14 |

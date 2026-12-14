@@ -17,7 +17,7 @@ export interface CreditView {
   capReached: boolean;
   costs: { photo_fill: number; suggest: number; outfit_render: number };
   provider: AiProvider | null;
-  render: { provider: RenderProvider | null; capReached: boolean };
+  render: { provider: RenderProvider | null; capReached: boolean; enabled: boolean };
 }
 
 export interface AiCreditsClient {
@@ -42,6 +42,7 @@ export function parseCreditView(json: unknown): CreditView {
   if (provider !== null && !AI_PROVIDERS.includes(provider as AiProvider)) throw bad();
   if (render.provider !== null && render.provider !== "openai") throw bad();
   if (typeof render.capReached !== "boolean") throw bad();
+  if (typeof render.enabled !== "boolean") throw bad();
   return {
     balance: {
       period: balance.period,
@@ -57,7 +58,7 @@ export function parseCreditView(json: unknown): CreditView {
       outfit_render: count(costs.outfit_render),
     },
     provider: provider as AiProvider | null,
-    render: { provider: render.provider, capReached: render.capReached },
+    render: { provider: render.provider, capReached: render.capReached, enabled: render.enabled },
   };
 }
 

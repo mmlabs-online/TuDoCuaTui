@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
 | Gate | none |
-| Depends on | F-1201.1 |
+| Depends on | F-1201.4 |
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | — |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/157 |
 
 ## Goal
 Give admins a screen to edit prices, the cap and the try-on switch next to the spend view.
@@ -43,7 +43,25 @@ Give admins a screen to edit prices, the cap and the try-on switch next to the s
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-1). Ming: "duyệt hết, 7 câu theo mặc định, cho merge F-1201.3" — batch questions 1–7 answered with their defaults (see work/batches/2026-12-13-1.md).
+Moved to the next batch (Q3): depends on F-1201.4. Plan stays approved unless F-1201.4 changes the contract.
+Merge approved (2026-12-13, batch 2026-12-13-2).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-13 — claude — BACKLOG
+- Agent calls: planner×1 sonnet.
+- Done: plan READY and approved in batch 2026-12-13-1.
+- Next: next batch, after F-1201.4 merges (rebase onto F-1200/F-1201.3 first).
+- Gotchas: shared files with F-1200/F-1201.3 (AdminModal, copy.ts, aiAdmin.ts).
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 3 in this batch (implementer×1 opus 73k, reviewer×1 opus 61k; planner in batch 2026-12-13-1).
+- Done: admin AI settings screen, PR #157. Reviewer PASS attempt 1.
+- In progress / next: CI, then agent merge (approved in batch 2026-12-13-2).
+- Gotchas: the test DB cluster can stop between runs; restart it (pg_ctlcluster) before DB tests.
+
+### 2026-12-13 — claude — MERGED
+- Merged #157 by agent (squash a6b2b7d) under the batch merge rule.

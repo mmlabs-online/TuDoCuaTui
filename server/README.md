@@ -66,6 +66,8 @@ JSON only. Without `DATABASE_URL` every endpoint validates its input, then answe
 | `POST /api/admin/credits/pending/:userId/approve` | 200 `{ status: "approved" \| "already_approved", userId, amount, approvedAt }` \| 400 \| 404 `not_found` | Admin or owner. No body. The stored welcome amount starts to count |
 | `POST /api/admin/credits/users/:userId/grants` | 201 `{ grant }`; 200 `{ grant, replay: true }` \| 400 \| 404 `unknown_user` \| 409 `grant_key_mismatch` | Admin or owner. Body exactly `{ amount, requestKey }`; never expires; the same `requestKey` and amount replays, another amount is 409. The user must already be known to the ledger |
 | `GET /api/admin/audit?before=<id>&limit=<1..50>` | 200 `{ entries: [{ id, createdAt, actorUserId, action, targetUserId, oldValue, newValue }], nextBefore }`, latest first; `nextBefore` is the id to pass as `before` for the next page or null; 400 `invalid_input` for a bad or unknown query key | Admin or owner (F-1202). Append-only table `admin_audit`: PUT/DELETE `ai-keys`, credit settings PUT, approve, grants and character generate each write one row in the same transaction as the change (a failed audit insert rolls the change back: 503). Values are provider names, amounts and versions only, never keys or hints |
+| `GET /api/admin/ai-config` | 200 `{ prices: { photo_fill, suggest, outfit_render }, capMicroUsd, capCeilingMicroUsd, priceMax, tryOnEnabled, updatedAt, canRaiseCap }`; 503 `db_unavailable` | Admin or owner (F-1201.4). Fresh read of the one `ai_config` row; `canRaiseCap` is true for the owner only |
+| `PUT /api/admin/ai-config` | 200 same shape; 400 `invalid_input` `{ field, reason }` (`shape`, `priceInvalid`, `capInvalid`, `flagInvalid`); 403 `forbidden`; 503 | Admin or owner. Body exactly `{ prices: { photo_fill, suggest, outfit_render }, capMicroUsd, tryOnEnabled }`: prices integers 0..100, cap integer 0..20000000 (hard ceiling). Only the owner may raise the cap (403 for an admin; lowering is allowed and turns AI off at once if below this month's spend, nothing refunded). One `ai_config.updated` audit row (old and new values) in the same transaction, only when a value changed; the config cache is invalidated after commit |
 | `GET /api/admin/spend` | 200 `{ period, capMicroUsd, spentMicroUsd, remainingMicroUsd, priceVersion }` | Admin or owner. This month's reserved plus charged estimates against the monthly cap (the owner is not exempt). The cap is read from `ai_config` in every meter transaction (F-1201.1; default and hard ceiling $20 in `server/ai/aiConfigRules.js`) |
 
 Accounts that are neither admin nor owner get 403 `forbidden` on every `/api/admin/*` path and method (unknown paths and wrong methods included); admins and owners get 405 for a wrong method and 404 for an unknown path. The admin role grants no rate-limit, quota or spend-cap exemption (those stay with `TUDO_OWNER_SUB`). A role removed in Identity ends at token renewal (at most 12 h).
@@ -172,6 +174,24 @@ docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudo
 ```
 
 Scheduling it is a deployment-repo follow-up.
+
+## Account deletion (F-1204.1)
+
+`server/accountDeletion.js` removes one account (D61, OQ-31/32/33). Scheduling (the admin route is F-1204.2, self-service is F-104) writes a job in `account_deletions` with `purge_after` = scheduled + 168 hours. While the job is `scheduled` or `purging`, every non-GET `/api` request of that user answers `403 account_deletion_pending` (the owner is never gated and can never be scheduled); GET still works. Cancel is possible until the runner claims the job.
+
+- **Timer:** `server/index.js` starts a timer (first run after 1 minute, then every 10) only when both the database and Drive are configured; the log shows `{"event":"account_deletion_runner","code":"started"}` once. Each run claims up to 5 due jobs with a 15-minute lease.
+- **Order:** wait for in-flight work (an upload, restore, render or AI call of that user in this instance, or a pending render with a live lease: the job is deferred and retried 10 minutes later), then the Drive pass (the user's referenced files plus files tagged `app=tudo` / `app=tudo-render` and `userId` in the user's folder, one by one; the folder itself is never deleted or trashed), then one transaction that deletes every row of the user (items, photos, wear logs, locations, renders, suggest cache, AI settings, credit ops and grants, the accounts row) and writes the completion audit row (counts only). A crash before the commit changes nothing and the job is re-run when the lease expires.
+- **Drive failures:** a failed delete defers the job; after 5 runs with a failure the purge goes ahead and the files left behind keep their tags and have no row, so `photo-sweep.js` and `render-sweep.js` remove them. `driveLeftovers` in the job counts says how many.
+- `ai_spend_ops` (no user id) and `admin_audit` are kept (OQ-32, OQ-29).
+
+CLI: `node server/account-deletion.js [--apply] [--limit 1..20]`. Without `--apply` it only prints `due N purging M`. With `--apply` it runs the same engine (finishes a stuck job; exit 1 if a job failed, 2 on bad usage or missing Drive/DB config). It cannot see the server's in-memory upload slots, so only the database render lease defers a purge there. It prints counts only.
+
+Runbook (dry-run first, then `--apply`):
+
+```
+docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/account-deletion.js
+docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/account-deletion.js --apply
+```
 
 ## AI settings (T-018)
 

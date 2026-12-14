@@ -249,6 +249,8 @@ describe.skipIf(!dbAvailable)("schema (real Postgres)", () => {
     );
     expect(rls.rows).toEqual(
       [
+        "account_deletions",
+        "accounts",
         "admin_audit",
         "ai_app_keys",
         "ai_config",
@@ -271,6 +273,8 @@ describe.skipIf(!dbAvailable)("schema (real Postgres)", () => {
     );
     expect(cols.rows).toEqual(
       [
+        "account_deletions",
+        "accounts",
         "ai_settings",
         "credit_grants",
         "credit_ops",

@@ -182,7 +182,7 @@ describe("aiAvailability", () => {
     capReached: false,
     costs: { photo_fill: 1, suggest: 2, outfit_render: 13 },
     provider: "gemini",
-    render: { provider: "openai", capReached: false },
+    render: { provider: "openai", capReached: false, enabled: true },
     ...o,
   });
   const loaded = (v: CreditView) => ({ state: "loaded" as const, view: v });

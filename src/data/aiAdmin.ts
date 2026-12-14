@@ -16,6 +16,9 @@ export const ADMIN_ERROR_CODES = [
   "conflict",
   "photos_unavailable",
   "character_store_failed",
+  "account_protected",
+  "confirm_mismatch",
+  "deletion_too_late",
 ] as const;
 export type AdminErrorCode = AiServerErrorCode | (typeof ADMIN_ERROR_CODES)[number] | "network";
 
@@ -27,6 +30,9 @@ export class AiAdminError extends Error {
     public status: number,
     public code: AdminErrorCode,
     public requestId?: string,
+    /** From a 400 `invalid_input`: which field and why (strings only; never shown raw). */
+    public field?: string,
+    public reason?: string,
   ) {
     super(code);
     this.name = "AiAdminError";
@@ -49,6 +55,20 @@ export interface AdminSpend {
   capMicroUsd: number;
   spentMicroUsd: number;
   remainingMicroUsd: number;
+}
+
+export type AiPriceKind = "photo_fill" | "suggest" | "outfit_render";
+export const AI_PRICE_KINDS: readonly AiPriceKind[] = ["photo_fill", "suggest", "outfit_render"];
+export interface AiConfigInput {
+  prices: Record<AiPriceKind, number>;
+  capMicroUsd: number;
+  tryOnEnabled: boolean;
+}
+export interface AiConfigView extends AiConfigInput {
+  capCeilingMicroUsd: number;
+  priceMax: number;
+  updatedAt: string;
+  canRaiseCap: boolean;
 }
 
 export interface AdminGrantSettings {
@@ -97,6 +117,62 @@ export interface AdminAuditPage {
   nextBefore: string | null;
 }
 
+export type AdminWelcomeState = "approved" | "pending" | "none";
+export interface AdminAccount {
+  userId: string;
+  email: string | null;
+  firstSeenOn: string;
+  lastActiveOn: string | null;
+  itemCount: number;
+  photoCount: number;
+  photoCap: number | null;
+  renderCount: number;
+  renderBytes: number;
+  credits: { monthly: number; lasting: number; total: number };
+  welcome: AdminWelcomeState;
+  aiNoticeAccepted: boolean | null;
+}
+export interface AdminAccountPage {
+  accounts: AdminAccount[];
+  nextCursor: string | null;
+}
+export type AdminGrantBucket = "welcome" | "monthly" | "manual";
+export interface AdminGrant {
+  bucket: AdminGrantBucket;
+  amount: number;
+  period: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+}
+export interface AdminAccountDetail {
+  account: AdminAccount;
+  grants: AdminGrant[];
+}
+
+export type DeletionProtected = "owner" | "self" | "admin";
+export interface AdminDeletionJob {
+  state: "scheduled" | "purging" | "done" | "cancelled";
+  scheduledAt: string;
+  purgeAfter: string;
+  finishedAt: string | null;
+}
+/** What deleting one account would remove (counts only) and the current job. */
+export interface AdminDeletionPreview {
+  counts: { items: number; photos: number; renders: number; renderBytes: number };
+  protected: DeletionProtected | null;
+  /** The text the admin types to confirm: the stored email, else the full user id. */
+  confirmIdentifier: string;
+  deletion: AdminDeletionJob | null;
+}
+export interface AdminScheduleResult {
+  purgeAfter: string;
+  /** True when a job already existed (the request was repeated). */
+  replay: boolean;
+}
+export interface AdminCancelResult {
+  status: "cancelled" | "not_scheduled";
+}
+
 export interface AiAdminClient {
   me(): Promise<AdminMe>;
   listKeys(): Promise<AdminKeyInfo[]>;
@@ -109,6 +185,8 @@ export interface AiAdminClient {
     welcomeAmount: number;
     monthlyAmount: number;
   }): Promise<AdminGrantSettings>;
+  getAiConfig(): Promise<AiConfigView>;
+  putAiConfig(input: AiConfigInput): Promise<AiConfigView>;
   listPending(): Promise<AdminPendingAccount[]>;
   approvePending(userId: string): Promise<AdminApproveResult>;
   addCredits(userId: string, amount: number, requestKey: string): Promise<AdminGrantResult>;
@@ -117,6 +195,15 @@ export interface AiAdminClient {
   generateCharacter(id: string): Promise<AdminCharacterResult>;
   /** Latest first; pass the previous page's `nextBefore` to continue. */
   listAudit(before?: string): Promise<AdminAuditPage>;
+  /** Most recently active first; pass the previous page's `nextCursor` to continue. */
+  listAccounts(cursor?: string): Promise<AdminAccountPage>;
+  /** Aggregates and grant history of one account; no content. */
+  getAccount(userId: string): Promise<AdminAccountDetail>;
+  getDeletion(userId: string): Promise<AdminDeletionPreview>;
+  /** `confirm` is the typed identifier; the server checks it again. Repeating the call is a success (`replay`). */
+  scheduleDeletion(userId: string, confirm: string): Promise<AdminScheduleResult>;
+  /** 409 `deletion_too_late` when the purge has started. */
+  cancelDeletion(userId: string): Promise<AdminCancelResult>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -125,6 +212,69 @@ const bad = () => new AiAdminError(200, "internal");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const AUDIT_ID_RE = /^[1-9][0-9]{0,17}$/;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+
+const isCount = (v: unknown): v is number => isInt(v) && v >= 0;
+const CURSOR_RE = /^[A-Za-z0-9_-]{1,200}$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Copies only the allow-listed fields; anything else malformed is `internal`. */
+const toAdminAccount = (a: unknown): AdminAccount => {
+  if (
+    !isObj(a) ||
+    typeof a.userId !== "string" ||
+    !UUID_RE.test(a.userId) ||
+    (a.email !== null && typeof a.email !== "string") ||
+    typeof a.firstSeenOn !== "string" ||
+    !DAY_RE.test(a.firstSeenOn) ||
+    (a.lastActiveOn !== null &&
+      !(typeof a.lastActiveOn === "string" && DAY_RE.test(a.lastActiveOn))) ||
+    !isCount(a.itemCount) ||
+    !isCount(a.photoCount) ||
+    (a.photoCap !== null && !isCount(a.photoCap)) ||
+    !isCount(a.renderCount) ||
+    !isCount(a.renderBytes) ||
+    !isObj(a.credits) ||
+    !isCount(a.credits.monthly) ||
+    !isCount(a.credits.lasting) ||
+    !isCount(a.credits.total) ||
+    (a.welcome !== "approved" && a.welcome !== "pending" && a.welcome !== "none") ||
+    (a.aiNoticeAccepted !== null && typeof a.aiNoticeAccepted !== "boolean")
+  )
+    throw bad();
+  return {
+    userId: a.userId,
+    email: a.email,
+    firstSeenOn: a.firstSeenOn,
+    lastActiveOn: a.lastActiveOn,
+    itemCount: a.itemCount,
+    photoCount: a.photoCount,
+    photoCap: a.photoCap,
+    renderCount: a.renderCount,
+    renderBytes: a.renderBytes,
+    credits: { monthly: a.credits.monthly, lasting: a.credits.lasting, total: a.credits.total },
+    welcome: a.welcome,
+    aiNoticeAccepted: a.aiNoticeAccepted,
+  };
+};
+
+const toAdminGrant = (g: unknown): AdminGrant => {
+  if (
+    !isObj(g) ||
+    (g.bucket !== "welcome" && g.bucket !== "monthly" && g.bucket !== "manual") ||
+    !isInt(g.amount) ||
+    (g.period !== null && typeof g.period !== "string") ||
+    (g.approvedAt !== null && typeof g.approvedAt !== "string") ||
+    typeof g.createdAt !== "string"
+  )
+    throw bad();
+  return {
+    bucket: g.bucket,
+    amount: g.amount,
+    period: g.period,
+    approvedAt: g.approvedAt,
+    createdAt: g.createdAt,
+  };
+};
 
 const toSettings = (j: unknown): AdminGrantSettings => {
   if (
@@ -135,6 +285,82 @@ const toSettings = (j: unknown): AdminGrantSettings => {
   )
     throw bad();
   return { welcomeAmount: j.welcomeAmount, monthlyAmount: j.monthlyAmount, updatedAt: j.updatedAt };
+};
+
+const toAiConfig = (j: unknown): AiConfigView => {
+  if (
+    !isObj(j) ||
+    !isObj(j.prices) ||
+    !AI_PRICE_KINDS.every((k) => isInt((j.prices as Record<string, unknown>)[k])) ||
+    !isInt(j.capMicroUsd) ||
+    !isInt(j.capCeilingMicroUsd) ||
+    !isInt(j.priceMax) ||
+    typeof j.tryOnEnabled !== "boolean" ||
+    typeof j.updatedAt !== "string" ||
+    typeof j.canRaiseCap !== "boolean"
+  )
+    throw bad();
+  const p = j.prices as Record<AiPriceKind, number>;
+  return {
+    prices: { photo_fill: p.photo_fill, suggest: p.suggest, outfit_render: p.outfit_render },
+    capMicroUsd: j.capMicroUsd,
+    capCeilingMicroUsd: j.capCeilingMicroUsd,
+    priceMax: j.priceMax,
+    tryOnEnabled: j.tryOnEnabled,
+    updatedAt: j.updatedAt,
+    canRaiseCap: j.canRaiseCap,
+  };
+};
+
+const DELETION_STATES = ["scheduled", "purging", "done", "cancelled"] as const;
+const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
+
+/** Copies only the allow-listed fields; anything else malformed is `internal`. */
+const toDeletionPreview = (j: unknown): AdminDeletionPreview => {
+  if (
+    !isObj(j) ||
+    !isObj(j.counts) ||
+    !isCount(j.counts.items) ||
+    !isCount(j.counts.photos) ||
+    !isCount(j.counts.renders) ||
+    !isCount(j.counts.renderBytes) ||
+    (j.protected !== null &&
+      j.protected !== "owner" &&
+      j.protected !== "self" &&
+      j.protected !== "admin") ||
+    typeof j.confirmIdentifier !== "string" ||
+    j.confirmIdentifier === ""
+  )
+    throw bad();
+  let deletion: AdminDeletionJob | null = null;
+  if (j.deletion !== null) {
+    const d = j.deletion;
+    if (
+      !isObj(d) ||
+      !(DELETION_STATES as readonly unknown[]).includes(d.state) ||
+      !isIso(d.scheduledAt) ||
+      !isIso(d.purgeAfter) ||
+      (d.finishedAt !== null && !isIso(d.finishedAt))
+    )
+      throw bad();
+    deletion = {
+      state: d.state as AdminDeletionJob["state"],
+      scheduledAt: d.scheduledAt,
+      purgeAfter: d.purgeAfter,
+      finishedAt: d.finishedAt,
+    };
+  }
+  return {
+    counts: {
+      items: j.counts.items,
+      photos: j.counts.photos,
+      renders: j.counts.renders,
+      renderBytes: j.counts.renderBytes,
+    },
+    protected: j.protected,
+    confirmIdentifier: j.confirmIdentifier,
+    deletion,
+  };
 };
 
 /** Owner admin routes through the Node API. The key is only ever in the PUT body. */
@@ -176,9 +402,16 @@ export function createHttpAiAdmin(
         res.status,
         isServerErrorCode(code) || isAdminOnlyCode(code) ? code : "internal",
         requestId,
+        typeof e?.field === "string" ? e.field : undefined,
+        typeof e?.reason === "string" ? e.reason : undefined,
       );
     }
     return json;
+  };
+  const accountPath = (id: string) => {
+    if (typeof id !== "string" || !UUID_RE.test(id) || id === NIL_UUID)
+      throw new AiAdminError(400, "invalid_input");
+    return `/admin/accounts/${id}`;
   };
   const keyPath = (provider: AdminKeyProvider) => {
     if (!isAdminKeyProvider(provider)) throw new AiAdminError(400, "invalid_provider");
@@ -245,6 +478,19 @@ export function createHttpAiAdmin(
     getGrantSettings: async () => toSettings(await call("GET", "/admin/credits/settings")),
     putGrantSettings: async ({ welcomeAmount, monthlyAmount }) =>
       toSettings(await call("PUT", "/admin/credits/settings", { welcomeAmount, monthlyAmount })),
+    getAiConfig: async () => toAiConfig(await call("GET", "/admin/ai-config")),
+    putAiConfig: async ({ prices, capMicroUsd, tryOnEnabled }) =>
+      toAiConfig(
+        await call("PUT", "/admin/ai-config", {
+          prices: {
+            photo_fill: prices.photo_fill,
+            suggest: prices.suggest,
+            outfit_render: prices.outfit_render,
+          },
+          capMicroUsd,
+          tryOnEnabled,
+        }),
+      ),
     listPending: async () => {
       const j = await call("GET", "/admin/credits/pending");
       if (!isObj(j) || !Array.isArray(j.accounts)) throw bad();
@@ -301,6 +547,45 @@ export function createHttpAiAdmin(
       )
         throw bad();
       return { id, version: j.version, ready: true, updatedAt: j.updatedAt };
+    },
+    listAccounts: async (cursor) => {
+      if (cursor !== undefined && (typeof cursor !== "string" || !CURSOR_RE.test(cursor)))
+        throw new AiAdminError(400, "invalid_input");
+      const j = await call(
+        "GET",
+        `/admin/accounts${cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`}`,
+      );
+      if (
+        !isObj(j) ||
+        !Array.isArray(j.accounts) ||
+        (j.nextCursor !== null &&
+          !(typeof j.nextCursor === "string" && CURSOR_RE.test(j.nextCursor)))
+      )
+        throw bad();
+      return { accounts: j.accounts.map(toAdminAccount), nextCursor: j.nextCursor };
+    },
+    getAccount: async (userId) => {
+      const j = await call("GET", accountPath(userId));
+      if (!isObj(j) || !Array.isArray(j.grants)) throw bad();
+      return { account: toAdminAccount(j.account), grants: j.grants.map(toAdminGrant) };
+    },
+    getDeletion: async (userId) =>
+      toDeletionPreview(await call("GET", `${accountPath(userId)}/deletion`)),
+    scheduleDeletion: async (userId, confirm) => {
+      const j = await call("PUT", `${accountPath(userId)}/deletion`, { confirm });
+      if (
+        !isObj(j) ||
+        j.status !== "scheduled" ||
+        !isIso(j.purgeAfter) ||
+        typeof j.replay !== "boolean"
+      )
+        throw bad();
+      return { purgeAfter: j.purgeAfter, replay: j.replay };
+    },
+    cancelDeletion: async (userId) => {
+      const j = await call("DELETE", `${accountPath(userId)}/deletion`);
+      if (!isObj(j) || (j.status !== "cancelled" && j.status !== "not_scheduled")) throw bad();
+      return { status: j.status };
     },
     listAudit: async (before) => {
       if (before !== undefined && (typeof before !== "string" || !AUDIT_ID_RE.test(before)))

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -53,3 +53,6 @@ Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the de
 - Done: admin audit screen (`listAudit`, `AuditSection`, summaries), PR #154. Reviewer PASS attempt 1.
 - In progress / next: CI, then agent merge (approved in batch).
 - Gotchas: parallel reviewers shared scratchpad log names; reviewers now write to per-ticket folders.
+
+### 2026-12-13 — claude — MERGED
+- Merged #154 (squash 91e0e82) under the batch merge rule.

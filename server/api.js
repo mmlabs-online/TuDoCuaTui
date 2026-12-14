@@ -1,6 +1,9 @@
 // @ts-check
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
+import { handleAdminAiConfig } from "./ai/adminAiConfigRoutes.js";
 import { handleAdminAudit } from "./ai/adminAuditRoutes.js";
+import { handleAdminAccountDetail, handleAdminAccounts } from "./adminAccountRoutes.js";
+import { handleAdminDeletion } from "./adminDeletionRoutes.js";
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
@@ -81,8 +84,20 @@ function match(parts) {
   if (parts.length === 6 && a === "admin" && b === "characters" && c && parts[5] === "generate") {
     return { route: "/api/admin/characters/:id/generate", allow: "POST" };
   }
+  if (parts.length === 4 && a === "admin" && b === "accounts") {
+    return { route: "/api/admin/accounts", allow: "GET" };
+  }
+  if (parts.length === 5 && a === "admin" && b === "accounts" && c) {
+    return { route: "/api/admin/accounts/:userId", allow: "GET" };
+  }
+  if (parts.length === 6 && a === "admin" && b === "accounts" && c && parts[5] === "deletion") {
+    return { route: "/api/admin/accounts/:userId/deletion", allow: "GET, PUT, DELETE" };
+  }
   if (parts.length === 4 && a === "admin" && b === "audit") {
     return { route: "/api/admin/audit", allow: "GET" };
+  }
+  if (parts.length === 4 && a === "admin" && b === "ai-config") {
+    return { route: "/api/admin/ai-config", allow: "GET, PUT" };
   }
   if (parts.length === 4 && a === "admin" && b === "spend") {
     return { route: "/api/admin/spend", allow: "GET" };
@@ -114,6 +129,8 @@ function match(parts) {
  *   creditAdmin: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter: import("./ai/spend.js").SpendMeter | null,
  *   adminAudit: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
+ *   accounts: ReturnType<typeof import("./accounts.js").createAccountStore> | null,
+ *   accountDeletion?: { isWriteBlocked(userId: string): Promise<boolean> } | null,
  *   characters: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   characterSlots: { tryAcquire(userId: string): (() => void) | null },
  *   ai: import("./ai/routes.js").AiContext | null,
@@ -141,6 +158,8 @@ export async function handleApi(
     creditAdmin,
     spendMeter,
     adminAudit,
+    accounts,
+    accountDeletion,
     characters,
     characterSlots,
     ai,
@@ -186,6 +205,20 @@ export async function handleApi(
   if (write && (site === "cross-site" || site === "same-site")) {
     return sendError(res, 403, "forbidden_origin");
   }
+  // F-1204.1 (OQ-31): a user with a scheduled or purging deletion cannot write. GET is never gated.
+  if (write && accountDeletion && !isOwner(userId, ownerSub)) {
+    let blocked;
+    try {
+      blocked = await accountDeletion.isWriteBlocked(userId);
+    } catch (err) {
+      log({ event: "account_deletion_gate", id, code: /** @type {any} */ (err)?.code ?? "error" });
+      return sendError(res, 503, "db_unavailable");
+    }
+    if (blocked) {
+      log({ event: "account_deletion_gate", id, code: "blocked" });
+      return sendError(res, 403, "account_deletion_pending");
+    }
+  }
   if (isOwnerOnlyRoute(m.route, method) && !isOwner(userId, ownerSub)) {
     log({ event: "admin", id, code: "owner_only" });
     return sendError(res, 403, "forbidden");
@@ -199,6 +232,42 @@ export async function handleApi(
   if (m.route === "/api/weather") {
     return await handleWeather(req, res, { weather, userId, query, id, log });
   }
+  if (m.route === "/api/admin/accounts") {
+    return await handleAdminAccounts(req, res, {
+      query,
+      userId,
+      isAdmin,
+      ownerSub,
+      accounts,
+      photoCap: (uid) => photoQuota.storedCap(uid),
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/accounts/:userId") {
+    return await handleAdminAccountDetail(req, res, {
+      query,
+      targetId: parts[4] ?? "",
+      userId,
+      isAdmin,
+      ownerSub,
+      accounts,
+      photoCap: (uid) => photoQuota.storedCap(uid),
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/accounts/:userId/deletion") {
+    return await handleAdminDeletion(req, res, {
+      parts,
+      userId,
+      isAdmin,
+      ownerSub,
+      accountDeletion,
+      id,
+      log,
+    });
+  }
   if (m.route === "/api/admin/audit") {
     return await handleAdminAudit(req, res, {
       query,
@@ -206,6 +275,16 @@ export async function handleApi(
       isAdmin,
       ownerSub,
       adminAudit,
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/ai-config") {
+    return await handleAdminAiConfig(req, res, {
+      userId,
+      isAdmin,
+      ownerSub,
+      aiConfig: ai?.aiConfig ?? null,
       id,
       log,
     });
@@ -263,8 +342,15 @@ export async function handleApi(
     }
     return await handleRender(req, res, { ai, pool, drive, folders, userId, id, log });
   }
-  if (m.route === "/api/auth/me")
+  if (m.route === "/api/auth/me") {
+    // D61: sign-in records the account row; fail-open, never changes the response.
+    if (accounts) {
+      await accounts
+        .touch(userId, email, { isAdmin: isAdmin === true })
+        .catch((err) => log({ event: "account_touch", id, code: err?.code ?? "error" }));
+    }
     return sendJson(res, 200, meBody({ userId, email, ownerSub, isAdmin }));
+  }
   const itemId = parts[3];
   if (itemId !== undefined && !isUuid(itemId)) {
     return sendError(res, 400, "invalid_input", { field: "id", reason: "idInvalid" });

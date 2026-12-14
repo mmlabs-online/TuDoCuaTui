@@ -1,5 +1,5 @@
 // @ts-check
-// GET /api/auth/me body (T-028.4): the verified token identity; no DB, nothing stored (D50).
+// GET /api/auth/me body (T-028.4): the verified token identity; `/me` also records the account row (D61, server/accounts.js).
 
 /** @param {string | null | undefined} userId @param {string | null | undefined} ownerSub */
 export function isOwner(userId, ownerSub) {

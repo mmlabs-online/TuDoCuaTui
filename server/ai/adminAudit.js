@@ -12,6 +12,10 @@ export const ADMIN_AUDIT_ACTIONS = Object.freeze({
   WELCOME_APPROVED: "welcome.approved",
   CREDITS_MANUAL_ADDED: "credits.manual_added",
   CHARACTER_GENERATED: "character.generated",
+  AI_CONFIG_UPDATED: "ai_config.updated",
+  ACCOUNT_DELETE_SCHEDULED: "account.delete_scheduled",
+  ACCOUNT_DELETE_CANCELLED: "account.delete_cancelled",
+  ACCOUNT_DELETE_COMPLETED: "account.delete_completed",
 });
 
 /** Every state-changing admin route ("<METHOD> <template>", as in OWNER_ONLY_ROUTES) and the action it records. */
@@ -22,6 +26,9 @@ export const AUDITED_ADMIN_ROUTES = Object.freeze({
   "POST /api/admin/credits/pending/:userId/approve": ADMIN_AUDIT_ACTIONS.WELCOME_APPROVED,
   "POST /api/admin/credits/users/:userId/grants": ADMIN_AUDIT_ACTIONS.CREDITS_MANUAL_ADDED,
   "POST /api/admin/characters/:id/generate": ADMIN_AUDIT_ACTIONS.CHARACTER_GENERATED,
+  "PUT /api/admin/ai-config": ADMIN_AUDIT_ACTIONS.AI_CONFIG_UPDATED,
+  "PUT /api/admin/accounts/:userId/deletion": ADMIN_AUDIT_ACTIONS.ACCOUNT_DELETE_SCHEDULED,
+  "DELETE /api/admin/accounts/:userId/deletion": ADMIN_AUDIT_ACTIONS.ACCOUNT_DELETE_CANCELLED,
 });
 
 /** Non-GET admin routes that change no state. */

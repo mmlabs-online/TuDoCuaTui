@@ -459,7 +459,7 @@ describe("AI fill", () => {
     capReached: false,
     costs: { photo_fill: 1, suggest: 1, outfit_render: 13 },
     provider: "gemini",
-    render: { provider: "openai", capReached: false },
+    render: { provider: "openai", capReached: false, enabled: true },
     ...o,
   });
   // Note: no AiSettingsClient anywhere: availability comes from credits alone.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, data |
@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | — |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/153 |
 
 ## Goal
 When an admin turns try-on off, the try-on screen says so instead of failing on tap.
@@ -42,7 +42,18 @@ When an admin turns try-on off, the try-on screen says so instead of failing on 
 - One test per acceptance criterion.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-13, batch 2026-12-13-2). Ming: "duyệt hết, 3 câu theo mặc định, cho merge F-1202.2, F-1201.5, F-1201.2" — batch questions 1–3 answered with their defaults (see work/batches/2026-12-13-2.md).
+Merge approved (2026-12-13, batch 2026-12-13-2).
 Created from batch 2026-12-13-1 (Ming approved the split / follow-up with the defaults, 2026-12-13).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from batch 2026-12-13-1.
+
+### 2026-12-13 — claude — DONE
+- Agent calls: 4 (planner×1, implementer×1 opus 44k, reviewer×1 opus 41k; batch 2026-12-13-2).
+- Done: client off state for try-on (`render.enabled`, `tryon_off`), PR #153. Reviewer PASS attempt 1.
+- In progress / next: CI, then agent merge (approved in batch).
+- Gotchas: the 409 test presets `AI_RENDER_NOTICE_KEY` so the first-use consent dialog does not block it.
+
+### 2026-12-13 — claude — MERGED
+- Merged by Ming.

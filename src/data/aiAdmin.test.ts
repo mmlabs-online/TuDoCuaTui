@@ -316,4 +316,263 @@ describe("createHttpAiAdmin", () => {
       expect(fetchFn).not.toHaveBeenCalled();
     });
   });
+
+  describe("accounts", () => {
+    const UID = "11111111-1111-4111-8111-111111111111";
+    const acc = (o: object = {}) => ({
+      userId: UID,
+      email: null,
+      firstSeenOn: "2026-12-01",
+      lastActiveOn: "2026-12-10",
+      itemCount: 3,
+      photoCount: 2,
+      photoCap: 500,
+      renderCount: 1,
+      renderBytes: 2048,
+      credits: { monthly: 5, lasting: 6, total: 11 },
+      welcome: "pending",
+      aiNoticeAccepted: null,
+      ...o,
+    });
+    it("listAccounts builds /admin/accounts, ?cursor=... and drops unknown fields", async () => {
+      const body = {
+        accounts: [acc({ driveFileId: "d", itemId: "i", photoId: "p" })],
+        nextCursor: "abc_-1",
+      };
+      const { fetchFn, client } = make(() => json(body));
+      const page = await client.listAccounts();
+      expect(call(fetchFn)[0]).toBe("/api/admin/accounts");
+      expect(page).toEqual({ accounts: [acc()], nextCursor: "abc_-1" });
+      expect(JSON.stringify(page)).not.toMatch(/driveFileId|itemId|photoId/);
+      await client.listAccounts("abc_-1");
+      expect(call(fetchFn, 1)[0]).toBe("/api/admin/accounts?cursor=abc_-1");
+    });
+    it("listAccounts accepts a null nextCursor and rejects a bad cursor without a request", async () => {
+      const { fetchFn, client } = make(() => json({ accounts: [], nextCursor: null }));
+      expect((await client.listAccounts()).nextCursor).toBeNull();
+      fetchFn.mockClear();
+      expect((await failure(client.listAccounts("a&b"))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("listAccounts rejects a bad shape as internal", async () => {
+      const { credits: _c, ...noCredits } = acc();
+      for (const body of [
+        {},
+        { accounts: [acc()] },
+        { accounts: [noCredits], nextCursor: null },
+        { accounts: [acc({ itemCount: 1.5 })], nextCursor: null },
+        { accounts: [acc({ welcome: "x" })], nextCursor: null },
+        { accounts: [acc({ userId: "nope" })], nextCursor: null },
+        { accounts: [], nextCursor: 5 },
+      ])
+        expect((await failure(make(() => json(body)).client.listAccounts())).code).toBe("internal");
+    });
+    it("getAccount rejects a non-uuid before any fetch", async () => {
+      const { fetchFn, client } = make(() => json({}));
+      for (const id of [
+        "x",
+        "00000000-0000-0000-0000-000000000000",
+        UID.toUpperCase().replace(/1/g, "A"),
+      ])
+        expect((await failure(client.getAccount(id))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("getAccount parses grants, drops unknown keys, maps 404 to not_found", async () => {
+      const grant = {
+        bucket: "monthly",
+        amount: 60,
+        period: "2026-12",
+        approvedAt: "2026-12-01T00:00:00.000Z",
+        createdAt: "2026-12-01T00:00:00.000Z",
+      };
+      const { fetchFn, client } = make(() =>
+        json({
+          account: acc({ photoUrl: "u" }),
+          grants: [{ ...grant, id: "g1", driveFileId: "d" }],
+        }),
+      );
+      const d = await client.getAccount(UID);
+      expect(call(fetchFn)[0]).toBe(`/api/admin/accounts/${UID}`);
+      expect(d).toEqual({ account: acc(), grants: [grant] });
+      const nf = make(() => json({ error: { code: "not_found" } }, 404));
+      expect((await failure(nf.client.getAccount(UID))).code).toBe("not_found");
+      for (const body of [
+        { account: acc() },
+        { account: acc(), grants: [{ ...grant, bucket: "x" }] },
+        { grants: [] },
+      ])
+        expect((await failure(make(() => json(body)).client.getAccount(UID))).code).toBe(
+          "internal",
+        );
+    });
+  });
+
+  describe("deletion (F-1204.2)", () => {
+    const UID = "11111111-1111-4111-8111-111111111111";
+    const view = (o: object = {}) => ({
+      counts: { items: 3, photos: 2, renders: 1, renderBytes: 2048 },
+      protected: null,
+      confirmIdentifier: "me@example.com",
+      deletion: null,
+      ...o,
+    });
+    const job = {
+      state: "scheduled",
+      scheduledAt: "2026-12-14T20:00:00.000Z",
+      purgeAfter: "2026-12-21T20:00:00.000Z",
+      finishedAt: null,
+    };
+    it("getDeletion GETs the path, parses, and drops unknown keys", async () => {
+      const { fetchFn, client } = make(() =>
+        json({ ...view({ deletion: { ...job, id: "9" } }), driveFileId: "d" }),
+      );
+      const d = await client.getDeletion(UID);
+      expect(call(fetchFn)[0]).toBe(`/api/admin/accounts/${UID}/deletion`);
+      expect(call(fetchFn)[1].method).toBe("GET");
+      expect(d).toEqual(view({ deletion: job }));
+      expect(JSON.stringify(d)).not.toMatch(/driveFileId|"id"/);
+    });
+    it("getDeletion rejects a non-uuid or nil id before any fetch", async () => {
+      const { fetchFn, client } = make(() => json(view()));
+      for (const id of ["x", "00000000-0000-0000-0000-000000000000"])
+        expect((await failure(client.getDeletion(id))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("getDeletion maps a bad shape to internal", async () => {
+      for (const body of [
+        {},
+        view({ counts: { items: -1, photos: 0, renders: 0, renderBytes: 0 } }),
+        view({ protected: "root" }),
+        view({ confirmIdentifier: "" }),
+        view({ deletion: { ...job, state: "x" } }),
+        view({ deletion: { ...job, purgeAfter: "nope" } }),
+      ])
+        expect((await failure(make(() => json(body)).client.getDeletion(UID))).code).toBe(
+          "internal",
+        );
+    });
+    it("scheduleDeletion PUTs {confirm}; 201 is replay false, 200 replay true", async () => {
+      const a = make(() =>
+        json({ status: "scheduled", purgeAfter: job.purgeAfter, replay: false }, 201),
+      );
+      expect(await a.client.scheduleDeletion(UID, "me@example.com")).toEqual({
+        purgeAfter: job.purgeAfter,
+        replay: false,
+      });
+      const [url, init] = call(a.fetchFn);
+      expect(url).toBe(`/api/admin/accounts/${UID}/deletion`);
+      expect(init.method).toBe("PUT");
+      expect(JSON.parse(init.body as string)).toEqual({ confirm: "me@example.com" });
+      const b = make(() =>
+        json({ status: "scheduled", state: "purging", purgeAfter: job.purgeAfter, replay: true }),
+      );
+      expect((await b.client.scheduleDeletion(UID, "x")).replay).toBe(true);
+    });
+    it("scheduleDeletion maps confirm_mismatch and account_protected (reason kept)", async () => {
+      const m = make(() => json({ error: { code: "confirm_mismatch" } }, 400));
+      expect(await failure(m.client.scheduleDeletion(UID, "x"))).toMatchObject({
+        status: 400,
+        code: "confirm_mismatch",
+      });
+      const p = make(() => json({ error: { code: "account_protected", reason: "admin" } }, 403));
+      expect(await failure(p.client.scheduleDeletion(UID, "x"))).toMatchObject({
+        status: 403,
+        code: "account_protected",
+        reason: "admin",
+      });
+      const bad = make(() => json({ status: "scheduled", purgeAfter: "x", replay: false }));
+      expect((await failure(bad.client.scheduleDeletion(UID, "x"))).code).toBe("internal");
+    });
+    it("cancelDeletion DELETEs; cancelled and not_scheduled; 409 deletion_too_late", async () => {
+      const a = make(() => json({ status: "cancelled" }));
+      expect(await a.client.cancelDeletion(UID)).toEqual({ status: "cancelled" });
+      expect(call(a.fetchFn)[1].method).toBe("DELETE");
+      expect(call(a.fetchFn)[0]).toBe(`/api/admin/accounts/${UID}/deletion`);
+      const b = make(() => json({ status: "not_scheduled" }));
+      expect(await b.client.cancelDeletion(UID)).toEqual({ status: "not_scheduled" });
+      const c = make(() => json({ error: { code: "deletion_too_late" } }, 409));
+      expect(await failure(c.client.cancelDeletion(UID))).toMatchObject({
+        status: 409,
+        code: "deletion_too_late",
+      });
+      expect(
+        (await failure(make(() => json({ status: "x" })).client.cancelDeletion(UID))).code,
+      ).toBe("internal");
+    });
+  });
+
+  describe("ai config", () => {
+    const VIEW = {
+      prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+      capMicroUsd: 20_000_000,
+      capCeilingMicroUsd: 20_000_000,
+      priceMax: 100,
+      tryOnEnabled: true,
+      updatedAt: "2026-12-13T00:00:00.000Z",
+      canRaiseCap: false,
+    };
+    it("getAiConfig returns the typed view; rejects a missing price, a string cap, a non-boolean tryOnEnabled or canRaiseCap", async () => {
+      const { fetchFn, client } = make(() => json(VIEW));
+      expect(await client.getAiConfig()).toEqual(VIEW);
+      expect(call(fetchFn)[0]).toBe("/api/admin/ai-config");
+      expect(call(fetchFn)[1].method).toBe("GET");
+      const bads = [
+        { ...VIEW, prices: { photo_fill: 5, suggest: 3 } },
+        { ...VIEW, capMicroUsd: "20000000" },
+        { ...VIEW, tryOnEnabled: "yes" },
+        { ...VIEW, canRaiseCap: 1 },
+        { ...VIEW, updatedAt: 5 },
+        { ...VIEW, priceMax: 1.5 },
+      ];
+      for (const b of bads) {
+        expect((await failure(make(() => json(b)).client.getAiConfig())).code).toBe("internal");
+      }
+    });
+    it("putAiConfig PUTs exactly {prices, capMicroUsd, tryOnEnabled} as JSON with no extra keys and returns the parsed view", async () => {
+      const { fetchFn, client } = make(() => json(VIEW));
+      const input = {
+        prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+        capMicroUsd: 10_000_000,
+        tryOnEnabled: false,
+        extra: "x",
+      };
+      expect(await client.putAiConfig(input)).toEqual(VIEW);
+      const [url, init] = call(fetchFn);
+      expect(url).toBe("/api/admin/ai-config");
+      expect(init.method).toBe("PUT");
+      expect(JSON.parse(init.body as string)).toEqual({
+        prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+        capMicroUsd: 10_000_000,
+        tryOnEnabled: false,
+      });
+    });
+    it("400 invalid_input keeps field and reason on AiAdminError; a non-string field is dropped; 403 gives code forbidden", async () => {
+      const input = VIEW;
+      const e = await failure(
+        make(() =>
+          json(
+            { error: { code: "invalid_input", field: "prices.suggest", reason: "priceInvalid" } },
+            400,
+          ),
+        ).client.putAiConfig(input),
+      );
+      expect(e).toMatchObject({
+        status: 400,
+        code: "invalid_input",
+        field: "prices.suggest",
+        reason: "priceInvalid",
+      });
+      const d = await failure(
+        make(() =>
+          json({ error: { code: "invalid_input", field: 5, reason: {} } }, 400),
+        ).client.putAiConfig(input),
+      );
+      expect(d.field).toBeUndefined();
+      expect(d.reason).toBeUndefined();
+      const f = await failure(
+        make(() => json({ error: { code: "forbidden" } }, 403)).client.putAiConfig(input),
+      );
+      expect(f).toMatchObject({ status: 403, code: "forbidden" });
+    });
+  });
 });

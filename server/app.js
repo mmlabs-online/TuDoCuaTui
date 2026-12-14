@@ -2,6 +2,8 @@
 // Request router: health, readiness, /api guard, static SPA. Injectable for tests.
 import { randomUUID } from "node:crypto";
 import { createAdminAuditLog } from "./ai/adminAudit.js";
+import { createAccountDeletion } from "./accountDeletion.js";
+import { createAccountStore } from "./accounts.js";
 import { createAiConfig } from "./ai/aiConfig.js";
 import { createAppKeyStore } from "./ai/appKeys.js";
 import { createCharacterStore } from "./ai/characterStore.js";
@@ -31,6 +33,8 @@ import { serveStatic } from "./static.js";
  *   creditAdmin?: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter?: import("./ai/spend.js").SpendMeter | null,
  *   adminAudit?: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
+ *   accountStore?: ReturnType<typeof import("./accounts.js").createAccountStore> | null,
+ *   accountDeletion?: ReturnType<typeof import("./accountDeletion.js").createAccountDeletion> | { isWriteBlocked(userId: string): Promise<boolean> } | null,
  *   characterStore?: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   drive?: ReturnType<typeof import("./drive.js").createDriveClient> | null,
  *   auth: import("./auth.js").Auth,
@@ -56,6 +60,8 @@ export function createApp({
   creditAdmin = pool ? createCreditAdmin(pool, { now }) : null,
   spendMeter = pool ? createSpendMeter(pool, { now }) : null,
   adminAudit = pool ? createAdminAuditLog(pool) : null,
+  accountStore = pool ? createAccountStore(pool, { now }) : null,
+  accountDeletion = undefined,
   characterStore = pool ? createCharacterStore(pool) : null,
   ownerSub = null,
   bodyTimeouts = BODY_TIMEOUTS,
@@ -109,7 +115,33 @@ export function createApp({
     bodyTimeouts,
     fetch: ai.fetch ?? globalThis.fetch,
   };
-  return async function handler(
+  // Account deletion (F-1204.1): needs the quota, the slots and Drive, so it is built here. `busy` counts uploads,
+  // restores, renders and AI calls of one user in this instance.
+  const busy = (/** @type {string} */ u) =>
+    photoSlots.count(u) +
+    backup.slots.count(u) +
+    characterSlots.count(u) +
+    (aiContext
+      ? aiContext.tagSlots.count(u) +
+        aiContext.suggestSlots.count(u) +
+        aiContext.renderSlots.count(u)
+      : 0);
+  const deletion =
+    accountDeletion !== undefined
+      ? accountDeletion
+      : pool
+        ? createAccountDeletion({
+            pool,
+            drive,
+            accountStore,
+            ownerSub,
+            photoCap: (u) => photoQuota.storedCap(u),
+            busy,
+            now,
+            log,
+          })
+        : null;
+  const handler = async function handler(
     /** @type {import("node:http").IncomingMessage} */ req,
     /** @type {import("node:http").ServerResponse} */ res,
   ) {
@@ -169,6 +201,8 @@ export function createApp({
           creditAdmin,
           spendMeter,
           adminAudit,
+          accounts: accountStore,
+          accountDeletion: deletion,
           characters: characterStore,
           characterSlots,
           ai: aiContext,
@@ -202,4 +236,5 @@ export function createApp({
       else res.destroy();
     }
   };
+  return Object.assign(handler, { accountDeletion: deletion });
 }

@@ -42,7 +42,13 @@ const MAINTENANCE_TASKS = ["photo-sweep", "render-sweep"];
  * Maintenance values allowed to insert into admin_audit (policy admin_audit_insert). A new admin wrapper adds its
  * value here AND in an `alter policy` migration; adminAudit.db.test.ts checks both match.
  */
-export const ADMIN_AUDIT_WRITERS = Object.freeze(["app-keys", "credit-admin", "character-admin"]);
+export const ADMIN_AUDIT_WRITERS = Object.freeze([
+  "app-keys",
+  "credit-admin",
+  "character-admin",
+  "ai-config-admin",
+  "account-deletion",
+]);
 
 const inTransaction = new AsyncLocalStorage();
 
@@ -155,6 +161,26 @@ export async function withAiConfig(pool, fn) {
 }
 
 /**
+ * Read-write transaction for the AI config admin update (F-1201.4): policies ai_config_read, ai_config_admin_update and
+ * admin_audit_insert. Only server/ai/aiConfig.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withAiConfigAdmin(pool, fn) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "ai-config-admin",
+    ],
+    false,
+    fn,
+  );
+}
+
+/**
  * Transaction for shared app keys (F-706.3): policies ai_app_keys_*. Only server/ai/appKeys.js calls it.
  * @template T
  * @param {{ connect?(): Promise<any> }} pool
@@ -230,6 +256,92 @@ export async function withAdminAudit(pool, fn) {
       "admin-audit",
     ],
     true,
+    fn,
+  );
+}
+
+/**
+ * Read-write transaction for accounts.touch (F-1203.1): policies accounts_touch_*, sees only the caller's accounts row.
+ * Only server/accounts.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool @param {string} userId
+ * @param {(client: any) => Promise<T>} fn @returns {Promise<T>}
+ */
+export async function withAccountTouch(pool, userId, fn) {
+  if (typeof userId !== "string" || toUserId(userId) !== userId) {
+    throw new Error("userId required");
+  }
+  return inTx(
+    pool,
+    [
+      "select set_config('app.user_id', $1, true), set_config('tudo.maintenance', 'account-touch', true)",
+      userId,
+    ],
+    false,
+    fn,
+  );
+}
+
+/**
+ * Read-only transaction for the admin account list (F-1203.1): policies account_admin_read on accounts, items,
+ * item_photos, tryon_renders, credit_grants, credit_ops. Only server/accounts.js calls it; aggregate SQL only.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withAccountAdmin(pool, fn) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "account-admin",
+    ],
+    true,
+    fn,
+  );
+}
+
+/**
+ * Transaction for account deletion jobs (F-1204.1): policies account_deletions_*, accounts_deletion_read and
+ * admin_audit_insert, with no pinned user (app.user_id = ''). Only server/accountDeletion.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @param {{ readOnly?: boolean }} [opts]
+ * @returns {Promise<T>}
+ */
+export async function withAccountDeletion(pool, fn, { readOnly = false } = {}) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "account-deletion",
+    ],
+    readOnly,
+    fn,
+  );
+}
+
+/**
+ * Read-write purge transaction for one user (F-1204.1): the only context that pins a user AND sets a maintenance
+ * value, so owner_only and the purge DELETE policies (accounts, credit_grants, credit_ops) match that user only.
+ * Only server/accountDeletion.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool @param {string} userId
+ * @param {(client: any) => Promise<T>} fn @returns {Promise<T>}
+ */
+export async function withAccountPurge(pool, userId, fn) {
+  if (typeof userId !== "string" || toUserId(userId) !== userId) {
+    throw new Error("userId required");
+  }
+  return inTx(
+    pool,
+    [
+      "select set_config('app.user_id', $1, true), set_config('tudo.maintenance', 'account-deletion', true)",
+      userId,
+    ],
+    false,
     fn,
   );
 }

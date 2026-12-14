@@ -1,5 +1,6 @@
 import { Btn } from "@/components/Btn";
 import { Icon } from "@/components/Icon";
+import { MenuButton, type MenuEntry } from "@/components/MenuButton";
 import { ADMIN_COPY } from "@/features/admin/copy";
 import { LAYOUT_COPY } from "@/features/layout/copy";
 import { SETTINGS_COPY } from "@/features/settings/copy";
@@ -25,6 +26,14 @@ export function Header({
   onAdmin?: () => void;
   onSignOut?: () => void;
 }) {
+  // Rarely used actions live in one secondary menu; "Thêm món đồ" stays the one primary action.
+  const more: MenuEntry[] = [
+    { label: LAYOUT_COPY.import, icon: <Icon name="import" />, onSelect: onImport },
+    { label: LAYOUT_COPY.export, icon: <Icon name="export" />, onSelect: onExport },
+    ...(onAdmin
+      ? [{ label: ADMIN_COPY.open, icon: <Icon name="settings" />, onSelect: onAdmin }]
+      : []),
+  ];
   return (
     <header className="topbar">
       <div className="brandmark">
@@ -45,22 +54,12 @@ export function Header({
             <Icon name="ai" />
           </button>
         )}
-        {onAdmin && (
-          <button className="icon-btn" onClick={onAdmin} aria-label={ADMIN_COPY.open}>
-            <Icon name="settings" />
-          </button>
-        )}
         {onSignOut && (
           <button className="icon-btn" onClick={onSignOut} aria-label={LAYOUT_COPY.signOut}>
             <Icon name="logout" />
           </button>
         )}
-        <Btn className="desktop-btn" onClick={onImport}>
-          <Icon name="import" /> Import
-        </Btn>
-        <Btn className="desktop-btn" onClick={onExport}>
-          <Icon name="export" /> Export
-        </Btn>
+        <MenuButton label={LAYOUT_COPY.more} icon={<Icon name="more" />} entries={more} />
         <Btn kind="primary" onClick={onAdd} aria-label={LAYOUT_COPY.addItem}>
           <Icon name="plus" /> <span>{LAYOUT_COPY.addItem}</span>
         </Btn>

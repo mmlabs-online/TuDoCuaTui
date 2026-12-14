@@ -60,7 +60,7 @@ describe("credit ledger (no database)", () => {
     expect([...kinds].sort()).toEqual(Object.keys(CREDIT_PRICES).sort());
   });
 
-  it("only app.js and paidCall.js import credits.js (F-706.4; creditsRoute.js reads prices from ai_config since F-1201.1), and only aiConfigRules.js, credits.js and paidCall.js import creditMath.js", () => {
+  it("only accounts.js, app.js and paidCall.js import credits.js (F-706.4; creditsRoute.js reads prices from ai_config since F-1201.1), and only aiConfigRules.js, credits.js and paidCall.js import creditMath.js", () => {
     const files = [...walk(server), ...walk(path.join(root, "src"))].filter(
       (f) => /\.(js|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f),
     );
@@ -72,7 +72,7 @@ describe("credit ledger (no database)", () => {
       importers("credits")
         .map((f) => path.basename(f))
         .sort(),
-    ).toEqual(["app.js", "paidCall.js"]);
+    ).toEqual(["accounts.js", "app.js", "paidCall.js"]); // accounts.js: admin list reuses computeBalance (F-1203.1)
     // paidCall.js maps a price from the config; aiConfigRules.js holds the defaults and the kind list.
     expect(
       importers("creditMath")

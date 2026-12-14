@@ -3,12 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import {
   AiAdminError,
+  type AdminAccount,
   type AdminAuditEntry,
   type AdminAuditPage,
   type AdminSpend,
   type AiAdminClient,
 } from "@/data/aiAdmin";
-import { AdminModal } from "./AdminModal";
+import { AdminPage } from "./AdminPage";
 import { ADMIN_COPY as COPY, adminErrorMessage } from "./copy";
 
 afterEach(cleanup);
@@ -27,6 +28,20 @@ const PENDING = [
   { userId: U1, amount: 300, createdAt: "2026-11-27T17:30:00Z" },
   { userId: U2, amount: 250, createdAt: "2026-11-28T03:00:00Z" },
 ];
+const TEST_ACCOUNT: AdminAccount = {
+  userId: "3b3b3b3b-3b3b-4b3b-8b3b-3b3b3b3b3b3b",
+  email: null,
+  firstSeenOn: "2026-12-01",
+  lastActiveOn: "2026-12-10",
+  itemCount: 0,
+  photoCount: 0,
+  photoCap: null,
+  renderCount: 0,
+  renderBytes: 0,
+  credits: { monthly: 0, lasting: 0, total: 0 },
+  welcome: "none",
+  aiNoticeAccepted: null,
+};
 const fail = (status: number, code: AiAdminError["code"]) => () => {
   throw new AiAdminError(status, code);
 };
@@ -63,6 +78,16 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
   spend: vi.fn(async () => SPEND),
   getGrantSettings: vi.fn(async () => ({ ...SETTINGS })),
   putGrantSettings: vi.fn(async (v) => ({ ...v, updatedAt: "t" })),
+  getAiConfig: vi.fn(async () => ({
+    prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
+    capMicroUsd: 20_000_000,
+    capCeilingMicroUsd: 20_000_000,
+    priceMax: 100,
+    tryOnEnabled: true,
+    updatedAt: "t",
+    canRaiseCap: true,
+  })),
+  putAiConfig: vi.fn(),
   listPending: vi.fn(async () => PENDING.map((a) => ({ ...a }))),
   approvePending: vi.fn(async () => ({ status: "approved" as const, amount: 300 })),
   addCredits: vi.fn(async (_u: string, amount: number) => ({ amount, replay: false })),
@@ -77,10 +102,15 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
     updatedAt: "2026-12-13T00:00:00Z",
   })),
   listAudit: vi.fn(async () => ({ entries: [], nextBefore: null })),
+  listAccounts: vi.fn(async () => ({ accounts: [], nextCursor: null })),
+  getAccount: vi.fn(),
+  getDeletion: vi.fn(async () => fail(404, "not_found")()),
+  scheduleDeletion: vi.fn(async () => fail(404, "not_found")()),
+  cancelDeletion: vi.fn(async () => fail(404, "not_found")()),
   ...o,
 });
 async function open(client: AiAdminClient, { isOwner = true } = {}) {
-  render(<AdminModal client={client} isOwner={isOwner} onClose={() => {}} />);
+  render(<AdminPage client={client} isOwner={isOwner} onBack={() => {}} />);
   await waitFor(() => expect(screen.queryByText(COPY.loading)).toBeNull());
 }
 const row = (provider: string) =>
@@ -114,6 +144,22 @@ describe("AdminModal sections", () => {
     expect(screen.getAllByText(adminErrorMessage("forbidden"))).toHaveLength(2);
     expect(screen.queryByRole("button", { name: COPY.retry })).toBeNull();
     expect(document.querySelector("[data-provider]")).toBeNull();
+  });
+});
+
+describe("AdminModal ai config", () => {
+  it("the AI config section renders between spend and pending for the owner and for a non-owner admin", async () => {
+    for (const isOwner of [true, false]) {
+      await open(fake(), { isOwner });
+      const ids = [...document.querySelectorAll("section[aria-labelledby]")].map((n) =>
+        n.getAttribute("aria-labelledby"),
+      );
+      const i = ids.indexOf("admin-ai-config-title");
+      expect(i).toBeGreaterThan(-1);
+      expect(ids[i - 1]).toBe(ids.find((x) => x?.includes("spend")));
+      expect(ids[i + 1]).toBe(ids.find((x) => x?.includes("pending")));
+      cleanup();
+    }
   });
 });
 
@@ -388,6 +434,25 @@ describe("AdminModal pending", () => {
     await open(client);
     fireEvent.click(btn(prow(U2), COPY.pending.addCredits));
     await waitFor(() => expect(userInput().value).toBe(U2));
+    expect(client.addCredits).not.toHaveBeenCalled();
+  });
+});
+
+describe("AdminModal accounts", () => {
+  it("accounts section mounted; Thêm credit from detail prefills CreditsSection", async () => {
+    const A1 = "2a2a2a2a-2a2a-4a2a-8a2a-2a2a2a2a2a2a";
+    const acc = { ...TEST_ACCOUNT, userId: A1, email: "a@example.com" };
+    const client = fake({
+      listAccounts: vi.fn(async () => ({ accounts: [acc], nextCursor: null })),
+      getAccount: vi.fn(async () => ({ account: acc, grants: [] })),
+    });
+    await open(client);
+    const accounts = section("admin-accounts-title");
+    fireEvent.click(within(accounts).getByText("a@example.com"));
+    fireEvent.click(
+      await within(accounts).findByRole("button", { name: COPY.accounts.actions.addCredits }),
+    );
+    await waitFor(() => expect(userInput().value).toBe(A1));
     expect(client.addCredits).not.toHaveBeenCalled();
   });
 });

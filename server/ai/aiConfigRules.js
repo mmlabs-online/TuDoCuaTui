@@ -69,3 +69,45 @@ export function parseAiConfigRow(row) {
     updatedAt: row.updated_at,
   });
 }
+
+/**
+ * The flat shape written to the audit log (F-1201.4): no secrets, no updatedAt.
+ * @param {AiConfig} cfg
+ */
+export function aiConfigAuditValue(cfg) {
+  return {
+    photoFill: cfg.prices.photo_fill,
+    suggest: cfg.prices.suggest,
+    outfitRender: cfg.prices.outfit_render,
+    capMicroUsd: cfg.capMicroUsd,
+    tryOnEnabled: cfg.tryOnEnabled,
+  };
+}
+
+/** True when the five editable values are equal (updatedAt is ignored). @param {AiConfig} a @param {AiConfig} b */
+export function sameAiConfig(a, b) {
+  return (
+    a.prices.photo_fill === b.prices.photo_fill &&
+    a.prices.suggest === b.prices.suggest &&
+    a.prices.outfit_render === b.prices.outfit_render &&
+    a.capMicroUsd === b.capMicroUsd &&
+    a.tryOnEnabled === b.tryOnEnabled
+  );
+}
+
+/** The admin API view of the config (F-1201.4). @param {AiConfig} cfg @param {boolean} canRaiseCap */
+export function toAiConfigView(cfg, canRaiseCap) {
+  return {
+    prices: {
+      photo_fill: cfg.prices.photo_fill,
+      suggest: cfg.prices.suggest,
+      outfit_render: cfg.prices.outfit_render,
+    },
+    capMicroUsd: cfg.capMicroUsd,
+    capCeilingMicroUsd: HARD_CAP_CEILING_MICRO_USD,
+    priceMax: PRICE_MAX,
+    tryOnEnabled: cfg.tryOnEnabled,
+    updatedAt: new Date(/** @type {any} */ (cfg.updatedAt)).toISOString(),
+    canRaiseCap,
+  };
+}
