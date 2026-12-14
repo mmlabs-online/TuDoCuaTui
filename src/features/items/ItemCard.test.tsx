@@ -105,3 +105,25 @@ describe("ItemCard photo", () => {
     expect(screen.getByText("Chưa có ảnh")).toBeTruthy();
   });
 });
+
+describe("ItemCard empty fields (UX review)", () => {
+  test("hides an empty brand and an empty location instead of placeholder text", () => {
+    render(<ItemCard item={makeItem()} age={ageInDays} onClick={() => {}} />);
+    expect(screen.queryByText(/Không hãng/)).toBeNull();
+    expect(screen.queryByText("Chưa có vị trí")).toBeNull();
+    expect(document.querySelector(".card-info .location")).toBeNull();
+    expect(document.querySelector(".card-info p")?.textContent).toBe("Áo");
+  });
+
+  test("shows brand and location when they are set", () => {
+    render(
+      <ItemCard
+        item={makeItem({ brand: "Ivy Moda", location: "Tủ 1" })}
+        age={ageInDays}
+        onClick={() => {}}
+      />,
+    );
+    expect(screen.getByText("Áo · Ivy Moda")).toBeTruthy();
+    expect(screen.getByText("Tủ 1")).toBeTruthy();
+  });
+});

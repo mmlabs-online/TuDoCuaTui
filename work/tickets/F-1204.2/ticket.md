@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P2 |
 | Size | S |
 | Areas | security, ui |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-14T00:52:36Z |
+| Claimed by | claude@2026-12-14T03:05:00Z |
 | PR | — |
 
 ## Goal

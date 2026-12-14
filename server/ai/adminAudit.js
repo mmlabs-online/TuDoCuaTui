@@ -13,6 +13,9 @@ export const ADMIN_AUDIT_ACTIONS = Object.freeze({
   CREDITS_MANUAL_ADDED: "credits.manual_added",
   CHARACTER_GENERATED: "character.generated",
   AI_CONFIG_UPDATED: "ai_config.updated",
+  ACCOUNT_DELETE_SCHEDULED: "account.delete_scheduled",
+  ACCOUNT_DELETE_CANCELLED: "account.delete_cancelled",
+  ACCOUNT_DELETE_COMPLETED: "account.delete_completed",
 });
 
 /** Every state-changing admin route ("<METHOD> <template>", as in OWNER_ONLY_ROUTES) and the action it records. */

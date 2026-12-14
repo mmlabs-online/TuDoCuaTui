@@ -34,6 +34,7 @@ export const OUTFITS_COPY = {
       `${name} · ${Math.round(minC)}–${Math.round(maxC)}°C` +
       (rain === null ? "" : ` · Mưa ${Math.round(rain)}%`),
     credit: "Open-Meteo",
+    place: "Thành phố",
     creditUrl: "https://open-meteo.com/",
   },
   occasion: { label: "Dịp", any: "Tất cả" },
@@ -66,6 +67,34 @@ export const OUTFITS_COPY = {
   },
   shuffle: "Đổi gợi ý",
   close: "Đóng",
+  credits: {
+    balance: (n: number) => `Còn ${n} credit`,
+    shortForAi: "Không đủ credit cho AI, “Đổi gợi ý” sẽ dùng gợi ý thường (miễn phí).",
+  },
+  filters: {
+    label: "Bộ lọc",
+    edit: "Sửa bộ lọc",
+    done: "Xong",
+    anyOccasion: "Mọi dịp",
+    noWeather: "Không theo thời tiết",
+    summary: (parts: string[]) => parts.join(" · "),
+  },
+  details: { open: "Xem chi tiết", close: "Thu gọn" },
+  wear: {
+    action: "Mặc bộ này hôm nay",
+    saving: "Đang ghi nhận…",
+    done: "Đã mặc hôm nay",
+    recorded: (n: number) => `Đã ghi nhận ${n} món mặc hôm nay.`,
+    already: (n: number) => `${n} món đã được ghi nhận hôm nay từ trước.`,
+    allAlready: "Bộ này đã được ghi nhận hôm nay rồi.",
+    undo: "Hoàn tác",
+    undoing: "Đang hoàn tác…",
+    undone: "Đã hoàn tác, số lần mặc trở lại như cũ.",
+    failed: (msg: string) => `Chưa ghi nhận được: ${msg}`,
+    partial: (n: number, msg: string) => `Mới ghi nhận ${n} món, các món còn lại chưa được: ${msg}`,
+    undoFailed: (msg: string) => `Chưa hoàn tác được hết: ${msg}`,
+    fallbackError: "Có lỗi xảy ra, thử lại nhé",
+  },
   empty: {
     title: "Chưa đủ đồ để phối",
     body: "Cần ít nhất một áo và một quần/váy, hoặc một đầm, set đồ hay áo dài đang dùng.",
@@ -75,10 +104,12 @@ export const OUTFITS_COPY = {
 
 /** "Xem trên nhân vật" (F-711.6.3). The notice body is D59 (7) word for word. */
 export const TRYON_COPY = {
-  open: "Xem trên nhân vật",
-  withCost: (n: number) => `Xem trên nhân vật ${CREDITS_COPY.cost(n)}`,
+  /** The paid action ("Xem chi tiết" only expands the card, for free). */
+  open: "Vẽ lên nhân vật",
+  withCost: (n: number) => `Vẽ lên nhân vật ${CREDITS_COPY.cost(n)}`,
+  /** A render already exists for this outfit: showing it costs nothing. */
+  viewSaved: `Xem ảnh đã vẽ ${CREDITS_COPY.cost(0)}`,
   checking: "Đang kiểm tra…",
-  collapse: "Thu gọn",
   retry: "Thử lại",
   picker: {
     legend: "Chọn nhân vật",

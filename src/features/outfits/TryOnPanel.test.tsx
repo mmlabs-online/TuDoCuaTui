@@ -101,21 +101,33 @@ const mount = (client: Client, x: Extra = {}) => {
   return { ...view, p, again: (y: Extra) => view.rerender(<TryOnPanel {...p} {...y} />) };
 };
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+/** The panel mounts on an expanded card and checks the cost at once (free); this lets that lookup settle. */
 const openPanel = async () => {
-  fireEvent.click(btn(TRYON_COPY.open));
   await act(async () => {});
 };
 const costBtn = (n = 13) => btn(TRYON_COPY.withCost(n));
 const flush = () => act(async () => {});
 
 describe("TryOnPanel: sending", () => {
-  it("collapsed panel sends nothing on mount", async () => {
+  it("mounting (an expanded card) runs one free lookup and never renders or loads a picture", async () => {
     const c = makeClient();
     mount(c);
     await flush();
-    expect(c.lookup).not.toHaveBeenCalled();
+    expect(c.lookup).toHaveBeenCalledTimes(1);
     expect(c.render).not.toHaveBeenCalled();
     expect(c.image).not.toHaveBeenCalled();
+  });
+
+  it("no character yet: the draw button is shown disabled and nothing is sent; a character later runs the lookup", async () => {
+    const c = makeClient();
+    const m = mount(c, { characterId: null });
+    await flush();
+    expect(btn(TRYON_COPY.open).disabled).toBe(true);
+    expect(c.lookup).not.toHaveBeenCalled();
+    m.again({ characterId: "nu" });
+    await flush();
+    expect(c.lookup).toHaveBeenCalledTimes(1);
+    expect(c.render).not.toHaveBeenCalled();
   });
 
   it("opening runs one lookup with the card's item ids and the character; checking label while pending", async () => {
@@ -123,7 +135,6 @@ describe("TryOnPanel: sending", () => {
     const d = deferred<RenderLookup>();
     c.lookup.mockReturnValue(d.promise);
     mount(c);
-    fireEvent.click(btn(TRYON_COPY.open));
     expect(c.lookup).toHaveBeenCalledTimes(1);
     expect(c.lookup.mock.calls[0][0]).toEqual({ itemIds: ["a", "b", "c"], characterId: "nu" });
     const checking = btn(TRYON_COPY.checking);
@@ -155,7 +166,7 @@ describe("TryOnPanel: cost and picture", () => {
     const c = makeClient();
     mount(c);
     await openPanel();
-    expect(costBtn(13).textContent).toBe("Xem trên nhân vật · 13 credit");
+    expect(costBtn(13).textContent).toBe("Vẽ lên nhân vật · 13 credit");
   });
 
   it("shows the lookup cost, not the price table (9 vs 13)", async () => {
@@ -361,20 +372,33 @@ describe("TryOnPanel: generating and failures", () => {
     expect(screen.queryByRole("button", { name: TRYON_COPY.retry })).toBeNull();
   });
 
-  it("collapse during generating does not abort; late result is ignored; reopening looks up again", async () => {
+  it("collapsing the card during generating does not abort; late result is ignored; reopening looks up again", async () => {
     const c = makeClient();
     const d = deferred<RenderResult>();
     c.render.mockReturnValue(d.promise);
-    mount(c);
+    const m = mount(c);
     await openPanel();
     fireEvent.click(costBtn());
     await waitFor(() => expect(c.render).toHaveBeenCalled());
     expect(c.render.mock.calls[0][2]).toBeUndefined();
-    fireEvent.click(btn(TRYON_COPY.collapse));
+    m.unmount();
     await act(async () => d.resolve(result()));
     expect(screen.queryByRole("img")).toBeNull();
+    mount(c);
     await openPanel();
     expect(c.lookup).toHaveBeenCalledTimes(2);
+    expect(c.render).toHaveBeenCalledTimes(1);
+  });
+
+  it("redraw without enough credits: the redraw button is shown disabled with the reason", async () => {
+    const c = makeClient();
+    c.lookup.mockResolvedValue(lk({ cost: 0, renderId: "r9" }));
+    mount(c, { load: loaded({}, 5) });
+    await openPanel();
+    await screen.findByRole("img");
+    expect(btn(TRYON_COPY.redraw.label(13)).disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toBe(TRYON_COPY.blocked.short(5, 13));
+    expect(c.render).not.toHaveBeenCalled();
   });
 
   it("redraw: confirm line, cancel sends nothing, confirm sends redraw with a new key, old picture stays", async () => {

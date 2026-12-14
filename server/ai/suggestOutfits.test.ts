@@ -162,6 +162,7 @@ async function start(
   const logs: Record<string, unknown>[] = [];
   const server = http.createServer(
     createApp({
+      accountDeletion: { isWriteBlocked: async () => false },
       pool: (opts.pool === false
         ? null
         : fakePool({

@@ -1,5 +1,15 @@
 export const LAYOUT_COPY = {
   addItem: "Thêm món đồ",
+  more: "Thêm tuỳ chọn",
+  import: "Import",
+  export: "Export",
+  stale: {
+    some: (n: number) => `Hôm nay có ${n} món lâu chưa mặc — thử một món nhé?`,
+    none: "Không có món nào bị bỏ quên quá 90 ngày.",
+    noData:
+      "Chưa có lần mặc nào được ghi lại. Chọn một bộ trong “Hôm nay mặc gì?” rồi bấm “Mặc bộ này hôm nay” để bắt đầu.",
+  },
+  collage: "Một vài món đồ trong bộ sưu tập",
   signOut: "Đăng xuất",
   version: (v: string) => `Phiên bản ${v}`,
   serverUnavailable: {

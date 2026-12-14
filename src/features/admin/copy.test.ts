@@ -31,6 +31,25 @@ describe("admin copy", () => {
       expect(text).not.toContain(secret);
     }
   });
+  it("accounts copy block is complete", () => {
+    const a = ADMIN_COPY.accounts;
+    for (const t of [
+      a.title,
+      a.empty,
+      a.more,
+      a.moreFailed,
+      a.sortHint,
+      a.back,
+      a.notFound,
+      a.noEmail,
+    ])
+      expect(t.length).toBeGreaterThan(0);
+    expect(Object.keys(a.sort)).toEqual(["lastActive", "credits", "storage"]);
+    expect(Object.keys(a.welcome)).toEqual(["approved", "pending", "none"]);
+    expect(Object.keys(a.history.bucket)).toEqual(["welcome", "monthly", "manual"]);
+    expect(a.sort.storage).toBe("Dung lượng");
+    expect(a.fields.storage).toBe("Dung lượng render");
+  });
   it("audit copy block is complete", () => {
     const a = ADMIN_COPY.audit;
     for (const t of [a.title, a.empty, a.more, a.moreFailed, a.noValue])

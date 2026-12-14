@@ -70,6 +70,21 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
       </>
     ),
     check: <path d="m5 12 4 4L19 6" />,
+    more: (
+      <>
+        <circle cx="5" cy="12" r="1.2" />
+        <circle cx="12" cy="12" r="1.2" />
+        <circle cx="19" cy="12" r="1.2" />
+      </>
+    ),
+    refresh: (
+      <>
+        <path d="M20 11a8 8 0 0 0-14.7-4.4L4 8" />
+        <path d="M4 4v4h4" />
+        <path d="M4 13a8 8 0 0 0 14.7 4.4L20 16" />
+        <path d="M20 20v-4h-4" />
+      </>
+    ),
     settings: (
       <>
         <circle cx="12" cy="12" r="3" />

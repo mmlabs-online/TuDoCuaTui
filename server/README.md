@@ -175,6 +175,24 @@ docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudo
 
 Scheduling it is a deployment-repo follow-up.
 
+## Account deletion (F-1204.1)
+
+`server/accountDeletion.js` removes one account (D61, OQ-31/32/33). Scheduling (the admin route is F-1204.2, self-service is F-104) writes a job in `account_deletions` with `purge_after` = scheduled + 168 hours. While the job is `scheduled` or `purging`, every non-GET `/api` request of that user answers `403 account_deletion_pending` (the owner is never gated and can never be scheduled); GET still works. Cancel is possible until the runner claims the job.
+
+- **Timer:** `server/index.js` starts a timer (first run after 1 minute, then every 10) only when both the database and Drive are configured; the log shows `{"event":"account_deletion_runner","code":"started"}` once. Each run claims up to 5 due jobs with a 15-minute lease.
+- **Order:** wait for in-flight work (an upload, restore, render or AI call of that user in this instance, or a pending render with a live lease: the job is deferred and retried 10 minutes later), then the Drive pass (the user's referenced files plus files tagged `app=tudo` / `app=tudo-render` and `userId` in the user's folder, one by one; the folder itself is never deleted or trashed), then one transaction that deletes every row of the user (items, photos, wear logs, locations, renders, suggest cache, AI settings, credit ops and grants, the accounts row) and writes the completion audit row (counts only). A crash before the commit changes nothing and the job is re-run when the lease expires.
+- **Drive failures:** a failed delete defers the job; after 5 runs with a failure the purge goes ahead and the files left behind keep their tags and have no row, so `photo-sweep.js` and `render-sweep.js` remove them. `driveLeftovers` in the job counts says how many.
+- `ai_spend_ops` (no user id) and `admin_audit` are kept (OQ-32, OQ-29).
+
+CLI: `node server/account-deletion.js [--apply] [--limit 1..20]`. Without `--apply` it only prints `due N purging M`. With `--apply` it runs the same engine (finishes a stuck job; exit 1 if a job failed, 2 on bad usage or missing Drive/DB config). It cannot see the server's in-memory upload slots, so only the database render lease defers a purge there. It prints counts only.
+
+Runbook (dry-run first, then `--apply`):
+
+```
+docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/account-deletion.js
+docker compose -p tudocuatui -f apps/tudocuatui/compose.yml --env-file apps/tudocuatui/release.env exec tudocuatui node server/account-deletion.js --apply
+```
+
 ## AI settings (T-018)
 
 `GET /api/ai-settings` returns `{ settings: AiSettingsView | null }` (provider, model, masked `keyHint`, `hasKey`, `modelSupported`, `updatedAt`; never the key). `PUT /api/ai-settings` takes `{ provider, model }` only; any other field, including `apiKey`, answers 400 `bad_request`. Since F-706.8 no BYOK key is stored or sealed and the legacy ciphertext was deleted by migration `20261207120000_ai_settings_purge_byok` (D52). `DELETE /api/ai-settings/key` stays (idempotent) until a follow-up retires it. Settings live in the caller's `ai_settings` row (one per user, primary key `user_id`, D33). The shared model is `defaultModelOf("gemini")` (`gemini-3.5-flash-lite`, T-033); a stored retired Gemini id is shown and saved as its replacement (`RETIRED_MODEL_ALIASES` in `server/ai/catalog.js`), with no DB migration.
