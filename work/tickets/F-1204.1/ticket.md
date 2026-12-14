@@ -47,6 +47,7 @@ Remove one account's data from the DB and Drive safely, in a resumable way, shar
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+2026-12-14 (batch 2026-12-14-1, Q5): Ming: "câu 5 không tách" — do not split; this ticket keeps the whole scope (job table, write gate, schedule/cancel/preview, runner, Drive + DB purge, in-flight wait, re-join).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
