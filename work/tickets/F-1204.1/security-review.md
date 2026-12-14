@@ -161,3 +161,70 @@ I only had Read, Grep and Glob, so I did not run git, the checks or the tests. I
 - Attempt-1 notes 3 to 7 are still open as notes. None of them changed.
 
 Files: /home/user/TuDoCuaTui-b-F-1204.1/db/migrations/20261214130000_account_deletions.sql, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletion.js, /home/user/TuDoCuaTui-b-F-1204.1/server/account-deletion.js, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletion.db.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletionRun.db.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/server/accounts.js
+
+## Attempt 3
+
+## Security review: F-1204.1, attempt 3 (rework 5c640a4)
+
+**Verdict: PASS from security.** The rework resolves all four targeted findings. cancelProtected respects RLS and the admin_audit writer rules, and its guarded update is race-safe. I found no new 🔴 or 🟡 issue, only three 🟢 notes.
+
+I only had Read, Grep and Glob, so I did not run git, the checks or the tests. The pass/fail status of the checks comes from impl-log.md "## Attempt 3": typecheck, format:check, test (3401 passed, DB suites ran) and build were all green. I did not open any `.env*` file.
+
+### 1. Are the targeted findings resolved?
+- **🔴1 (fixed clock in the tests): resolved.**
+  - `server/accountDeletion.db.test.ts:15,24-25,82-83` anchors `base` to `Date.now()`, rounded to the second, and resets it per test. The expected values are now worked out from it (`at(base + 168 * H)`, `:98,102,109,121,262,293-294`).
+  - `server/accountDeletionRun.db.test.ts:24-25` and `beforeEach` `:169-171` reset `T0` and `PURGE_AT` per test.
+  - Every `schedule` call runs at the current time or later (`:141` at T0; `:234` and `:448` in the future), so the insert guard in the migration at `:55` cannot fire.
+  - The crash re-run at `:335-337` schedules again at the per-test `T0`. That is only seconds old, well inside the 5-minute slack.
+  - The fixed dates still in `server/accountDeletion.test.ts:74-85` are a pure mapper test that never touches the DB. The ones at `server/accountDeletionRun.db.test.ts:471-472` are `ai_spend_ops` label values the guard does not check. Neither depends on the clock.
+- **🟡2 (a protected job stuck in `purging`): resolved.**
+  - `server/accountDeletion.js:257-272` sets the job to `cancelled` with `finished_at`, `cancelled_by = requested_by` and `lease_expires_at = null`, guarded on `id + attempts + state = 'purging'`. In the same transaction it writes `account.delete_cancelled` with `new_value {reason: "protected"}`.
+  - After that, `isWriteBlocked` (`:484`) is false and nothing is queued, so a later loss of protection can no longer trigger a silent purge.
+  - The test `server/accountDeletionRun.db.test.ts:198-249` asserts all of this for both the admin_role case and the owner case: cancelled, `isWriteBlocked` false, no data change, and the audit row.
+- **🟢5 (owner check skipped when the accounts row is missing): resolved.** `server/accountDeletion.js:302-310` now always calls `protectedReason` with `adminRole: target?.adminRole ?? false`, so the owner check runs even when `target` is null. There is no test for this exact case (see note C).
+- **🟢7 (invalid TUDO_OWNER_SUB in the CLI): resolved.** `server/account-deletion.js:68-73` exits 2 with `config error: TUDO_OWNER_SUB` and never prints the value. The test at `server/account-deletion.cli.test.ts:90-95` asserts the exact stderr, so the value cannot leak.
+
+### 2. Does cancelProtected respect RLS and the admin_audit writer rules? Yes
+- **RLS:** `withAccountDeletion` sets `tudo.maintenance = 'account-deletion'` (`server/db.js:314-322`).
+  - The update policy (`db/migrations/20261214130000_account_deletions.sql:46-48`) allows only active rows (`state in ('scheduled','purging')`), and the row is `purging`. The WITH CHECK only needs the maintenance value.
+  - The CHECK constraints are met: `cancelled` has `finished_at` (`:30`) and `cancelled_by` (`:31`).
+  - The guard trigger (`:58-60`) is not hit, because none of the frozen columns change.
+  - Once cancelled, the row is terminal and no longer matches the USING clause, so it is frozen.
+- **admin_audit:** `'account-deletion'` is in `ADMIN_AUDIT_WRITERS` (`server/db.js:45-51`) and in the insert policy (`migration:82-83`).
+  - `recordAudit` runs on the same transaction client, after the update. A failed audit insert rolls back the cancel.
+  - The action is a known constant and matches the action regex in `20261213140000_admin_audit.sql:13`.
+  - The `new_value` key `reason` passes `SECRET_KEY_RE`. The value is flat and contains no user data.
+
+### 3. Is the guarded update race-safe? Yes
+- The claim (`server/accountDeletion.js:501-516`) increments `attempts` atomically under `FOR UPDATE SKIP LOCKED`. Any runner that reclaims the job after the lease expires gets a different `attempts`, so the stale runner's `cancelProtected` matches 0 rows and returns before the audit (`:264`). This gives no duplicate audit row and no clobbered state.
+- `purge()` re-locks the row and checks `attempts` (`:199-206`). A purge and a protected-cancel can only share the same `attempts` inside the same `process()` call, and there they run one after the other.
+- Manual `cancel()` only matches `scheduled` (`:434-435`), so it cannot interleave with a `purging` cancel.
+- The update does not require a live lease. If the lease expired and nobody reclaimed the job, the cancel still goes through. That is the safe direction, since it ends the job instead of deleting data.
+- The protection read (`:299-301`) is a separate read-only transaction. That leaves a time-of-check/time-of-use gap only in the cancel direction, which is harmless. The opposite gap, a promotion during the Drive pass, is attempt-2 note 6 and is still open as a follow-up.
+
+### 4. New issues
+
+**🟢 A. The CLI still runs with no owner protection when TUDO_OWNER_SUB is unset**
+- Where: `server/account-deletion.js:68-69`. An unset or empty value gives `ownerSub = null`, and the run continues.
+- The server instead refuses to start without it (`server/auth.js:23`).
+- Impact: low. `admin_role` is still checked again at purge time, and the server always refuses to schedule the owner. But the CLI's owner check fails open, which is the gap finding 7 was meant to close.
+- Fix: the same as the server. When `!env.TUDO_OWNER_SUB?.trim()`, print `config error: TUDO_OWNER_SUB` and exit 2. Add a case to `account-deletion.cli.test.ts`.
+
+**🟢 B. Who the protected cancel is attributed to, and how it is counted**
+- Where: `server/accountDeletion.js:260-262,266`.
+- `cancelled_by` and the audit `actor_user_id` are set to the original requester, so the audit log shows that admin as having cancelled. Only `new_value.reason = "protected"` shows it was the system.
+- `process()` returns `"deferred"` for a cancelled job (`:313`), so the runner log and the CLI output (`deferred N`) count a terminal cancel as a deferral.
+- Fix (optional): return a distinct result such as `cancelled`, and count it separately in `runDue` and the CLI. The attribution is acceptable as long as `reason` stays mandatory on this path.
+
+**🟢 C. No regression test for finding 5**
+- Where: `server/accountDeletionRun.db.test.ts:236-247` only tests the owner case with the accounts row still present.
+- Under R8, add a case: delete A's `accounts` row as admin, run with `ownerSub: A.userId`, and expect the job to be cancelled with nothing purged.
+
+**Not a finding:** protection is checked after the busy, render-pending and no-Drive deferrals (`server/accountDeletion.js:278-298`). The busy and render-pending deferrals are short. The no-Drive path cannot happen in production, because the timer only starts when Drive is set up (`server/index.js:81-85`) and the CLI exits when Drive is off.
+
+### Follow-ups (out of scope)
+- Attempt-2 note 6: re-read `admin_role` inside `purge()` after `lockAccount`.
+- A separate migration owner role (would change D24).
+- An entry in decisions.md that the app clock is trusted for claims.
+
+Files: /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletion.js, /home/user/TuDoCuaTui-b-F-1204.1/server/account-deletion.js, /home/user/TuDoCuaTui-b-F-1204.1/server/account-deletion.cli.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletion.db.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletionRun.db.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/db/migrations/20261214130000_account_deletions.sql, /home/user/TuDoCuaTui-b-F-1204.1/server/ai/adminAudit.js, /home/user/TuDoCuaTui-b-F-1204.1/server/db.js, /home/user/TuDoCuaTui-b-F-1204.1/server/auth.js

@@ -122,3 +122,48 @@ A 🔴 in security-review.md Attempt 2 turns this PASS into REWORK. Rework attem
 2. 🟡 2: a protected deferral leaves the job in `purging`. It cannot be cancelled, the admin stays write-blocked, and it purges silently once protection lapses. On `protected`, end the job (state `cancelled`, finished_at, cancelled_by = requested_by or a system id, guarded on id+attempts) and write an audit row with a reason. Test that the job is cancelled and isWriteBlocked is false.
 3. 🟢 5 (cheap): check the owner even when the accounts row is missing.
 4. 🟢 7 (cheap): the CLI exits 2 with `config error: TUDO_OWNER_SUB` when the variable is set but invalid.
+
+## Attempt 3 — 2026-12-14
+Verdict: PASS
+
+Reviewed in `/home/user/TuDoCuaTui-b-F-1204.1` on branch `ticket/F-1204.1` at `20a214c`. The code under review is `5c640a4`; `20a214c` changes only `ticket.md`. Attempt 3 touches only `server/accountDeletion.js`, `server/account-deletion.js`, the two deletion DB test files, `server/account-deletion.cli.test.ts` and impl-log.md. The migration is unchanged.
+
+### Checks (run by reviewer)
+- `pnpm typecheck`: exit 0
+- `pnpm format:check`: exit 0, "All matched files use the correct format."
+- `pnpm build`: exit 0
+- `pnpm test` with TEST_DATABASE_URL set (local bc2 cluster) and OPENAI_API_KEY unset. Run 1: exit 1, `Tests 1 failed | 3400 passed (3401)`. The one failure was `server/ai/renderRoute.db.test.ts > two concurrent redraws of the same render -> 1 fetch`, a 2 s `until()` timeout. This is the known flake BUG-018, and this ticket does not touch that file. The file passed 3 of 3 solo re-runs (29/29 each). Run 2 of the full suite: exit 0, `Test Files 230 passed (230)`, `Tests 3401 passed (3401)`.
+- DB tests ran, none skipped: a verbose run of `server/accountDeletion*` and `server/account-deletion*` passed 52 of 52 tests in 4 files.
+- My results match impl-log Attempt 3: 3401 tests, which is 3400 plus the new CLI test.
+
+### Blockers from review agents (orchestrator, attempt 2): verification
+- [x] 1. 🔴 The test clocks follow the real time. `server/accountDeletion.db.test.ts:15,24,82` sets `base = nowMs()` (Date.now() truncated to the second) in each `beforeEach`. `server/accountDeletionRun.db.test.ts:24,169-170` resets `T0`/`PURGE_AT` from Date.now() in each `beforeEach`. Every expected date is now computed from these values, for example `at(base + 168 * H)` and `at(base + 24 * H)`. No assertion was dropped: the replaced literals map one to one onto derived values. Grep finds no `2026-12-…` literal left in either DB file. The only one left is in the pure `server/accountDeletion.test.ts:74-85`, which tests the `toDeletionStatus` mapper and never touches the DB. Every insert in these files uses `scheduled_at` = the test clock, which starts at the real time and only moves forward, so the DB `now() - 5 min` guard no longer depends on the date the tests run. The crash-recovery loop resets `clock = T0` within the same test, which takes seconds, well inside the 5-minute window. `app.db.test.ts` schedules through the app's default `now = Date.now`.
+- [x] 2. 🟡 A protected job is now cancelled and audited instead of left in `purging`. `server/accountDeletion.js:257-272` `cancelProtected` sets `state = 'cancelled'`, `finished_at`, `cancelled_by = requested_by` and `lease_expires_at = null`. The update is guarded on `id`, `attempts` and `state = 'purging'`, and the audit row is written only when that update hits a row. The audit is `account.delete_cancelled` with `oldValue.purgeAfter` and `newValue { reason: "protected" }`. Both the cancelled row and the audit row are allowed by the existing CHECKs, the update policy and the trigger (no frozen column changes). The caller is at `:311`. Test: `accountDeletionRun.db.test.ts:218-247` `expectEnded` checks the admin_role case first and then the owner case after a fresh schedule. For each it asserts that the snapshot is unchanged (nothing purged), the latest job is `cancelled` with `cancelled_by = OWNER_A` and a non-null `finished_at`, `isWriteBlocked(A)` is false, and the n-th `account.delete_cancelled` audit row carries `reason: "protected"`. It passed.
+- [x] 3. 🟢 The owner check now runs when the accounts row is missing. `server/accountDeletion.js:302-309` no longer short-circuits on `target &&` and passes `adminRole: target?.adminRole ?? false`. `protectedReason` checks the owner first, so a missing row with `userId === ownerSub` now returns `owner` and the job is cancelled. No test covers the missing-row case (Nit 1). The code path is one line, and `protectedReason`'s owner branch has a unit test.
+- [x] 4. 🟢 The CLI exits 2 on an invalid `TUDO_OWNER_SUB`. `server/account-deletion.js:68-73` prints `config error: TUDO_OWNER_SUB` and returns 2 when the variable is set but `toUserId` rejects it. This happens before any pool or Drive client is created, and the message does not echo the value. An unset or empty variable still means `ownerSub = null`. Test: `account-deletion.cli.test.ts › a set but invalid TUDO_OWNER_SUB exits 2 …` asserts exit 2 and that the only stderr line is exactly that message. It passed.
+
+### Acceptance criteria
+The criteria are unchanged from Attempt 1, and all of them are still met. The full suite is green on run 2 and the Attempt 1 evidence tests still pass (E3 schedule refusals, T4 write gate, CLI exits, runner and crash recovery). The only behaviour change is at purge time: a job whose account became protected now ends as `cancelled`. Before, it was deferred forever. This matches the Safeguards ("cannot be deleted", "an audit entry when … cancelled") and the gate contract (only `scheduled`/`purging` block writes).
+
+### Issues
+None.
+
+### Scope
+Every file changed in attempt 3 is in the plan's file list, and each change is for one of the 4 blockers. The working tree also has an uncommitted change to `work/tickets/F-1204.1/security-review.md` that I did not make (orchestrator bookkeeping).
+
+### Rules (CLAUDE.md)
+No violations found. R7: nothing outside the 4 items. R8: items 1, 2 and 4 have tests. For item 3, see Nit 1.
+
+### Blockers from review agents
+None remaining. The 4 attempt 2 items are resolved as shown above.
+
+### Nits (do not block)
+- 💭 1. No test covers a protected owner whose accounts row is missing (item 3). Deleting A's accounts row before `runDue` with `ownerSub = A` and asserting `expectEnded` would lock this in.
+- 💭 2. The test title `re-checks protection at purge time … -> deferred protected` still says "deferred". `runDue` also counts a protected cancellation as `deferred: 1`, because `process()` returns `"deferred"`. Renaming the title, or adding a `cancelled` count later, would make the report clearer.
+- 💭 3. The protection check runs after the busy, render-pending and `drive_not_configured` defers. A protected job with no Drive configured is deferred rather than cancelled until Drive is set up. This is harmless.
+- 💭 4. `accountDeletionRun.db.test.ts:544` compares `first_seen_on` with `Date.now() + 7 h` computed after the request. It could flake exactly at Vietnam midnight. This is unrelated to the clock rework.
+- 💭 5. Attempt 2's Nit 1 still applies: the re-check is not under the account lock inside `purge()`.
+
+### Follow-ups (out of scope)
+- As in Attempt 2: the claim still compares against the app clock (decisions.md note), and a separate migration owner role.
+- The BUG-018 renderRoute flake hit again in full-suite run 1.
