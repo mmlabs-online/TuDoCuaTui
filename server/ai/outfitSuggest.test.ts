@@ -226,6 +226,22 @@ describe("buildSuggestPrompt", () => {
     expect(buildSuggestPrompt([cand(1), cand(2)], ctx({ occasion: null })).prompt).toBe(prompt);
   });
 
+  it("names concrete rain-sensitive pieces for rain=true days", () => {
+    const { prompt } = buildSuggestPrompt(
+      [cand(1), cand(2)],
+      ctx({ weather: { ...W, rain: true } }),
+    );
+    expect(prompt).toContain(
+      "rain=true avoid pieces that suffer in rain (high heels, suede, silk, satin",
+    );
+  });
+
+  it("asks for variety across outfits and a bag or accessory when one suits", () => {
+    const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx());
+    expect(prompt).toContain("do not repeat a piece across outfits if another fits");
+    expect(prompt).toContain("add a bag or accessory when one suits");
+  });
+
   it("with an occasion adds one line naming it, before the Rules", () => {
     for (const id of SUGGEST_OCCASIONS) {
       const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx({ occasion: id }));

@@ -62,6 +62,20 @@ export const EDITOR_COPY = {
 
 export const GRID_COPY = { loadMore: "Xem thêm" } as const;
 
+/** Stats tiles: a figure only when there is data behind it, otherwise an invitation that leads to where it is entered. */
+export const STATS_COPY = {
+  total: "Tổng món đồ",
+  locations: (n: number) => `${n} vị trí lưu trữ`,
+  addLocation: "Thêm vị trí lưu trữ",
+  value: "Tổng giá trị",
+  valueHint: "Giá mua ban đầu",
+  addPrice: "Thêm giá mua để xem tổng giá trị",
+  mostWorn: "Mặc nhiều nhất",
+  wears: (n: number) => `${n} lần mặc`,
+  noWears: "Chưa có lần mặc nào",
+  recordWear: "Ghi lại bộ mặc hôm nay",
+} as const;
+
 export function lastWornLabel(lastWorn: string, days: number): string {
   if (lastWorn === "") return EDITOR_COPY.wear.neverWorn;
   if (days > 365) return EDITOR_COPY.wear.overYear;

@@ -9,12 +9,13 @@ vi.mock("@/data/photos", () => photos);
 
 afterEach(cleanup);
 
-const renderEditor = (item: Item, isNew: boolean) =>
+const renderEditor = (item: Item, isNew: boolean, focusField?: "price" | "location") =>
   render(
     <Editor
       item={item}
       locations={[]}
       isNew={isNew}
+      focusField={focusField}
       saving={false}
       update={vi.fn()}
       onClose={vi.fn()}
@@ -36,5 +37,13 @@ describe("Editor initial focus", () => {
     renderEditor({ ...blankItem(), name: "Áo thun" }, false);
     const dialog = screen.getByRole("dialog", { name: "Áo thun" });
     expect(document.activeElement).toBe(dialog);
+  });
+
+  test("opened from a stats invitation: focuses the missing field (price or location)", () => {
+    renderEditor({ ...blankItem(), name: "Áo thun" }, false, "price");
+    expect(document.activeElement).toBe(screen.getByLabelText("Giá mua (₫)"));
+    cleanup();
+    renderEditor(blankItem(), true, "location");
+    expect(document.activeElement).toBe(screen.getByLabelText("Vị trí lưu trữ"));
   });
 });

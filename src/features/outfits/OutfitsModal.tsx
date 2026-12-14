@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Btn } from "@/components/Btn";
 import { Icon } from "@/components/Icon";
-import { ItemPhoto } from "@/components/ItemPhoto";
 import { Modal } from "@/components/Modal";
 import {
   OCCASION_IDS,
@@ -11,7 +10,6 @@ import {
 } from "@/constants/occasions";
 import { normalizeOutfitColors, outfitColorChoices } from "@/constants/outfitColors";
 import { characterLabel } from "@/constants/characters";
-import { categoryIcons } from "@/constants/wardrobe";
 import { WEATHER_PLACES } from "@/constants/weather";
 import type { AiCreditsClient } from "@/data/aiCredits";
 import { AiSettingsError } from "@/data/aiSettings";
@@ -22,6 +20,8 @@ import type { Weather, WeatherClient } from "@/data/weather";
 import { aiAvailability } from "@/features/items/aiFill";
 import { useAiLoad } from "@/features/items/useAiLoad";
 import { ColorPicker } from "@/features/outfits/ColorPicker";
+import { OutfitCard } from "@/features/outfits/OutfitCard";
+import type { WearFn } from "@/features/outfits/wearOutfit";
 import { OUTFITS_COPY as COPY, TRYON_COPY } from "@/features/outfits/copy";
 import { AiStateNote } from "@/features/settings/AiStateNote";
 import { CREDITS_COPY } from "@/features/settings/copy";
@@ -49,35 +49,20 @@ export const WEATHER_WAIT_MS = 5000;
 
 type WeatherStatus = "off" | "loading" | "ready" | "failed";
 
-const icon = (item: Item) => <span>{categoryIcons[item.category]}</span>;
-
-function PieceButton({ item, onOpenItem }: { item: Item; onOpenItem: (item: Item) => void }) {
-  return (
-    <button
-      className="outfit-piece"
-      aria-label={COPY.openItem(item.name || item.category)}
-      onClick={() => onOpenItem(item)}
-    >
-      <span className="outfit-thumb">
-        {item.photo ? <ItemPhoto src={item.photo} alt="" fallback={icon(item)} /> : icon(item)}
-      </span>
-      <span className="outfit-name">{item.name || item.category}</span>
-      <small>{item.category}</small>
-    </button>
-  );
-}
-
 export function OutfitsModal({
   items,
   onClose,
   onOpenItem,
   weather,
   ai,
+  wear,
 }: {
   items: Item[];
   onClose: () => void;
   onOpenItem: (item: Item) => void;
   weather?: WeatherClient;
+  /** The existing per-item wear call; enables "Mặc bộ này hôm nay" on every card. */
+  wear?: WearFn;
   ai?: {
     credits: Pick<AiCreditsClient, "get">;
     outfits: AiOutfitSuggester;
@@ -280,32 +265,166 @@ export function OutfitsModal({
     setSeed((s) => s + 1);
   };
 
+  const hasResults = status !== "loading" && outfits.length > 0;
+  // Filters fold into a one-line summary while there are outfits to show; "Sửa bộ lọc" reopens them and they stay
+  // open (also while the weather loads) until "Xong".
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const showFilters = filtersOpen || outfits.length === 0;
+  const colorLabel = (id: string) => colorChoices.find((c) => c.id === id)?.label ?? id;
+  const summary = COPY.filters.summary([
+    occasion ? OCCASION_LABELS[occasion] : COPY.filters.anyOccasion,
+    colors.length ? colors.map(colorLabel).join(", ") : COPY.colors.any,
+    ...(weather ? [placeName || COPY.filters.noWeather] : []),
+  ]);
+  const balance = ai && load.state === "loaded" ? load.view.balance.total : null;
+
+  // The character choice sits next to the render action it affects; the last choice is remembered per device.
+  const renderPanel = (pieces: Item[], key: string) =>
+    renderClient
+      ? () => (
+          <>
+            {offered.length > 0 && characterId && (
+              <fieldset className="outfit-occasion outfit-character" disabled={busy > 0}>
+                <legend>{TRYON_COPY.picker.legend}</legend>
+                {offered.map((c) => (
+                  <label className="outfit-occasion-chip" key={c.id}>
+                    <input
+                      type="radio"
+                      name={`outfit-character-${key}`}
+                      value={c.id}
+                      checked={characterId === c.id}
+                      onChange={() => {
+                        saveCharacter(c.id);
+                        setStoredCharacter(c.id);
+                      }}
+                    />
+                    <span>{characterLabel(c.id)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {characters.status === "failed" && (
+              <p className="outfit-render-note" role="alert">
+                {TRYON_COPY.picker.failed}{" "}
+                <button className="text-btn" onClick={characters.retry}>
+                  {TRYON_COPY.retry}
+                </button>
+              </p>
+            )}
+            {characters.status === "loaded" && offered.length === 0 && (
+              <p className="outfit-render-note">{TRYON_COPY.picker.none}</p>
+            )}
+            {tryOn(pieces)}
+          </>
+        )
+      : undefined;
+
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={onClose} className="modal-outfits">
       <div className="modal-header">
         <div>
           <p className="eyebrow">{COPY.eyebrow}</p>
           <h2>{COPY.title}</h2>
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label={COPY.close}>
-          <Icon name="close" />
-        </button>
+        <div className="outfit-header-actions">
+          {balance !== null && (
+            <span className="outfit-balance" aria-live="polite">
+              {COPY.credits.balance(balance)}
+            </span>
+          )}
+          <button className="icon-btn" onClick={onClose} aria-label={COPY.close}>
+            <Icon name="close" />
+          </button>
+        </div>
       </div>
       <div className="outfit-body">
-        {weather && (
-          <div className="outfit-weather">
-            <label>
-              {COPY.weather.label}{" "}
-              <select value={place ?? ""} onChange={(e) => pickPlace(e.target.value)}>
-                <option value="">{COPY.weather.off}</option>
-                {WEATHER_PLACES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {status === "ready" && data && (
+        {!showFilters ? (
+          <div className="outfit-filter-summary">
+            <span>
+              <span className="sr-only">{COPY.filters.label}: </span>
+              {summary}
+            </span>
+            <button
+              type="button"
+              className="text-btn outfit-filter-toggle"
+              aria-expanded={false}
+              aria-controls="outfit-filters"
+              onClick={() => setFiltersOpen(true)}
+            >
+              {COPY.filters.edit}
+            </button>
+          </div>
+        ) : (
+          <div className="outfit-filters" id="outfit-filters">
+            {weather && (
+              <div className="outfit-weather">
+                <span className="outfit-field-label" id="outfit-place-label">
+                  {COPY.weather.label}
+                </span>
+                <label className={"filter-select outfit-place" + (place ? " has-value" : "")}>
+                  <select
+                    aria-labelledby="outfit-place-label"
+                    value={place ?? ""}
+                    onChange={(e) => pickPlace(e.target.value)}
+                  >
+                    <option value="">{COPY.weather.off}</option>
+                    {WEATHER_PLACES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Icon name="chevron" size={15} />
+                </label>
+              </div>
+            )}
+            <fieldset className="outfit-occasion">
+              <legend>{COPY.occasion.label}</legend>
+              {[undefined, ...OCCASION_IDS].map((id) => (
+                <label className="outfit-occasion-chip" key={id ?? "any"}>
+                  <input
+                    type="radio"
+                    name="outfit-occasion"
+                    value={id ?? ""}
+                    checked={occasion === id}
+                    onChange={(e) =>
+                      setOccasion(isOccasionId(e.target.value) ? e.target.value : undefined)
+                    }
+                  />
+                  <span>{id ? OCCASION_LABELS[id] : COPY.occasion.any}</span>
+                </label>
+              ))}
+            </fieldset>
+            <ColorPicker
+              choices={colorChoices}
+              selected={colors}
+              onChange={(next) =>
+                setColorSel(
+                  normalizeOutfitColors(
+                    next,
+                    colorChoices.map((c) => c.id),
+                  ),
+                )
+              }
+            />
+            {outfits.length > 0 && (
+              <button
+                type="button"
+                className="text-btn outfit-filter-toggle"
+                aria-expanded={true}
+                aria-controls="outfit-filters"
+                onClick={() => setFiltersOpen(false)}
+              >
+                {COPY.filters.done}
+              </button>
+            )}
+          </div>
+        )}
+        {status !== "loading" && outfits.length > 0 && (
+          <div className="outfit-weather-line">
+            <span className="outfit-badge">{COPY.heading(season, { cold, hot })}</span>
+            {rain && <span className="outfit-badge outfit-badge--rain">{COPY.reasons.rain}</span>}
+            {weather && status === "ready" && data && (
               <span>
                 {COPY.weather.summary(placeName, data.minC, data.maxC, data.rainChance)}
                 {" · "}
@@ -314,40 +433,11 @@ export function OutfitsModal({
                 </a>
               </span>
             )}
-            {status === "failed" && <span>{COPY.weather.unavailable}</span>}
+            {weather && status === "failed" && <span>{COPY.weather.unavailable}</span>}
           </div>
         )}
-        <fieldset className="outfit-occasion">
-          <legend>{COPY.occasion.label}</legend>
-          {[undefined, ...OCCASION_IDS].map((id) => (
-            <label className="outfit-occasion-chip" key={id ?? "any"}>
-              <input
-                type="radio"
-                name="outfit-occasion"
-                value={id ?? ""}
-                checked={occasion === id}
-                onChange={(e) =>
-                  setOccasion(isOccasionId(e.target.value) ? e.target.value : undefined)
-                }
-              />
-              <span>{id ? OCCASION_LABELS[id] : COPY.occasion.any}</span>
-            </label>
-          ))}
-        </fieldset>
-        <ColorPicker
-          choices={colorChoices}
-          selected={colors}
-          onChange={(next) =>
-            setColorSel(
-              normalizeOutfitColors(
-                next,
-                colorChoices.map((c) => c.id),
-              ),
-            )
-          }
-        />
         {!!ai && outfits.length > 0 && availability.kind !== "loading" && (
-          <label className="outfit-ai-toggle">
+          <label className="outfit-occasion-chip outfit-ai-toggle">
             <input
               type="checkbox"
               role="switch"
@@ -370,38 +460,6 @@ export function OutfitsModal({
         {!!ai && outfits.length > 0 && !ready && (
           <AiStateNote availability={availability} onRetry={retryLoad} />
         )}
-        {renderClient && outfits.length > 0 && offered.length > 0 && characterId && (
-          <fieldset className="outfit-occasion outfit-character" disabled={busy > 0}>
-            <legend>{TRYON_COPY.picker.legend}</legend>
-            {offered.map((c) => (
-              <label className="outfit-occasion-chip" key={c.id}>
-                <input
-                  type="radio"
-                  name="outfit-character"
-                  value={c.id}
-                  checked={characterId === c.id}
-                  onChange={() => {
-                    saveCharacter(c.id);
-                    setStoredCharacter(c.id);
-                  }}
-                />
-                <span>{characterLabel(c.id)}</span>
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {renderClient && outfits.length > 0 && characters.status === "failed" && (
-          <p className="outfit-render-note" role="alert">
-            {TRYON_COPY.picker.failed}{" "}
-            <button className="text-btn" onClick={characters.retry}>
-              {TRYON_COPY.retry}
-            </button>
-          </p>
-        )}
-        {renderClient &&
-          outfits.length > 0 &&
-          characters.status === "loaded" &&
-          offered.length === 0 && <p className="outfit-render-note">{TRYON_COPY.picker.none}</p>}
         {status === "loading" ? (
           <p className="outfit-season">{COPY.weather.loading}</p>
         ) : outfits.length === 0 ? (
@@ -411,7 +469,6 @@ export function OutfitsModal({
           </div>
         ) : (
           <>
-            <p className="outfit-season">{COPY.heading(season, { cold, hot })}</p>
             {fallback && (
               <p className="outfit-fallback-note">{COPY.fallbackNote(season, { cold, hot })}</p>
             )}
@@ -433,53 +490,58 @@ export function OutfitsModal({
             >
               {showAi
                 ? aiOutfits.map((o, n) => (
-                    <section
-                      className="outfit-card"
+                    <OutfitCard
                       key={"ai-" + o.pieces.map((i) => i.id).join("+")}
-                    >
-                      <div className="outfit-head">
-                        <span className="outfit-chip outfit-chip--ai">{COPY.ai.chip}</span>
-                        <b>{COPY.outfitLabel(n + 1)}</b>
-                      </div>
-                      <p className="outfit-reason">{o.reason}</p>
-                      <div className="outfit-pieces">
-                        {o.pieces.map((item) => (
-                          <PieceButton key={item.id} item={item} onOpenItem={onOpenItem} />
-                        ))}
-                      </div>
-                      {tryOn(o.pieces)}
-                    </section>
+                      head={
+                        <>
+                          <span className="outfit-chip outfit-chip--ai">{COPY.ai.chip}</span>
+                          <b>{COPY.outfitLabel(n + 1)}</b>
+                        </>
+                      }
+                      reason={o.reason}
+                      pieces={o.pieces}
+                      onOpenItem={onOpenItem}
+                      wear={wear}
+                      renderPanel={renderPanel(o.pieces, "ai" + n)}
+                    />
                   ))
                 : outfits.map((outfit, n) => (
-                    <section className="outfit-card" key={outfit.main.map((i) => i.id).join("+")}>
-                      <div className="outfit-head">
-                        <b>{COPY.outfitLabel(n + 1)}</b>
-                        {outfit.reasons.map((r) => (
-                          <span className="outfit-chip" key={r}>
-                            {r === "season"
-                              ? cold || hot
-                                ? COPY.reasons.seasonFit
-                                : COPY.reasons.season(season)
-                              : COPY.reasons[r]}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="outfit-pieces">
-                        {outfit.pieces.map((item) => (
-                          <PieceButton key={item.id} item={item} onOpenItem={onOpenItem} />
-                        ))}
-                      </div>
-                      {tryOn(outfit.pieces)}
-                    </section>
+                    <OutfitCard
+                      key={outfit.main.map((i) => i.id).join("+")}
+                      head={
+                        <>
+                          <b>{COPY.outfitLabel(n + 1)}</b>
+                          {outfit.reasons.map((r) => (
+                            <span className="outfit-chip" key={r}>
+                              {r === "season"
+                                ? cold || hot
+                                  ? COPY.reasons.seasonFit
+                                  : COPY.reasons.season(season)
+                                : COPY.reasons[r]}
+                            </span>
+                          ))}
+                        </>
+                      }
+                      pieces={outfit.pieces}
+                      onOpenItem={onOpenItem}
+                      wear={wear}
+                      renderPanel={renderPanel(outfit.pieces, "r" + n)}
+                    />
                   ))}
             </div>
-            <Btn kind="primary" onClick={shuffle} disabled={aiLoading}>
-              {COPY.shuffle}
-              {aiActive ? costLabel : ""}
-            </Btn>
           </>
         )}
       </div>
+      {hasResults && (
+        <div className="modal-footer outfit-footer">
+          {aiActive && !ready && <p className="outfit-footer-note">{COPY.credits.shortForAi}</p>}
+          <Btn kind="primary" className="btn-plain" onClick={shuffle} disabled={aiLoading}>
+            <Icon name="refresh" />
+            {COPY.shuffle}
+            {aiActive ? costLabel : ""}
+          </Btn>
+        </div>
+      )}
     </Modal>
   );
 }

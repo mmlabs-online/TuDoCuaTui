@@ -3,6 +3,7 @@ import type { AiSuggestResult } from "@/data/aiOutfits";
 import type { OccasionId } from "@/constants/occasions";
 import { fitsOccasion, tagOccasions } from "@/features/outfits/occasion";
 import { fitsStyle, itemColorIds } from "@/features/outfits/style";
+import { normalize } from "@/lib/text";
 import type { Item } from "@/types/item";
 
 /** Month index 0–11 (Jan–Dec, UTC+7) → season label. */
@@ -56,6 +57,13 @@ export function weatherKind(w?: WeatherInput): { cold: boolean; hot: boolean; ra
   };
 }
 
+/** Words (after `normalize`) of pieces that do badly in rain: high heels, silk, satin, velvet, suede. */
+const RAIN_SENSITIVE = /\b(cao got|lua|silk|satin|nhung|velvet|da lon|suede)\b/;
+
+/** True when the name, material or tags say the piece does badly in rain (a soft preference, never a filter). */
+export const rainSensitive = (item: Pick<Item, "name" | "material" | "tags">): boolean =>
+  RAIN_SENSITIVE.test(normalize([item.name, item.material, ...item.tags].join(" ")));
+
 export type OutfitReason = "season" | "cold" | "hot" | "rain" | "color";
 export type Outfit = { main: Item[]; pieces: Item[]; reasons: OutfitReason[] };
 export type Suggestion = {
@@ -79,7 +87,13 @@ export type SuggestOptions = {
 
 const ONE_PIECE = ["dress", "set", "ao_dai"];
 
-type Ranked = { item: Item; avoided: number; summerPenalty: number; colorMiss: number };
+type Ranked = {
+  item: Item;
+  avoided: number;
+  summerPenalty: number;
+  rainPenalty: number;
+  colorMiss: number;
+};
 
 function shuffle<T>(list: T[], rand: () => number): T[] {
   const a = [...list];
@@ -193,11 +207,15 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
         item,
         avoided: avoid.has(item.id) ? 1 : 0,
         summerPenalty: cold && item.seasons.includes("Hạ") ? 1 : 0,
+        rainPenalty: rain && rainSensitive(item) ? 1 : 0,
         colorMiss: sel.size ? hit(item) : 0,
       }))
       .sort(
         (a, b) =>
-          a.avoided - b.avoided || a.summerPenalty - b.summerPenalty || a.colorMiss - b.colorMiss,
+          a.avoided - b.avoided ||
+          a.summerPenalty - b.summerPenalty ||
+          a.rainPenalty - b.rainPenalty ||
+          a.colorMiss - b.colorMiss,
       );
 
   const units: Ranked[][] = [];
@@ -226,6 +244,7 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
     .sort(
       (a, b) =>
         Math.max(...a.u.map((r) => r.avoided)) - Math.max(...b.u.map((r) => r.avoided)) ||
+        Math.max(...a.u.map((r) => r.rainPenalty)) - Math.max(...b.u.map((r) => r.rainPenalty)) ||
         colorCount(b.u) - colorCount(a.u) ||
         a.key - b.key,
     )
@@ -235,13 +254,21 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
   const shoes = rank("shoes");
   const outer = outerWanted ? rank("outer") : [];
   const accessory = rank("accessory");
-  // First piece from index k that keeps the outfit within the style rules; none fits: leave it out.
+  // Shoes / outer / accessory already given to an earlier outfit of this round: reused only when nothing else fits.
+  const usedExtras = new Set<string>();
+  // Piece that keeps the outfit within the style rules, preferring one not used yet this round; on a rainy day one
+  // that does not mind rain comes first even if it repeats. None fits: leave it out.
   const pick = (list: Ranked[], k: number, base: Item[]) => {
-    for (let n = 0; n < list.length; n++) {
-      const item = list[(k + n) % list.length].item;
-      if (fitsStyle([...base, item])) return [item];
-    }
-    return [];
+    const order = list.map((_, n) => list[(k + n) % list.length]);
+    const fits = order.filter((r) => fitsStyle([...base, r.item]));
+    const best =
+      fits.find((r) => !usedExtras.has(r.item.id) && r.rainPenalty === 0) ??
+      fits.find((r) => r.rainPenalty === 0) ??
+      fits.find((r) => !usedExtras.has(r.item.id)) ??
+      fits[0];
+    if (!best) return [];
+    usedExtras.add(best.item.id);
+    return [best.item];
   };
 
   const outfits = chosen.map((main, k): Outfit => {

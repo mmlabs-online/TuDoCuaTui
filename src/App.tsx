@@ -14,7 +14,7 @@ import { EDITOR_COPY } from "@/features/items/copy";
 import { Editor } from "@/features/items/Editor";
 import { FilterBar } from "@/features/items/FilterBar";
 import { ItemGrid } from "@/features/items/ItemGrid";
-import { StatsRow } from "@/features/items/StatsRow";
+import { StatsRow, type MissingField } from "@/features/items/StatsRow";
 import { useItemFilters } from "@/features/items/useItemFilters";
 import { AdminPage } from "@/features/admin/AdminPage";
 import { ADMIN_COPY } from "@/features/admin/copy";
@@ -116,9 +116,23 @@ function App({
     localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
   }, [dark]);
 
+  const [focusField, setFocusField] = useState<MissingField | undefined>(undefined);
   const openNew = () => {
     setEditor(blankItem());
     setIsNew(true);
+    setFocusField(undefined);
+  };
+  // "Thêm giá mua…" / "Thêm vị trí…": open the newest item that lacks it, focused on that field.
+  const addMissing = (field: MissingField) => {
+    const lacking = items.find((i) => (field === "price" ? !i.price : !i.location));
+    if (lacking) {
+      setEditor({ ...lacking });
+      setIsNew(false);
+    } else {
+      setEditor(blankItem());
+      setIsNew(true);
+    }
+    setFocusField(field);
   };
   const savingRef = useRef(false);
   const save = async () => {
@@ -201,14 +215,15 @@ function App({
           </div>
         )}
         <main>
-          <Hero
+          <Hero items={items} onOutfits={() => setOutfitsOpen(true)} />
+
+          <StatsRow
             items={items}
-            onImport={() => setImportOpen(true)}
-            onExport={() => setExportOpen(true)}
+            special={filters.special}
+            onToggleSpecial={toggleSpecial}
+            onAddMissing={addMissing}
             onOutfits={() => setOutfitsOpen(true)}
           />
-
-          <StatsRow items={items} special={filters.special} onToggleSpecial={toggleSpecial} />
 
           <section className="wardrobe-panel">
             <div className="panel-heading">
@@ -245,6 +260,7 @@ function App({
               onOpen={(item) => {
                 setEditor({ ...item });
                 setIsNew(false);
+                setFocusField(undefined);
               }}
               onAdd={openNew}
               onImport={() => setImportOpen(true)}
@@ -259,6 +275,7 @@ function App({
             item={editor}
             locations={locationOptions}
             isNew={isNew}
+            focusField={focusField}
             saving={saving}
             update={update}
             ai={{ credits: aiCredits, tagger: aiTagger }}
@@ -331,11 +348,13 @@ function App({
             items={items}
             weather={weatherClient}
             ai={{ credits: aiCredits, outfits: aiOutfits, render: aiRender }}
+            wear={wardrobe.wear}
             onClose={() => setOutfitsOpen(false)}
             onOpenItem={(item) => {
               setOutfitsOpen(false);
               setEditor({ ...item });
               setIsNew(false);
+              setFocusField(undefined);
             }}
           />
         )}
