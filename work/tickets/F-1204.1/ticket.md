@@ -47,6 +47,8 @@ Remove one account's data from the DB and Drive safely, in a resumable way, shar
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+Plan approved (2026-12-14, batch 2026-12-14-1). Ming: "còn lại theo mặc định, duyệt cả 4, merge các PR đã sẵn sàng" — every batch question answered with its default (Q5: no split), see work/batches/2026-12-14-1.md.
+Merge approved (2026-12-14, batch 2026-12-14-1) — High ticket: agent may merge under workspace D19 ("merge các PR đã sẵn sàng") only when DONE, reviewer PASS, no open 🔴, CI green, not draft, no conflict.
 2026-12-14 (batch 2026-12-14-1, Q5): Ming: "câu 5 không tách" — do not split; this ticket keeps the whole scope (job table, write gate, schedule/cancel/preview, runner, Drive + DB purge, in-flight wait, re-join).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
