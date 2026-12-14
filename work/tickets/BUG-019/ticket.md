@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -15,7 +15,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-14T07:39:26Z |
 | PR | — |
 
 ## Report
@@ -84,6 +84,7 @@ Screenshot (described, not committed):
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) (M-81)
+- Plan approved (2026-12-14): Ming "duyệt plan BUG-019"; defaults A1–A7 accepted.
 - 2026-12-14: Ming says the bag is also drawn wrong. Under D59(2)/OQ-20 the bag is never sent, so the drawn bag is invented. This ticket stops the model from adding it. Drawing the real tote would change D59 (accessories in renders, the 4-photo cap), so it needs a decision.
 - 2026-12-14: Ming chose "Vẽ mọi phụ kiện" (D64). Handled in T-040, after this bug.
 
