@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | M |
 | Areas | security, db, architecture |
@@ -60,3 +60,6 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: deletion engine, purge runner, CLI, write gate. Rework 1 fixed security 🟡1/🟡2 (DB-clock guard, frozen deadline columns, protection re-check). Rework 2 fixed 🔴 fixed-clock tests and 🟡 a protected job stuck in purging (now cancelled and audited). PR #163 (risk:high).
 - In progress / next: CI, then merge under D19. Then F-1204.2. Ming: M-79 after M-78.
 - Gotchas: the DB insert guard rejects a scheduled_at more than 5 min in the past, so tests must anchor clocks to real time. The migration was edited in place (never applied).
+
+### 2026-12-14 — claude — MERGED
+- PR #163 merged by Ming (2026-12-14T02:59Z, 5ee5157). Ming step: M-79 after M-78.

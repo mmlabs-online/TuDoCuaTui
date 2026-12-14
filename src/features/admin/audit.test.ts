@@ -44,6 +44,26 @@ describe("auditSummary", () => {
     ).toMatch(/^Đã tạo ảnh gốc .+ \(v2\)$/);
   });
 
+  it("account deletion lines show the purge date-time in UTC+7; a missing or invalid value gives ?", () => {
+    const at = "2026-12-21T20:00:00.000Z";
+    expect(auditSummary(e("account.delete_scheduled", { newValue: { purgeAfter: at } }))).toBe(
+      "Đã lên lịch xoá tài khoản (lúc 22/12/2026 03:00)",
+    );
+    expect(auditSummary(e("account.delete_cancelled", { oldValue: { purgeAfter: at } }))).toBe(
+      "Đã huỷ lịch xoá tài khoản (dự kiến 22/12/2026 03:00)",
+    );
+    expect(auditSummary(e("account.delete_completed", { newValue: { items: 3 } }))).toBe(
+      "Đã xoá xong dữ liệu tài khoản",
+    );
+    expect(auditSummary(e("account.delete_scheduled"))).toContain("?");
+    expect(
+      auditSummary(e("account.delete_cancelled", { oldValue: { purgeAfter: "nope" } })),
+    ).toContain("?");
+    expect(auditSummary(e("account.delete_scheduled", { newValue: { purgeAfter: 5 } }))).toContain(
+      "?",
+    );
+  });
+
   it("key actions show only the provider, nothing else from the values", () => {
     const s = auditSummary(
       e("ai_key.replaced", { newValue: { provider: "gemini", keyHint: "••••abcd", k: "SECRET" } }),

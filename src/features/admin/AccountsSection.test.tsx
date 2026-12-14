@@ -27,6 +27,9 @@ const client = (o: Partial<AiAdminClient>) =>
   ({
     listAccounts: vi.fn(async () => ({ accounts: [], nextCursor: null })),
     getAccount: vi.fn(async () => ({ account: acc(1), grants: [] })),
+    getDeletion: vi.fn(async () => {
+      throw new AiAdminError(404, "not_found");
+    }),
     ...o,
   }) as unknown as AiAdminClient;
 const rowsText = () =>

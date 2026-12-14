@@ -30,15 +30,21 @@ afterAll(async () => {
 async function start(opts: {
   pool?: { query(sql: string): Promise<unknown>; connect?(): Promise<unknown> } | null;
   allow?: boolean | null;
-  accountDeletion?: { isWriteBlocked(userId: string): Promise<boolean> };
+  accountDeletion?: { isWriteBlocked(userId: string): Promise<boolean> } & Record<string, unknown>;
   ownerSub?: UserId | null;
   userId?: UserId;
+  isAdmin?: boolean;
 }) {
   const auth = {
     authenticate: async () =>
       opts.allow === false
         ? { ok: false as const, code: "ERR_X" }
-        : { ok: true as const, userId: opts.userId ?? OWNER_A, email: null, isAdmin: false },
+        : {
+            ok: true as const,
+            userId: opts.userId ?? OWNER_A,
+            email: null,
+            isAdmin: opts.isAdmin === true,
+          },
   };
   const server = http.createServer(
     createApp({
@@ -879,5 +885,61 @@ describe("account deletion write gate (F-1204.1)", () => {
     ]) {
       expect(busy, k).toContain(k);
     }
+  });
+});
+
+describe("admin deletion routes wiring (F-1204.2)", () => {
+  const T = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const url = (base: string) => `${base}/api/admin/accounts/${T}/deletion`;
+  const stub = () => ({
+    isWriteBlocked: async () => false,
+    preview: vi.fn(async () => ({
+      account: { itemCount: 1, photoCount: 2, renderCount: 3, renderBytes: 4 },
+      protected: null,
+      confirmIdentifier: "a@b.c",
+      job: null,
+    })),
+    schedule: vi.fn(async () => ({ status: "scheduled", purgeAfter: "2026-12-21T00:00:00.000Z" })),
+    cancel: vi.fn(async () => ({ status: "cancelled" })),
+  });
+
+  it("a member gets 403 forbidden on GET/PUT/DELETE and the engine is not called", async () => {
+    const engine = stub();
+    const base = await start({ accountDeletion: engine, ownerSub: null });
+    for (const method of ["GET", "PUT", "DELETE"]) {
+      const res = await fetch(url(base), { method, body: method === "PUT" ? "{}" : undefined });
+      expect(res.status, method).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: "forbidden" } });
+    }
+    expect(engine.preview).not.toHaveBeenCalled();
+    expect(engine.schedule).not.toHaveBeenCalled();
+    expect(engine.cancel).not.toHaveBeenCalled();
+  });
+
+  it("POST -> 405 with Allow; a cross-site PUT -> 403 forbidden_origin", async () => {
+    const engine = stub();
+    const base = await start({ accountDeletion: engine, isAdmin: true });
+    const post = await fetch(url(base), { method: "POST" });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET, PUT, DELETE");
+    const cross = await fetch(url(base), {
+      method: "PUT",
+      headers: { "sec-fetch-site": "cross-site", "content-type": "application/json" },
+      body: JSON.stringify({ confirm: "a@b.c" }),
+    });
+    expect(cross.status).toBe(403);
+    expect(await cross.json()).toMatchObject({ error: { code: "forbidden_origin" } });
+    expect(engine.schedule).not.toHaveBeenCalled();
+  });
+
+  it("an admin and the owner reach the engine on GET", async () => {
+    const engine = stub();
+    const admin = await start({ accountDeletion: engine, isAdmin: true });
+    const a = await fetch(url(admin));
+    expect(a.status).toBe(200);
+    expect(await a.json()).toMatchObject({ counts: { items: 1, renderBytes: 4 } });
+    expect(engine.preview).toHaveBeenCalledWith(T, { actorUserId: OWNER_A, origin: "admin" });
+    const owner = await start({ accountDeletion: engine, ownerSub: OWNER_A });
+    expect((await fetch(url(owner))).status).toBe(200);
   });
 });

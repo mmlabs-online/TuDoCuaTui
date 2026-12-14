@@ -200,6 +200,40 @@ export const ADMIN_COPY = {
     },
     actions: { approve: "Duyệt", addCredits: "Thêm credit" },
   },
+  deletion: {
+    title: "Xoá dữ liệu tài khoản",
+    hint: "Chỉ xoá khi chính người dùng yêu cầu hoặc tài khoản đã bị bỏ hoang.",
+    protected: {
+      owner: "Đây là tài khoản chủ sở hữu, không thể xoá ở đây.",
+      self: "Đây là tài khoản của bạn, không thể tự xoá ở đây.",
+      admin: "Đây là tài khoản quản trị viên, không thể xoá ở đây.",
+    },
+    open: "Xoá dữ liệu tài khoản",
+    dialog: {
+      title: "Xoá toàn bộ dữ liệu tài khoản này?",
+      counts: (items: number, photos: number, renders: number, bytes: string) =>
+        `Sẽ xoá ${items} món đồ, ${photos} ảnh, ${renders} ảnh thử đồ (${bytes}) cùng toàn bộ lịch sử mặc, địa điểm, cài đặt và credit.`,
+      irreversible: "Không thể hoàn tác sau khi xoá xong.",
+      grace:
+        "Dữ liệu bị xoá sau 7 ngày. Trong thời gian chờ, tài khoản chỉ xem được và bạn có thể huỷ.",
+      identityUntouched: "Tài khoản mmlabs Identity không bị ảnh hưởng.",
+      typePrompt: "Gõ định danh sau để xác nhận:",
+      inputLabel: "Định danh tài khoản",
+      confirm: "Lên lịch xoá",
+      cancel: "Giữ lại",
+    },
+    scheduled: (when: string) =>
+      `Đã lên lịch xoá dữ liệu lúc ${when} (UTC+7). Trong thời gian chờ tài khoản chỉ xem được.`,
+    purging: "Đang xoá dữ liệu tài khoản. Không thể huỷ nữa.",
+    cancel: {
+      open: "Huỷ xoá",
+      title: "Huỷ lịch xoá tài khoản?",
+      body: "Tài khoản sẽ dùng bình thường trở lại.",
+      confirm: "Huỷ xoá",
+      keep: "Giữ lịch xoá",
+    },
+    cancelled: "Đã huỷ lịch xoá",
+  },
   audit: {
     title: "Nhật ký quản trị",
     empty: "Chưa có hoạt động nào",
@@ -217,6 +251,9 @@ export const ADMIN_COPY = {
       "credits.manual_added": (amount: string) => `Đã cộng ${amount} credit`,
       "character.generated": (character: string, version: string) =>
         `Đã tạo ảnh gốc ${character} (${version})`,
+      "account.delete_scheduled": (when: string) => `Đã lên lịch xoá tài khoản (lúc ${when})`,
+      "account.delete_cancelled": (when: string) => `Đã huỷ lịch xoá tài khoản (dự kiến ${when})`,
+      "account.delete_completed": () => "Đã xoá xong dữ liệu tài khoản",
     },
     settings: (welcome: string, monthly: string) => `chào mừng ${welcome}, hằng tháng ${monthly}`,
     noValue: "?",
@@ -237,6 +274,9 @@ export const ADMIN_ERRORS: Record<(typeof ADMIN_ERROR_CODES)[number], string> = 
   conflict: "Nhân vật đang được cập nhật ở nơi khác. Làm mới rồi thử lại",
   photos_unavailable: "Kho ảnh chưa sẵn sàng, chưa tạo được nhân vật",
   character_store_failed: "Không lưu được ảnh nhân vật. Ảnh cũ vẫn giữ nguyên, thử lại sau",
+  account_protected: "Tài khoản này được bảo vệ, không thể xoá ở đây",
+  confirm_mismatch: "Định danh chưa khớp. Kiểm tra lại rồi gõ lại",
+  deletion_too_late: "Đang xoá dữ liệu nên không huỷ được nữa",
   grant_key_mismatch: "Yêu cầu trước đó khác nội dung. Bấm Cộng credit lần nữa để gửi yêu cầu mới",
 };
 

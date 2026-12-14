@@ -3,6 +3,7 @@
 import { handleAdminAiConfig } from "./ai/adminAiConfigRoutes.js";
 import { handleAdminAudit } from "./ai/adminAuditRoutes.js";
 import { handleAdminAccountDetail, handleAdminAccounts } from "./adminAccountRoutes.js";
+import { handleAdminDeletion } from "./adminDeletionRoutes.js";
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
@@ -88,6 +89,9 @@ function match(parts) {
   }
   if (parts.length === 5 && a === "admin" && b === "accounts" && c) {
     return { route: "/api/admin/accounts/:userId", allow: "GET" };
+  }
+  if (parts.length === 6 && a === "admin" && b === "accounts" && c && parts[5] === "deletion") {
+    return { route: "/api/admin/accounts/:userId/deletion", allow: "GET, PUT, DELETE" };
   }
   if (parts.length === 4 && a === "admin" && b === "audit") {
     return { route: "/api/admin/audit", allow: "GET" };
@@ -249,6 +253,17 @@ export async function handleApi(
       ownerSub,
       accounts,
       photoCap: (uid) => photoQuota.storedCap(uid),
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/accounts/:userId/deletion") {
+    return await handleAdminDeletion(req, res, {
+      parts,
+      userId,
+      isAdmin,
+      ownerSub,
+      accountDeletion,
       id,
       log,
     });

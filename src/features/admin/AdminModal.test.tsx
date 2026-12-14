@@ -104,6 +104,9 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
   listAudit: vi.fn(async () => ({ entries: [], nextBefore: null })),
   listAccounts: vi.fn(async () => ({ accounts: [], nextCursor: null })),
   getAccount: vi.fn(),
+  getDeletion: vi.fn(async () => fail(404, "not_found")()),
+  scheduleDeletion: vi.fn(async () => fail(404, "not_found")()),
+  cancelDeletion: vi.fn(async () => fail(404, "not_found")()),
   ...o,
 });
 async function open(client: AiAdminClient, { isOwner = true } = {}) {

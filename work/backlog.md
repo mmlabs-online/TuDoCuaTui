@@ -167,5 +167,5 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-1201.3 | Characters admin screen | MERGED | P1 | S | ui, ux | F-1200 | none | 0 | 2026-12-13 |
 | F-1203.1 | Admin user list API | MERGED | P1 | M | security, db, architecture, data | F-1202 | plan-approval | 0 | 2026-12-14 |
 | F-1203.2 | Admin user list screen | MERGED | P1 | S | ui, ux | F-1203.1 | plan-approval | 0 | 2026-12-14 |
-| F-1204.1 | Account deletion engine | REVIEW | P2 | M | security, db, architecture | F-1202, F-1203.1 | plan-approval | 0 | 2026-12-13 |
-| F-1204.2 | Admin delete-user flow | BACKLOG | P2 | S | security, ui | F-1204.1 | plan-approval | 0 | 2026-12-13 |
+| F-1204.1 | Account deletion engine | MERGED | P2 | M | security, db, architecture | F-1202, F-1203.1 | plan-approval | 2 | 2026-12-14 |
+| F-1204.2 | Admin delete-user flow | IN_PROGRESS | P2 | S | security, ui | F-1204.1 | plan-approval | 0 | 2026-12-14 |
