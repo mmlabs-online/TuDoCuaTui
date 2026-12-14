@@ -11,8 +11,8 @@
 | Needs Ming | M-79 |
 | Attempts | 2 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-14T00:52:36Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/163 |
 
 ## Goal
 Remove one account's data from the DB and Drive safely, in a resumable way, shared with F-104.
@@ -54,3 +54,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 9 in this run (implementer×3 incl. main merge, reviewer×3, security auditor×3); tokens per call recorded in the batch file.
+- Done: deletion engine, purge runner, CLI, write gate. Rework 1 fixed security 🟡1/🟡2 (DB-clock guard, frozen deadline columns, protection re-check). Rework 2 fixed 🔴 fixed-clock tests and 🟡 a protected job stuck in purging (now cancelled and audited). PR #163 (risk:high).
+- In progress / next: CI, then merge under D19. Then F-1204.2. Ming: M-79 after M-78.
+- Gotchas: the DB insert guard rejects a scheduled_at more than 5 min in the past, so tests must anchor clocks to real time. The migration was edited in place (never applied).
