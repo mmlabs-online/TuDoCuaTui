@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | S |
 | Areas | security, ui |
@@ -57,3 +57,6 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: admin deletion routes, panel and typed-confirmation dialog. Rework 1 restored "Huỷ xoá" for a scheduled job on a target that became protected. PR #164 (risk:high). R9 checked by the reviewer with Playwright screenshots.
 - In progress / next: CI, then merge under D19, then batch close.
 - Gotchas: deploy after M-78 and M-79.
+
+### 2026-12-14 — claude — MERGED
+- PR #164 squash-merged by claude under D19 (9ff6cec): DONE, reviewer PASS, no 🔴, CI green, clean, no deploy. Deploy after M-78 and M-79.
