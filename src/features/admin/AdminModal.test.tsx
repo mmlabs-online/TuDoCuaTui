@@ -8,7 +8,7 @@ import {
   type AdminSpend,
   type AiAdminClient,
 } from "@/data/aiAdmin";
-import { AdminModal } from "./AdminModal";
+import { AdminPage } from "./AdminPage";
 import { ADMIN_COPY as COPY, adminErrorMessage } from "./copy";
 
 afterEach(cleanup);
@@ -90,7 +90,7 @@ const fake = (o: Partial<AiAdminClient> = {}): AiAdminClient => ({
   ...o,
 });
 async function open(client: AiAdminClient, { isOwner = true } = {}) {
-  render(<AdminModal client={client} isOwner={isOwner} onClose={() => {}} />);
+  render(<AdminPage client={client} isOwner={isOwner} onBack={() => {}} />);
   await waitFor(() => expect(screen.queryByText(COPY.loading)).toBeNull());
 }
 const row = (provider: string) =>

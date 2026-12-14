@@ -1,7 +1,5 @@
 import { useState } from "react";
 
-import { Icon } from "@/components/Icon";
-import { Modal } from "@/components/Modal";
 import type { AiAdminClient } from "@/data/aiAdmin";
 import { ADMIN_COPY as COPY } from "./copy";
 import { AuditSection } from "./AuditSection";
@@ -13,26 +11,34 @@ import { KeysSection } from "./KeysSection";
 import { PendingSection } from "./PendingSection";
 import { SpendSection } from "./SpendSection";
 
-export function AdminModal({
+export function AdminPage({
   client,
   isOwner,
-  onClose,
+  onBack,
 }: {
   client: AiAdminClient;
   isOwner: boolean;
-  onClose: () => void;
+  onBack: () => void;
 }) {
   const [prefill, setPrefill] = useState<{ userId: string; nonce: number } | null>(null);
   return (
-    <Modal wide onClose={onClose}>
-      <div className="modal-header">
-        <div>
-          <p className="eyebrow">{isOwner ? COPY.eyebrow : COPY.eyebrowAdmin}</p>
-          <h2>{COPY.title}</h2>
-        </div>
-        <button className="icon-btn" onClick={onClose} aria-label={COPY.close}>
-          <Icon name="close" />
-        </button>
+    <div className="admin-page">
+      <div className="admin-topbar">
+        <a
+          href="/"
+          className="text-btn"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onBack();
+          }}
+        >
+          ← {COPY.back}
+        </a>
+      </div>
+      <div className="admin-page-head">
+        <p className="eyebrow">{isOwner ? COPY.eyebrow : COPY.eyebrowAdmin}</p>
+        <h1>{COPY.title}</h1>
       </div>
       <div className="admin-body">
         <SpendSection client={client} />
@@ -47,6 +53,6 @@ export function AdminModal({
         <KeysSection client={client} canEditKeys={isOwner} />
         <AuditSection client={client} />
       </div>
-    </Modal>
+    </div>
   );
 }
