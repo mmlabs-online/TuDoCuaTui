@@ -384,6 +384,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         "character_refs",
         "admin_audit",
         "ai_config",
+        "accounts",
       ].sort(),
     );
     for (const x of r.rows) {
@@ -408,7 +409,35 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       qual: owner,
       with_check: owner,
     });
+    const acctSetting = "current_setting('tudo.maintenance'::text, true) = 'account-admin'::text";
+    const touchCond = `((current_setting('tudo.maintenance'::text, true) = 'account-touch'::text) AND (user_id = ( SELECT app_user_id() AS app_user_id)))`;
+    /** F-1203.1: account_admin_read (SELECT, setting only) on the tables the admin list aggregates. */
+    const acct = (tablename: string) => ({
+      tablename,
+      policyname: "account_admin_read",
+      cmd: "SELECT",
+      permissive: "PERMISSIVE",
+      qual: `(${acctSetting})`,
+      with_check: null,
+    });
+    const touch = (
+      policyname: string,
+      cmd: string,
+      qual: string | null,
+      with_check: string | null,
+    ) => ({
+      tablename: "accounts",
+      policyname,
+      cmd,
+      permissive: "PERMISSIVE",
+      qual,
+      with_check,
+    });
     expect(r.rows).toEqual([
+      acct("accounts"),
+      touch("accounts_touch_insert", "INSERT", null, touchCond),
+      touch("accounts_touch_select", "SELECT", touchCond, null),
+      touch("accounts_touch_update", "UPDATE", touchCond, touchCond),
       {
         tablename: "admin_audit",
         policyname: "admin_audit_insert",
@@ -526,6 +555,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         with_check: null,
       },
       ...[
+        ["credit_grants", "account_admin_read", "SELECT", `(${acctSetting})`, null],
         [
           "credit_grants",
           "credit_admin_approve",
@@ -549,6 +579,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
           `((user_id = ( SELECT app_user_id() AS app_user_id)) AND (grant_key IS NULL) AND (((bucket = 'monthly'::text) AND (approved_at IS NOT NULL)) OR ((bucket = 'welcome'::text) AND (approved_at IS NULL))))`,
         ],
         ["credit_grants", "credit_grants_user_read", "SELECT", owner, null],
+        ["credit_ops", "account_admin_read", "SELECT", `(${acctSetting})`, null],
         ["credit_ops", "credit_ops_user_insert", "INSERT", null, owner],
         ["credit_ops", "credit_ops_user_read", "SELECT", owner, null],
         ["credit_ops", "credit_ops_user_update", "UPDATE", owner, owner],
@@ -575,6 +606,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         qual: "true",
         with_check: null,
       },
+      acct("item_photos"),
       row("item_photos"),
       {
         tablename: "item_photos",
@@ -584,9 +616,11 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         qual: "(current_setting('tudo.maintenance'::text, true) = 'photo-sweep'::text)",
         with_check: null,
       },
+      acct("items"),
       row("items"),
       row("locations"),
       row("suggest_cache"),
+      acct("tryon_renders"),
       row("tryon_renders"),
       {
         tablename: "tryon_renders",
@@ -612,6 +646,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
           "wear_logs",
           "ai_settings",
           "tryon_renders",
+          "accounts",
           ...CREDIT_USER_TABLES,
         ]) {
           expect((await c.query(`select 1 from ${t}`)).rowCount, t).toBe(0);

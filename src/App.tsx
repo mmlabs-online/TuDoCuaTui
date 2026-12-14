@@ -16,7 +16,8 @@ import { FilterBar } from "@/features/items/FilterBar";
 import { ItemGrid } from "@/features/items/ItemGrid";
 import { StatsRow } from "@/features/items/StatsRow";
 import { useItemFilters } from "@/features/items/useItemFilters";
-import { AdminModal } from "@/features/admin/AdminModal";
+import { AdminPage } from "@/features/admin/AdminPage";
+import { ADMIN_COPY } from "@/features/admin/copy";
 import { useAdminRole } from "@/features/admin/useAdminRole";
 import { Header } from "@/features/layout/Header";
 import { AiCreditsPanel } from "@/features/settings/AiCreditsPanel";
@@ -33,6 +34,8 @@ import { createHttpAiSettings } from "@/data/aiSettings";
 import { createHttpAiTagger } from "@/data/aiTagging";
 import { createHttpWeather } from "@/data/weather";
 import type { GetToken } from "@/data/authFetch";
+import { useAppPath } from "@/lib/useAppPath";
+import { ADMIN_PATH, isAdminPath } from "@/shared/appPaths";
 import { THEME_KEY } from "@/lib/theme";
 import { APP_VERSION } from "@/lib/version";
 
@@ -75,8 +78,8 @@ function App({
     () => createHttpAiAdmin(undefined, undefined, { getToken, onAuthLost }),
     [], // same injection as aiClient
   );
-  const { canAdmin, isOwner } = useAdminRole(aiAdmin);
-  const [adminOpen, setAdminOpen] = useState(false);
+  const { canAdmin, isOwner, ready } = useAdminRole(aiAdmin);
+  const { pathname, navigate } = useAppPath();
   const { items, loading } = wardrobe;
   const locationOptions = wardrobe.locations;
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === "dark");
@@ -141,6 +144,33 @@ function App({
   const update = <K extends keyof Item>(key: K, val: Item[K]) =>
     setEditor((p) => (p ? { ...p, [key]: val } : p));
 
+  if (isAdminPath(pathname)) {
+    return (
+      <div className="app-shell">
+        {!ready ? (
+          <p className="admin-page-note">{ADMIN_COPY.loading}</p>
+        ) : canAdmin ? (
+          <AdminPage client={aiAdmin} isOwner={isOwner} onBack={() => navigate("/")} />
+        ) : (
+          <div className="admin-page" role="alert">
+            <h1>{ADMIN_COPY.noPermission.title}</h1>
+            <p>{ADMIN_COPY.noPermission.body}</p>
+            <a
+              href="/"
+              className="text-btn"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("/");
+              }}
+            >
+              {ADMIN_COPY.noPermission.link}
+            </a>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <PhotoLoaderContext.Provider value={wardrobe.photos}>
       <div className="app-shell">
@@ -152,7 +182,7 @@ function App({
           onExport={() => setExportOpen(true)}
           onAdd={openNew}
           onSettings={() => setSettingsOpen(true)}
-          onAdmin={canAdmin ? () => setAdminOpen(true) : undefined}
+          onAdmin={canAdmin ? () => navigate(ADMIN_PATH) : undefined}
           onSignOut={onSignOut}
         />
 
@@ -340,9 +370,6 @@ function App({
             settings={aiClient}
             onClose={() => setSettingsOpen(false)}
           />
-        )}
-        {adminOpen && canAdmin && (
-          <AdminModal client={aiAdmin} isOwner={isOwner} onClose={() => setAdminOpen(false)} />
         )}
         <Toast message={toast} />
       </div>

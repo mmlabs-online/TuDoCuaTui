@@ -265,6 +265,7 @@ describe("identity auth", () => {
   async function startIdentity(
     pool: Parameters<typeof createApp>[0]["pool"] = null,
     ownerSub: UserId | null = null,
+    extra: Partial<Parameters<typeof createApp>[0]> = {},
   ) {
     const { publicKey, privateKey } = await generateKeyPair("ES256");
     const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "ES256" };
@@ -280,6 +281,7 @@ describe("identity auth", () => {
         authMode: "identity",
         ownerSub,
         log: (e) => logs.push(e),
+        ...extra,
       }),
     );
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -497,16 +499,89 @@ describe("identity auth", () => {
   }
   const OTHER_OWNER = "55555555-5555-4555-8555-555555555555";
 
-  it('GET /api/auth/me -> 200 {id, email, role:"user"} from the token, no-store, no pool call', async () => {
+  it('GET /api/auth/me -> 200 {id, email, role:"user"} from the token, no-store, touch once, no pool call', async () => {
     const { pool, calls } = recordingPool();
-    const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId);
+    const touch = vi.fn(async () => ({ status: "ok" as const }));
+    const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId, {
+      accountStore: { touch, listForAdmin: async () => ({ accounts: [], nextCursor: null }) },
+    });
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
     });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({ id: SUB, email: "me@example.com", role: "user" });
+    expect(touch).toHaveBeenCalledTimes(1);
+    expect(touch).toHaveBeenCalledWith(SUB, "me@example.com");
     expect(calls).toEqual([]);
+  });
+
+  it("GET /api/auth/me: touch rejects -> still 200; log has event account_touch with a code only", async () => {
+    const touch = vi.fn(async () => {
+      throw Object.assign(new Error("boom me@example.com"), { code: "57P01" });
+    });
+    const { base, token } = await startIdentity(null, null, {
+      accountStore: { touch, listForAdmin: async () => ({ accounts: [], nextCursor: null }) },
+    });
+    const res = await fetch(base + "/api/auth/me", {
+      headers: { Authorization: `Bearer ${await token()}` },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: SUB, email: "me@example.com", role: "user" });
+    const entry = logs.find((e) => e.event === "account_touch");
+    expect(entry).toMatchObject({ code: "57P01" });
+    const all = JSON.stringify(logs);
+    expect(all).not.toContain(SUB);
+    expect(all).not.toContain("me@example.com");
+  });
+
+  it("GET /api/admin/accounts: member token -> 403 forbidden; admin token and owner -> 200", async () => {
+    const listForAdmin = vi.fn(async () => ({ accounts: [], nextCursor: null }));
+    const extra = {
+      accountStore: { touch: async () => ({ status: "ok" as const }), listForAdmin },
+    };
+    const a = await startIdentity(null, null, extra);
+    const r403 = await fetch(a.base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await a.token({ roles: ["tudocuatui:member"] })}` },
+    });
+    expect(r403.status).toBe(403);
+    expect(((await r403.json()) as { error: { code: string } }).error.code).toBe("forbidden");
+    expect(listForAdmin).not.toHaveBeenCalled();
+    const r200 = await fetch(a.base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await a.token({ roles: ["tudocuatui:admin"] })}` },
+    });
+    expect(r200.status).toBe(200);
+    expect(await r200.json()).toEqual({ accounts: [], nextCursor: null });
+    const o = await startIdentity(null, SUB as UserId, extra);
+    const ro = await fetch(o.base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await o.token()}` },
+    });
+    expect(ro.status).toBe(200);
+  });
+
+  it("GET /api/admin/accounts with a Drive stub that records and throws -> 200, zero Drive calls", async () => {
+    const driveCalls: string[] = [];
+    const drive = new Proxy(
+      {},
+      {
+        get: (_t, name) => () => {
+          driveCalls.push(String(name));
+          throw new Error("drive must not be called");
+        },
+      },
+    );
+    const { base, token } = await startIdentity(null, null, {
+      drive: drive as never,
+      accountStore: {
+        touch: async () => ({ status: "ok" as const }),
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      },
+    });
+    const res = await fetch(base + "/api/admin/accounts", {
+      headers: { authorization: `Bearer ${await token({ roles: ["tudocuatui:admin"] })}` },
+    });
+    expect(res.status).toBe(200);
+    expect(driveCalls).toEqual([]);
   });
 
   it('GET /api/auth/me as TUDO_OWNER_SUB -> role "owner"', async () => {

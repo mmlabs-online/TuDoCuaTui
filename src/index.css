@@ -3272,6 +3272,26 @@ main {
 }
 
 /* F-706.6 — owner admin screen */
+.admin-page {
+  display: grid;
+  gap: 8px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+  color: var(--text);
+}
+.admin-page-head h1 {
+  margin: 0;
+}
+.admin-page-note {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text);
+}
+.admin-page .admin-body {
+  padding: 8px 0;
+  overflow: visible;
+}
 .admin-body {
   display: grid;
   gap: 16px;

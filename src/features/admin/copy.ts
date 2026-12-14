@@ -9,7 +9,12 @@ export const ADMIN_COPY = {
   eyebrow: "CHỦ SỞ HỮU",
   eyebrowAdmin: "QUẢN TRỊ VIÊN",
   title: "Quản trị AI",
-  close: "Đóng",
+  back: "Về tủ đồ",
+  noPermission: {
+    title: "Bạn không có quyền vào trang này",
+    body: "Trang quản trị AI chỉ dành cho chủ sở hữu và quản trị viên.",
+    link: "Về tủ đồ",
+  },
   loading: "Đang tải…",
   retry: "Thử lại",
   refresh: "Làm mới",

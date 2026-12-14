@@ -77,7 +77,7 @@ async function ensureGrants(
 const LIVE = "(state = 'committed' or (state = 'reserved' and expires_at > $3::timestamptz))";
 
 /** @returns {Promise<CreditBalance & { welcomePending: boolean }>} */
-async function computeBalance(
+export async function computeBalance(
   /** @type {any} */ c,
   /** @type {string} */ userId,
   /** @type {string} */ period,
