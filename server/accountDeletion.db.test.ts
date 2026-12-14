@@ -12,7 +12,8 @@ import { createTestDb, dbAvailable, type TestDb } from "./test/pg.js";
 
 const realDir = path.resolve(import.meta.dirname, "../db/migrations");
 const SET = "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', $2, true)";
-const T = (iso: string) => Date.parse(iso);
+const nowMs = () => Math.floor(Date.now() / 1000) * 1000;
+const H = 3_600_000;
 const LETTERS = "abcdefab-abcd-4abc-8abc-abcdefabcdef";
 const FORBIDDEN_KEY = /drive|file|url|thumb|photoId|itemId|name|brand|note|tag|location|prompt/i;
 
@@ -20,7 +21,9 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
   let db: TestDb;
   let pool: ReturnType<typeof createPool>;
   let admin: ReturnType<typeof createPool>;
-  let clock = T("2026-12-14T20:00:00Z");
+  let base = nowMs();
+  let clock = base;
+  const at = (ms: number) => new Date(ms).toISOString();
   const engine = (ownerSub: string | null = OWNER_A) =>
     createAccountDeletion({
       pool,
@@ -76,7 +79,8 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
     await db?.drop();
   });
   beforeEach(async () => {
-    clock = T("2026-12-14T20:00:00Z");
+    base = nowMs();
+    clock = base;
     await admin.query(
       "truncate accounts, items, item_photos, tryon_renders, credit_ops, credit_grants, ai_settings, suggest_cache, locations cascade",
     );
@@ -91,18 +95,18 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
       await seedUser(admin, OWNER_B, 1);
       expect(await sched(" U1@Example.COM ")).toEqual({
         status: "scheduled",
-        purgeAfter: "2026-12-21T20:00:00.000Z",
+        purgeAfter: at(base + 168 * H),
       });
       const [job] = await jobs();
       expect(job).toMatchObject({ state: "scheduled", requested_by: OWNER_C, attempts: 0 });
-      expect(new Date(job.scheduled_at).toISOString()).toBe("2026-12-14T20:00:00.000Z");
+      expect(new Date(job.scheduled_at).toISOString()).toBe(at(base));
       expect(await audit()).toEqual([
         {
           action: "account.delete_scheduled",
           actor_user_id: OWNER_C,
           target_user_id: OWNER_B,
           old_value: null,
-          new_value: { purgeAfter: "2026-12-21T20:00:00.000Z" },
+          new_value: { purgeAfter: at(base + 168 * H) },
         },
       ]);
     });
@@ -114,7 +118,7 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
       expect(await sched()).toEqual({
         status: "already_scheduled",
         state: "scheduled",
-        purgeAfter: "2026-12-21T20:00:00.000Z",
+        purgeAfter: at(base + 168 * H),
       });
       expect(await jobs()).toHaveLength(1);
       expect(await audit()).toHaveLength(1);
@@ -248,14 +252,14 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
       });
       const [job] = await jobs();
       expect(job).toMatchObject({ state: "cancelled", cancelled_by: OWNER_C });
-      expect(new Date(job.finished_at).toISOString()).toBe("2026-12-14T20:00:01.000Z");
+      expect(new Date(job.finished_at).toISOString()).toBe(at(base + 1000));
       const rows = await audit();
       expect(rows).toHaveLength(2);
       expect(rows[1]).toMatchObject({
         action: "account.delete_cancelled",
         actor_user_id: OWNER_C,
         target_user_id: OWNER_B,
-        old_value: { purgeAfter: "2026-12-21T20:00:00.000Z" },
+        old_value: { purgeAfter: at(base + 168 * H) },
       });
       expect(await engine().cancel(OWNER_B, { actorUserId: OWNER_C })).toEqual({
         status: "not_scheduled",
@@ -286,8 +290,8 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
       await sched();
       expect(await engine().status(OWNER_B)).toEqual({
         state: "scheduled",
-        scheduledAt: "2026-12-15T20:00:00.000Z",
-        purgeAfter: "2026-12-22T20:00:00.000Z",
+        scheduledAt: at(base + 24 * H),
+        purgeAfter: at(base + 192 * H),
         finishedAt: null,
         counts: null,
       });

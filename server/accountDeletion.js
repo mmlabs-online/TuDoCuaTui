@@ -253,6 +253,24 @@ export function createAccountDeletion({
       ),
     );
 
+  /** Ends a job whose account became protected (owner or admin): cancelled, audited, never purged. @param {any} job @param {string} userId */
+  const cancelProtected = (job, userId) =>
+    withAccountDeletion(pool, async (c) => {
+      const up = await c.query(
+        `update account_deletions set state = 'cancelled', finished_at = $3::timestamptz, cancelled_by = $4,
+                lease_expires_at = null where id = $1 and attempts = $2 and state = 'purging' returning purge_after`,
+        [job.id, job.attempts, nowIso(), job.requested_by],
+      );
+      if (!up.rows[0]) return;
+      await recordAudit(c, {
+        actorUserId: job.requested_by,
+        action: ADMIN_AUDIT_ACTIONS.ACCOUNT_DELETE_CANCELLED,
+        targetUserId: userId,
+        oldValue: { purgeAfter: iso(up.rows[0].purge_after) },
+        newValue: { reason: "protected" },
+      });
+    });
+
   /** @param {any} job @returns {Promise<"done" | "deferred">} */
   async function process(job) {
     const userId = job.user_id;
@@ -282,16 +300,15 @@ export function createAccountDeletion({
       readOnly: true,
     });
     if (
-      target &&
       protectedReason({
         userId,
         actorUserId: "",
         origin: "admin",
         ownerSub: ownerSub ?? null,
-        adminRole: target.adminRole,
+        adminRole: target?.adminRole ?? false,
       })
     ) {
-      await defer(job, false);
+      await cancelProtected(job, userId);
       note(job.id, "run", "protected");
       return "deferred";
     }

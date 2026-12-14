@@ -83,3 +83,17 @@ typecheck exit 0; format:check clean; build exit 0; `pnpm test` (TEST_DATABASE_U
 
 ### Out-of-plan files
 None. Follow-ups: none new.
+
+## Attempt 3 (rework: review-agent blockers, attempt 2)
+
+Files touched:
+- `server/accountDeletion.js`: a protected job is now ended as `cancelled` (finished_at, cancelled_by = requested_by, guarded on id + attempts + state purging) with an `account.delete_cancelled` audit row (`new_value: { reason: "protected" }`); the owner check runs even when the accounts row is missing (security finding 5).
+- `server/account-deletion.js`: a set but invalid `TUDO_OWNER_SUB` exits 2 with `config error: TUDO_OWNER_SUB` (finding 7).
+- `server/accountDeletion.db.test.ts`, `server/accountDeletionRun.db.test.ts`: clocks anchored to `Date.now()` (per test) instead of the fixed 2026-12-14T20:00Z; expected dates are derived (`base + 168 h`). Assertions kept. The protection test now asserts the job is cancelled, isWriteBlocked is false, nothing purged (snapshot equal), and the audit row with reason `protected`, for both the admin_role and owner cases.
+- `server/account-deletion.cli.test.ts`: test for the invalid owner variable.
+- Migration not touched.
+
+Out-of-plan files: none beyond the above (all within the F-1204.1 account-deletion surface).
+Follow-ups: unchanged (finding 6 re-check in purge(), separate migration owner role, decisions.md note on the claim clock).
+
+Checks (final run, after the last edit): typecheck exit 0; format:check exit 0; pnpm test with TEST_DATABASE_URL: Test Files 230 passed, Tests 3401 passed (DB suites ran, 34 tests in the two deletion DB files); build exit 0. No flakes seen.

@@ -65,6 +65,12 @@ export async function main({
     error("DATABASE_URL is not set");
     return 2;
   }
+  const ownerRaw = env.TUDO_OWNER_SUB;
+  const ownerSub = ownerRaw ? toUserId(ownerRaw) : null;
+  if (ownerRaw && !ownerSub) {
+    error("config error: TUDO_OWNER_SUB");
+    return 2;
+  }
   /** @type {ReturnType<typeof createPool> | undefined} */
   let pool;
   try {
@@ -73,7 +79,7 @@ export async function main({
       pool,
       drive: makeClient({ config }),
       accountStore: null,
-      ownerSub: toUserId(env.TUDO_OWNER_SUB ?? "") ?? null,
+      ownerSub,
       busy: () => 0,
       now,
       log: () => {},

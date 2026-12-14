@@ -20,8 +20,9 @@ import { rowCounts, seedUser, USER_TABLES, type Seed } from "./test/deletionSeed
 import { createTestDb, dbAvailable, type TestDb } from "./test/pg.js";
 
 const realDir = path.resolve(import.meta.dirname, "../db/migrations");
-const T0 = Date.parse("2026-12-14T20:00:00Z");
-const PURGE_AT = T0 + 168 * 3_600_000;
+// Anchored to the real time: the insert guard compares scheduled_at with the DB clock (5 min).
+let T0 = Math.floor(Date.now() / 1000) * 1000;
+let PURGE_AT = T0 + 168 * 3_600_000;
 const ROOT = "rootfolder0123456789";
 const ORPHAN = "orphanFileA00000001";
 const MISSING = "missingFile00000001";
@@ -165,6 +166,8 @@ describe.skipIf(!dbAvailable)("account deletion runner (real Postgres, Drive fak
     await db?.drop();
   });
   beforeEach(async () => {
+    T0 = Math.floor(Date.now() / 1000) * 1000;
+    PURGE_AT = T0 + 168 * 3_600_000;
     clock = T0;
     busy = 0;
     hook = undefined;
@@ -198,10 +201,38 @@ describe.skipIf(!dbAvailable)("account deletion runner (real Postgres, Drive fak
       const { state: _s2, counts: _c2, ...now } = await snapshot();
       expect(now).toEqual(before);
     };
+    const latest = async () =>
+      (
+        await admin.query(
+          "select state, cancelled_by, finished_at from account_deletions where user_id = $1 order by id desc limit 1",
+          [A.userId],
+        )
+      ).rows[0];
+    const cancelledAudit = async () =>
+      (
+        await admin.query(
+          "select actor_user_id, new_value from admin_audit where id > $1 and action = 'account.delete_cancelled' and target_user_id = $2",
+          [auditMark, A.userId],
+        )
+      ).rows;
+    const expectEnded = async (e: ReturnType<typeof engine>, n: number) => {
+      await same();
+      expect(await latest()).toMatchObject({ state: "cancelled", cancelled_by: OWNER_A });
+      expect((await latest()).finished_at).not.toBeNull();
+      expect(await e.isWriteBlocked(A.userId)).toBe(false);
+      const rows = await cancelledAudit();
+      expect(rows).toHaveLength(n);
+      expect(rows[n - 1]).toMatchObject({
+        actor_user_id: OWNER_A,
+        new_value: { reason: "protected" },
+      });
+    };
     await admin.query("update accounts set admin_role = true where user_id = $1", [A.userId]);
     expect(await engine().runDue({})).toEqual({ done: 0, deferred: 1, failed: 0 });
-    await same();
+    await expectEnded(engine(), 1);
     await admin.query("update accounts set admin_role = false where user_id = $1", [A.userId]);
+    await engine().schedule(A.userId, { actorUserId: OWNER_A, origin: "admin", confirm: A.email });
+    clock += 168 * 3_600_000;
     const owner = createAccountDeletion({
       pool,
       drive: fd.drive as never,
@@ -213,7 +244,7 @@ describe.skipIf(!dbAvailable)("account deletion runner (real Postgres, Drive fak
       log: (e) => logs.push(e),
     });
     expect(await owner.runDue({})).toEqual({ done: 0, deferred: 1, failed: 0 });
-    await same();
+    await expectEnded(owner, 2);
     expect(logs.some((l) => l.code === "protected")).toBe(true);
   });
 

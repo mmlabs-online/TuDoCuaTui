@@ -86,4 +86,11 @@ describe("account-deletion CLI", () => {
     expect(await main({ ...h2.opts, argv: ["--apply"] })).toBe(1);
     expect(h2.err).toEqual(["deletion failed"]);
   });
+
+  it("a set but invalid TUDO_OWNER_SUB exits 2 'config error: TUDO_OWNER_SUB' without the value", async () => {
+    const h = harness({});
+    h.opts.env = { ...h.opts.env, TUDO_OWNER_SUB: "not-a-uuid-secret" } as typeof h.opts.env;
+    expect(await main({ ...h.opts, argv: [] })).toBe(2);
+    expect(h.err).toEqual(["config error: TUDO_OWNER_SUB"]);
+  });
 });
