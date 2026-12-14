@@ -75,3 +75,31 @@ None.
 ### Blockers from review agents (orchestrator, attempt 1)
 No 🔴, so the PASS stands under the loop rules. The orchestrator still sends one cheap 🟡 back before merge, because it leaves a write-blocked account with no cancel button in the admin UI:
 1. Security 🟡 (security-review.md Attempt 1): `deletionView` in src/features/admin/deletion.ts checks `protected` before `deletion.state`. A target that became an admin after being scheduled gets no "Huỷ xoá" button. Fix: when a job is scheduled (or purging), show that state and the cancel button even if the target is now protected (keep `self` hidden). Add `deletion.test.ts` and panel test cases.
+
+## Attempt 2
+
+Verdict: PASS
+
+Scope: re-review of rework commit 26f087f (client only: `deletion.ts`, `DeleteAccountPanel.tsx` and their two test files). No server code touched, and the diff matches impl-log "Attempt 2".
+
+### Checks (run by the reviewer; logs in the scratchpad `f12042r2v/`)
+- `pnpm typecheck`: exit 0
+- `pnpm format:check`: exit 0
+- `pnpm build`: exit 0, "built in 492ms"
+- `pnpm test` (TEST_DATABASE_URL set, OPENAI_API_KEY unset): exit 0, Test Files 235 passed, Tests 3496 passed. No flake. This matches impl-log.
+
+### Verification of the rework
+- Cancel shows for a scheduled job on a now-protected target: `deletionView` returns `scheduled` or `purging` (with `protected: reason`) before the protected branch. The panel renders the cancel button whenever `view.protected !== "self"`. It also shows the reason line next to the banner. Covered by the new `deletion.test.ts` cases and by the panel test (admin + scheduled shows banner, reason and a working cancel).
+- `self` gets no action buttons: a scheduled job with `protected === "self"` shows the banner and reason but no cancel button. A panel test covers it. The `purging` view has no buttons, as before.
+- Protected without a job still returns `protected`, and `available` is unchanged. The fail-closed `hidden` state for loading and error is unchanged.
+- The server DELETE for a protected target still works (security-review attempt 1), so the button is not a dead end.
+- No regression found. All 235 test files pass.
+
+### Rules (CLAUDE.md)
+No violations. R6: the reason copy comes from `ADMIN_COPY.deletion.protected`. R7: only files the rework named were touched. R8: tests were added or updated.
+
+### Blockers
+None. The 🟡 from attempt 1 is resolved.
+
+### Nits
+- The attempt 1 nits still stand. The OQ-34 hint also shows for a purging view or one with a protected reason.
