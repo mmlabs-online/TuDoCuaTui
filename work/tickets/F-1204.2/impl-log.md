@@ -59,3 +59,23 @@
 ### Scope self-check
 - Could the diff be smaller? No; every file is listed above.
 - Diff size: see `git show --stat HEAD`.
+
+## Attempt 2 (REWORK)
+
+Fixes the security-review 🟡 finding: a scheduled job on an account that became protected (admin/owner) could not be cancelled.
+
+### Files touched
+- `src/features/admin/deletion.ts`: a scheduled/purging job now wins over `protected`; those views carry `protected: reason | null`. Required because the old order hid the job and the cancel button.
+- `src/features/admin/DeleteAccountPanel.tsx`: reason line shown alongside the job state; cancel button shown for a scheduled job unless the reason is `self` (self keeps no action buttons).
+- `src/features/admin/deletion.test.ts`: protected-without-job cases; scheduled/purging with each reason.
+- `src/features/admin/DeleteAccountPanel.test.tsx`: protected admin + scheduled renders banner, reason and a working cancel; self has no cancel.
+
+No server code touched.
+
+### Checks
+- typecheck: exit 0; format:check: all matched files correct
+- test (TEST_DATABASE_URL set, OPENAI_API_KEY unset): Test Files 235 passed, Tests 3496 passed. No flake.
+- build: exit 0, "built in 520ms"
+
+### Out-of-plan files / Follow-ups
+- None.

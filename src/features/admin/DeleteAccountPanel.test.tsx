@@ -191,6 +191,28 @@ describe("DeleteAccountPanel", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("protected admin with a scheduled job: banner, reason line and a working cancel; self has no cancel", async () => {
+    const client = fake({
+      getDeletion: vi.fn(async () => preview({ protected: "admin", deletion: job() })),
+    });
+    const onChanged = await mount(client);
+    expect(await screen.findByText(D.scheduled(PURGE_LABEL))).toBeTruthy();
+    expect(screen.getByText(D.protected.admin)).toBeTruthy();
+    expect(openBtn()).toBeNull();
+    client.getDeletion.mockResolvedValue(preview({ protected: "admin" }));
+    fireEvent.click(screen.getByRole("button", { name: D.cancel.open }));
+    fireEvent.click(within(dlg()!).getByRole("button", { name: D.cancel.confirm }));
+    await waitFor(() => expect(client.cancelDeletion).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(D.scheduled(PURGE_LABEL))).toBeNull());
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    cleanup();
+    await mount(
+      fake({ getDeletion: vi.fn(async () => preview({ protected: "self", deletion: job() })) }),
+    );
+    expect(await screen.findByText(D.scheduled(PURGE_LABEL))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: D.cancel.open })).toBeNull();
+  });
+
   it("not_scheduled also clears the banner", async () => {
     const client = fake({
       getDeletion: vi.fn(async () => preview({ deletion: job() })),

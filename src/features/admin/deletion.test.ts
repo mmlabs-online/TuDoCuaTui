@@ -55,17 +55,31 @@ describe("deletionView", () => {
       kind: "hidden",
     });
   });
-  it("protected wins, with its reason", () => {
+  it("protected without a running job shows its reason", () => {
     for (const reason of ["owner", "self", "admin"] as const)
+      for (const d of [null, job("cancelled"), job("done")])
+        expect(deletionView(ready({ protected: reason, deletion: d }))).toEqual({
+          kind: "protected",
+          reason,
+        });
+  });
+  it("a scheduled or purging job is shown even when protected (reason kept)", () => {
+    for (const reason of ["owner", "self", "admin"] as const) {
       expect(deletionView(ready({ protected: reason, deletion: job("scheduled") }))).toEqual({
-        kind: "protected",
-        reason,
+        kind: "scheduled",
+        purgeAfter: "2026-12-21T00:00:00.000Z",
+        protected: reason,
       });
+      expect(deletionView(ready({ protected: reason, deletion: job("purging") })).kind).toBe(
+        "purging",
+      );
+    }
   });
   it("scheduled, purging; none, cancelled and done are available", () => {
     expect(deletionView(ready({ deletion: job("scheduled") }))).toEqual({
       kind: "scheduled",
       purgeAfter: "2026-12-21T00:00:00.000Z",
+      protected: null,
     });
     expect(deletionView(ready({ deletion: job("purging") })).kind).toBe("purging");
     for (const d of [null, job("cancelled"), job("done")])

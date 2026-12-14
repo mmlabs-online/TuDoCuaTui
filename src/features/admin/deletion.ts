@@ -18,16 +18,17 @@ export type DeletionView =
   | { kind: "hidden" }
   | { kind: "protected"; reason: DeletionProtected }
   | { kind: "available" }
-  | { kind: "scheduled"; purgeAfter: string }
-  | { kind: "purging"; purgeAfter: string };
+  | { kind: "scheduled"; purgeAfter: string; protected: DeletionProtected | null }
+  | { kind: "purging"; purgeAfter: string; protected: DeletionProtected | null };
 
 /** What the panel shows. Loading and errors show nothing (fail closed). */
 export function deletionView(load: SectionLoad<AdminDeletionPreview>): DeletionView {
   if (load.state !== "ready") return { kind: "hidden" };
   const { protected: reason, deletion } = load.data;
+  // A running job is always shown (and a scheduled one stays cancellable, except for self), even when the
+  // target became protected after it was scheduled.
+  if (deletion?.state === "scheduled" || deletion?.state === "purging")
+    return { kind: deletion.state, purgeAfter: deletion.purgeAfter, protected: reason };
   if (reason) return { kind: "protected", reason };
-  if (deletion?.state === "scheduled")
-    return { kind: "scheduled", purgeAfter: deletion.purgeAfter };
-  if (deletion?.state === "purging") return { kind: "purging", purgeAfter: deletion.purgeAfter };
   return { kind: "available" };
 }

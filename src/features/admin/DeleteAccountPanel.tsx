@@ -155,14 +155,16 @@ export function DeleteAccountPanel({
     });
 
   const view = deletionView(load);
+  const reasonLine =
+    view.kind === "protected" ? view.reason : "protected" in view ? view.protected : null;
   return (
     <section className="admin-danger-zone" aria-label={D.title}>
       <h4>{D.title}</h4>
       {load.state === "error" && <LoadError load={load} onRetry={() => fetchPreview()} />}
       {view.kind !== "hidden" && <p className="ai-settings-hint">{D.hint}</p>}
-      {view.kind === "protected" && (
-        <p className="ai-settings-hint" data-protected={view.reason}>
-          {D.protected[view.reason]}
+      {reasonLine && (
+        <p className="ai-settings-hint" data-protected={reasonLine}>
+          {D.protected[reasonLine]}
         </p>
       )}
       {view.kind === "available" && (
@@ -185,11 +187,13 @@ export function DeleteAccountPanel({
           <p role="status" className="admin-danger-banner">
             {D.scheduled(dateTimeLabel(view.purgeAfter))}
           </p>
-          <div className="admin-key-actions">
-            <Btn className="admin-btn" disabled={busy} onClick={() => setCancelling(true)}>
-              {D.cancel.open}
-            </Btn>
-          </div>
+          {view.protected !== "self" && (
+            <div className="admin-key-actions">
+              <Btn className="admin-btn" disabled={busy} onClick={() => setCancelling(true)}>
+                {D.cancel.open}
+              </Btn>
+            </div>
+          )}
         </>
       )}
       {view.kind === "purging" && (
