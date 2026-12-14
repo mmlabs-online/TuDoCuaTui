@@ -15,7 +15,7 @@ import { createTestDb, dbAvailable, type TestDb } from "../test/pg.js";
 import { createAppKeyStore } from "./appKeys.js";
 import { createCreditLedger } from "./credits.js";
 import { importKek } from "./crypto.js";
-import { GARMENT_MAX_BYTES } from "./openai.js";
+import { buildRenderPrompt, GARMENT_MAX_BYTES } from "./openai.js";
 
 const realDir = path.resolve(import.meta.dirname, "../../db/migrations");
 const URL_ = "/api/ai/render";
@@ -252,6 +252,7 @@ describe.skipIf(!dbAvailable)(
       });
       expect(fetches).toHaveLength(1);
       expect(fetches[0].form.getAll("image[]")).toHaveLength(4);
+      expect(fetches[0].form.get("prompt")).toBe(buildRenderPrompt(["top", "bottom", "shoes"]));
       expect(before - (await balance(OWNER_A))).toBe(13);
       const r = await rows("select * from tryon_renders");
       expect(r).toHaveLength(1);
@@ -354,6 +355,16 @@ describe.skipIf(!dbAvailable)(
       const s = await seed(OWNER_A, ["dress"]);
       const first = (await (await post(base, tap(base, s.itemIds))).json()) as any;
       await admin.query("update character_refs set version = 2 where id = 'nu'");
+      const again = (await (await post(base, tap(base, s.itemIds))).json()) as any;
+      expect(again).toMatchObject({ renderId: first.renderId, cached: true, stale: true });
+      expect(fetches).toHaveLength(1);
+    });
+
+    it("a render drawn under an older style version -> hit with stale:true, 0 fetches", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["dress"]);
+      const first = (await (await post(base, tap(base, s.itemIds))).json()) as any;
+      await admin.query("update tryon_renders set style_version = style_version - 1");
       const again = (await (await post(base, tap(base, s.itemIds))).json()) as any;
       expect(again).toMatchObject({ renderId: first.renderId, cached: true, stale: true });
       expect(fetches).toHaveLength(1);

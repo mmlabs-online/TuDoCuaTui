@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { isUuid } from "../validate.js";
 import { isCharacterId } from "./characters.js";
 import { arrange } from "./outfitSuggest.js";
+import { GARMENT_CATEGORIES } from "./openai.js";
 import { hashJson } from "./paidCall.js";
 
 /** One deadline for the character reference and every garment read from Drive (they run together). */
@@ -80,23 +81,12 @@ export const needsDraw = ({ garments, latest }, { redraw }) =>
  */
 export const renderCost = (r, opts, price) => (needsDraw(r, opts) ? price : 0);
 
-/** @type {Readonly<Record<string, "main" | "outer" | "shoes">>} */
-const SLOT_OF = Object.freeze({
-  top: "main",
-  bottom: "main",
-  dress: "main",
-  set: "main",
-  ao_dai: "main",
-  outer: "outer",
-  shoes: "shoes",
-});
-
 /**
  * Which garments of an outfit are sent. `rows` are the loaded items in request order; the outfit shape is checked
  * again here (the same rule as the suggestions), which also caps the garments at 4. Accessories and items with no
  * primary photo are not shown. Null when the items do not form a valid outfit.
  * @param {{ itemId: string, category: string, photoId: string | null, driveFileId: string | null }[]} rows
- * @returns {{ garments: { itemId: string, photoId: string, driveFileId: string, slot: "main" | "outer" | "shoes" }[], notShown: string[] } | null}
+ * @returns {{ garments: { itemId: string, photoId: string, driveFileId: string, category: import("./openai.js").GarmentCategory }[], notShown: string[] } | null}
  */
 export function planGarments(rows) {
   const category = new Map(rows.map((r) => [r.itemId, r.category]));
@@ -106,13 +96,13 @@ export function planGarments(rows) {
   );
   if (!ordered) return null;
   const byId = new Map(rows.map((r) => [r.itemId, r]));
-  /** @type {{ itemId: string, photoId: string, driveFileId: string, slot: "main" | "outer" | "shoes" }[]} */
+  /** @type {{ itemId: string, photoId: string, driveFileId: string, category: import("./openai.js").GarmentCategory }[]} */
   const garments = [];
   for (const itemId of ordered) {
     const r = /** @type {NonNullable<ReturnType<typeof byId.get>>} */ (byId.get(itemId));
-    const slot = SLOT_OF[r.category];
-    if (!slot || !r.photoId || !r.driveFileId) continue;
-    garments.push({ itemId, photoId: r.photoId, driveFileId: r.driveFileId, slot });
+    const category = /** @type {import("./openai.js").GarmentCategory} */ (r.category);
+    if (!GARMENT_CATEGORIES.includes(category) || !r.photoId || !r.driveFileId) continue;
+    garments.push({ itemId, photoId: r.photoId, driveFileId: r.driveFileId, category });
   }
   const shown = new Set(garments.map((g) => g.itemId));
   return { garments, notShown: rows.map((r) => r.itemId).filter((id) => !shown.has(id)) };
