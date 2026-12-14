@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P2 |
 | Size | S |
 | Areas | data, security, ui |
 | Gate | plan-approval |
 | Depends on | BUG-019 |
-| Needs Ming | — |
-| Attempts | 0 |
+| Needs Ming | M-83 (after merge, before deploy) |
+| Attempts | 1 |
 | Created | 2026-12-14 |
 | Claimed by | claude@2026-12-14T10:43:21Z |
 | PR | — |
