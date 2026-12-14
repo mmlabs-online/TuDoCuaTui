@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-14T00:52:36Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/160 |
 
 ## Goal
 Give admins a paged account list with aggregates only, so they can see who uses the app without reading anyone's wardrobe.
@@ -51,3 +51,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 6 (database-optimizer×1 50k, software-architect×1 104k, planner×1 opus 124k, implementer×1 opus 113k, reviewer×1 opus 74k, security×1 75k).
+- Done: accounts table + admin account list API, PR #160. Reviewer PASS attempt 1; security no 🔴.
+- In progress / next: CI, then agent merge (D19 "merge các PR đã sẵn sàng"); M-78 after merge.
+- Gotchas: F-1203.2 / F-1204 must use accounts.js functions, never open the account-admin context elsewhere.
