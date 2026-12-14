@@ -162,6 +162,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | T-036 | Migrator rejects two migration files with the same version | BACKLOG | P2 | S | db, security | — | plan-approval | 0 | 2026-12-14 |
 | T-037 | Map Claude 400 and 529 to their own error codes | BACKLOG | P2 | S | architecture, security | — | plan-approval | 0 | 2026-12-14 |
 | T-038 | Accept only known colour ids when saving an item | BACKLOG | P2 | S | data, security | — | plan-approval | 0 | 2026-12-14 |
+| BUG-018 | Outfit suggestions put the same accessory in every outfit | BACKLOG | P1 | S | data, ui, security | — | plan-approval | 0 | 2026-12-14 |
 | F-1200 | Admin role from mmlabs Identity | MERGED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 | F-1202 | Admin audit log | MERGED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
 | F-1202.2 | Admin audit screen | MERGED | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
