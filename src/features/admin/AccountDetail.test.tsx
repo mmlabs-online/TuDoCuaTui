@@ -39,6 +39,9 @@ const setup = (
 ) => {
   const client = {
     getAccount: vi.fn(async () => detail()),
+    getDeletion: vi.fn(async () => {
+      throw new AiAdminError(404, "not_found");
+    }),
     approvePending: vi.fn(async () => ({ status: "approved" as const, amount: 300 })),
     ...c,
   } as unknown as AiAdminClient;

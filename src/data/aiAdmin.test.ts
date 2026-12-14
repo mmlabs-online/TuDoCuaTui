@@ -407,6 +407,100 @@ describe("createHttpAiAdmin", () => {
     });
   });
 
+  describe("deletion (F-1204.2)", () => {
+    const UID = "11111111-1111-4111-8111-111111111111";
+    const view = (o: object = {}) => ({
+      counts: { items: 3, photos: 2, renders: 1, renderBytes: 2048 },
+      protected: null,
+      confirmIdentifier: "me@example.com",
+      deletion: null,
+      ...o,
+    });
+    const job = {
+      state: "scheduled",
+      scheduledAt: "2026-12-14T20:00:00.000Z",
+      purgeAfter: "2026-12-21T20:00:00.000Z",
+      finishedAt: null,
+    };
+    it("getDeletion GETs the path, parses, and drops unknown keys", async () => {
+      const { fetchFn, client } = make(() =>
+        json({ ...view({ deletion: { ...job, id: "9" } }), driveFileId: "d" }),
+      );
+      const d = await client.getDeletion(UID);
+      expect(call(fetchFn)[0]).toBe(`/api/admin/accounts/${UID}/deletion`);
+      expect(call(fetchFn)[1].method).toBe("GET");
+      expect(d).toEqual(view({ deletion: job }));
+      expect(JSON.stringify(d)).not.toMatch(/driveFileId|"id"/);
+    });
+    it("getDeletion rejects a non-uuid or nil id before any fetch", async () => {
+      const { fetchFn, client } = make(() => json(view()));
+      for (const id of ["x", "00000000-0000-0000-0000-000000000000"])
+        expect((await failure(client.getDeletion(id))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("getDeletion maps a bad shape to internal", async () => {
+      for (const body of [
+        {},
+        view({ counts: { items: -1, photos: 0, renders: 0, renderBytes: 0 } }),
+        view({ protected: "root" }),
+        view({ confirmIdentifier: "" }),
+        view({ deletion: { ...job, state: "x" } }),
+        view({ deletion: { ...job, purgeAfter: "nope" } }),
+      ])
+        expect((await failure(make(() => json(body)).client.getDeletion(UID))).code).toBe(
+          "internal",
+        );
+    });
+    it("scheduleDeletion PUTs {confirm}; 201 is replay false, 200 replay true", async () => {
+      const a = make(() =>
+        json({ status: "scheduled", purgeAfter: job.purgeAfter, replay: false }, 201),
+      );
+      expect(await a.client.scheduleDeletion(UID, "me@example.com")).toEqual({
+        purgeAfter: job.purgeAfter,
+        replay: false,
+      });
+      const [url, init] = call(a.fetchFn);
+      expect(url).toBe(`/api/admin/accounts/${UID}/deletion`);
+      expect(init.method).toBe("PUT");
+      expect(JSON.parse(init.body as string)).toEqual({ confirm: "me@example.com" });
+      const b = make(() =>
+        json({ status: "scheduled", state: "purging", purgeAfter: job.purgeAfter, replay: true }),
+      );
+      expect((await b.client.scheduleDeletion(UID, "x")).replay).toBe(true);
+    });
+    it("scheduleDeletion maps confirm_mismatch and account_protected (reason kept)", async () => {
+      const m = make(() => json({ error: { code: "confirm_mismatch" } }, 400));
+      expect(await failure(m.client.scheduleDeletion(UID, "x"))).toMatchObject({
+        status: 400,
+        code: "confirm_mismatch",
+      });
+      const p = make(() => json({ error: { code: "account_protected", reason: "admin" } }, 403));
+      expect(await failure(p.client.scheduleDeletion(UID, "x"))).toMatchObject({
+        status: 403,
+        code: "account_protected",
+        reason: "admin",
+      });
+      const bad = make(() => json({ status: "scheduled", purgeAfter: "x", replay: false }));
+      expect((await failure(bad.client.scheduleDeletion(UID, "x"))).code).toBe("internal");
+    });
+    it("cancelDeletion DELETEs; cancelled and not_scheduled; 409 deletion_too_late", async () => {
+      const a = make(() => json({ status: "cancelled" }));
+      expect(await a.client.cancelDeletion(UID)).toEqual({ status: "cancelled" });
+      expect(call(a.fetchFn)[1].method).toBe("DELETE");
+      expect(call(a.fetchFn)[0]).toBe(`/api/admin/accounts/${UID}/deletion`);
+      const b = make(() => json({ status: "not_scheduled" }));
+      expect(await b.client.cancelDeletion(UID)).toEqual({ status: "not_scheduled" });
+      const c = make(() => json({ error: { code: "deletion_too_late" } }, 409));
+      expect(await failure(c.client.cancelDeletion(UID))).toMatchObject({
+        status: 409,
+        code: "deletion_too_late",
+      });
+      expect(
+        (await failure(make(() => json({ status: "x" })).client.cancelDeletion(UID))).code,
+      ).toBe("internal");
+    });
+  });
+
   describe("ai config", () => {
     const VIEW = {
       prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },

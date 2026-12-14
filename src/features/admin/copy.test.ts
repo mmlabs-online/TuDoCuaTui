@@ -17,6 +17,9 @@ describe("admin copy", () => {
       "conflict",
       "photos_unavailable",
       "character_store_failed",
+      "account_protected",
+      "confirm_mismatch",
+      "deletion_too_late",
     ] as const) {
       expect(adminErrorMessage(code)).toBe(ADMIN_ERRORS[code]);
       expect(adminErrorMessage(code)).not.toBe(adminErrorMessage("internal"));
@@ -30,6 +33,32 @@ describe("admin copy", () => {
     for (const secret of ["AI_KEK", "ai_app_keys", "TUDO_OWNER_SUB"]) {
       expect(text).not.toContain(secret);
     }
+  });
+  it("deletion copy block is complete and states the safeguards", () => {
+    const d = ADMIN_COPY.deletion;
+    for (const t of [
+      d.title,
+      d.hint,
+      d.open,
+      d.purging,
+      d.cancelled,
+      d.dialog.title,
+      d.dialog.confirm,
+    ])
+      expect(t.length).toBeGreaterThan(0);
+    expect(Object.keys(d.protected)).toEqual(["owner", "self", "admin"]);
+    expect(d.dialog.irreversible).toContain("hoàn tác");
+    expect(d.dialog.identityUntouched).toContain("Identity");
+    expect(d.dialog.grace).toContain("7 ngày");
+    expect(d.dialog.counts(1, 2, 3, "4 KB")).toContain("4 KB");
+    expect(d.scheduled("22/12/2026 03:00")).toContain("22/12/2026 03:00");
+    expect(Object.keys(ADMIN_COPY.audit.actions)).toEqual(
+      expect.arrayContaining([
+        "account.delete_scheduled",
+        "account.delete_cancelled",
+        "account.delete_completed",
+      ]),
+    );
   });
   it("accounts copy block is complete", () => {
     const a = ADMIN_COPY.accounts;
@@ -55,6 +84,9 @@ describe("admin copy", () => {
     for (const t of [a.title, a.empty, a.more, a.moreFailed, a.noValue])
       expect(t.length).toBeGreaterThan(0);
     expect(Object.keys(a.actions).sort()).toEqual([
+      "account.delete_cancelled",
+      "account.delete_completed",
+      "account.delete_scheduled",
       "ai_key.deleted",
       "ai_key.replaced",
       "character.generated",

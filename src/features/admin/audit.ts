@@ -2,6 +2,7 @@ import { characterLabel } from "@/constants/characters";
 import type { AdminAuditEntry } from "@/data/aiAdmin";
 import { isAdminKeyProvider } from "./adminProviders";
 import { ADMIN_COPY, PROVIDER_LABELS } from "./copy";
+import { dateTimeLabel } from "./format";
 
 const A = ADMIN_COPY.audit;
 
@@ -12,6 +13,12 @@ const num = (v: Record<string, unknown> | null, k: string): string => {
 const provider = (v: Record<string, unknown> | null): string => {
   const p = v?.provider;
   return isAdminKeyProvider(p) ? PROVIDER_LABELS[p] : A.noValue;
+};
+
+/** `purgeAfter` as UTC+7 date-time; missing or invalid gives the no-value mark. */
+const when = (v: Record<string, unknown> | null): string => {
+  const x = v?.purgeAfter;
+  return (typeof x === "string" && dateTimeLabel(x)) || A.noValue;
 };
 
 /** One Vietnamese line for an audit entry. Reads values defensively; key actions show only the provider. */
@@ -38,6 +45,12 @@ export function auditSummary(e: AdminAuditEntry): string {
         `v${num(n, "version")}`,
       );
     }
+    case "account.delete_scheduled":
+      return A.actions["account.delete_scheduled"](when(n));
+    case "account.delete_cancelled":
+      return A.actions["account.delete_cancelled"](when(o));
+    case "account.delete_completed":
+      return A.actions["account.delete_completed"]();
     default:
       return A.unknown(e.action);
   }

@@ -16,6 +16,9 @@ export const ADMIN_ERROR_CODES = [
   "conflict",
   "photos_unavailable",
   "character_store_failed",
+  "account_protected",
+  "confirm_mismatch",
+  "deletion_too_late",
 ] as const;
 export type AdminErrorCode = AiServerErrorCode | (typeof ADMIN_ERROR_CODES)[number] | "network";
 
@@ -146,6 +149,30 @@ export interface AdminAccountDetail {
   grants: AdminGrant[];
 }
 
+export type DeletionProtected = "owner" | "self" | "admin";
+export interface AdminDeletionJob {
+  state: "scheduled" | "purging" | "done" | "cancelled";
+  scheduledAt: string;
+  purgeAfter: string;
+  finishedAt: string | null;
+}
+/** What deleting one account would remove (counts only) and the current job. */
+export interface AdminDeletionPreview {
+  counts: { items: number; photos: number; renders: number; renderBytes: number };
+  protected: DeletionProtected | null;
+  /** The text the admin types to confirm: the stored email, else the full user id. */
+  confirmIdentifier: string;
+  deletion: AdminDeletionJob | null;
+}
+export interface AdminScheduleResult {
+  purgeAfter: string;
+  /** True when a job already existed (the request was repeated). */
+  replay: boolean;
+}
+export interface AdminCancelResult {
+  status: "cancelled" | "not_scheduled";
+}
+
 export interface AiAdminClient {
   me(): Promise<AdminMe>;
   listKeys(): Promise<AdminKeyInfo[]>;
@@ -172,6 +199,11 @@ export interface AiAdminClient {
   listAccounts(cursor?: string): Promise<AdminAccountPage>;
   /** Aggregates and grant history of one account; no content. */
   getAccount(userId: string): Promise<AdminAccountDetail>;
+  getDeletion(userId: string): Promise<AdminDeletionPreview>;
+  /** `confirm` is the typed identifier; the server checks it again. Repeating the call is a success (`replay`). */
+  scheduleDeletion(userId: string, confirm: string): Promise<AdminScheduleResult>;
+  /** 409 `deletion_too_late` when the purge has started. */
+  cancelDeletion(userId: string): Promise<AdminCancelResult>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -277,6 +309,57 @@ const toAiConfig = (j: unknown): AiConfigView => {
     tryOnEnabled: j.tryOnEnabled,
     updatedAt: j.updatedAt,
     canRaiseCap: j.canRaiseCap,
+  };
+};
+
+const DELETION_STATES = ["scheduled", "purging", "done", "cancelled"] as const;
+const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
+
+/** Copies only the allow-listed fields; anything else malformed is `internal`. */
+const toDeletionPreview = (j: unknown): AdminDeletionPreview => {
+  if (
+    !isObj(j) ||
+    !isObj(j.counts) ||
+    !isCount(j.counts.items) ||
+    !isCount(j.counts.photos) ||
+    !isCount(j.counts.renders) ||
+    !isCount(j.counts.renderBytes) ||
+    (j.protected !== null &&
+      j.protected !== "owner" &&
+      j.protected !== "self" &&
+      j.protected !== "admin") ||
+    typeof j.confirmIdentifier !== "string" ||
+    j.confirmIdentifier === ""
+  )
+    throw bad();
+  let deletion: AdminDeletionJob | null = null;
+  if (j.deletion !== null) {
+    const d = j.deletion;
+    if (
+      !isObj(d) ||
+      !(DELETION_STATES as readonly unknown[]).includes(d.state) ||
+      !isIso(d.scheduledAt) ||
+      !isIso(d.purgeAfter) ||
+      (d.finishedAt !== null && !isIso(d.finishedAt))
+    )
+      throw bad();
+    deletion = {
+      state: d.state as AdminDeletionJob["state"],
+      scheduledAt: d.scheduledAt,
+      purgeAfter: d.purgeAfter,
+      finishedAt: d.finishedAt,
+    };
+  }
+  return {
+    counts: {
+      items: j.counts.items,
+      photos: j.counts.photos,
+      renders: j.counts.renders,
+      renderBytes: j.counts.renderBytes,
+    },
+    protected: j.protected,
+    confirmIdentifier: j.confirmIdentifier,
+    deletion,
   };
 };
 
@@ -485,6 +568,24 @@ export function createHttpAiAdmin(
       const j = await call("GET", accountPath(userId));
       if (!isObj(j) || !Array.isArray(j.grants)) throw bad();
       return { account: toAdminAccount(j.account), grants: j.grants.map(toAdminGrant) };
+    },
+    getDeletion: async (userId) =>
+      toDeletionPreview(await call("GET", `${accountPath(userId)}/deletion`)),
+    scheduleDeletion: async (userId, confirm) => {
+      const j = await call("PUT", `${accountPath(userId)}/deletion`, { confirm });
+      if (
+        !isObj(j) ||
+        j.status !== "scheduled" ||
+        !isIso(j.purgeAfter) ||
+        typeof j.replay !== "boolean"
+      )
+        throw bad();
+      return { purgeAfter: j.purgeAfter, replay: j.replay };
+    },
+    cancelDeletion: async (userId) => {
+      const j = await call("DELETE", `${accountPath(userId)}/deletion`);
+      if (!isObj(j) || (j.status !== "cancelled" && j.status !== "not_scheduled")) throw bad();
+      return { status: j.status };
     },
     listAudit: async (before) => {
       if (before !== undefined && (typeof before !== "string" || !AUDIT_ID_RE.test(before)))

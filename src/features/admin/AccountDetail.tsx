@@ -10,6 +10,7 @@ import {
 } from "@/data/aiAdmin";
 import { bytesLabel, dayLabel, noticeLabel, welcomeLabel } from "./accounts";
 import { ADMIN_COPY as COPY } from "./copy";
+import { DeleteAccountPanel } from "./DeleteAccountPanel";
 import { shortId } from "./credits";
 import { dateLabel, periodLabel } from "./format";
 import { LoadError, loadError, messageOf, useSingleFlight, type SectionLoad } from "./sectionState";
@@ -142,7 +143,7 @@ export function AccountDetail({
           {status.text}
         </p>
       )}
-      {/* F-1204.2: delete panel goes here */}
+      <DeleteAccountPanel client={client} userId={a.userId} onChanged={onChanged} />
       <h4>{A.history.title}</h4>
       {grants.length === 0 && <p className="ai-settings-hint">{A.history.empty}</p>}
       {grants.map((g, i) => (
