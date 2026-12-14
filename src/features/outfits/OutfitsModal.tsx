@@ -278,7 +278,46 @@ export function OutfitsModal({
   ]);
   const balance = ai && load.state === "loaded" ? load.view.balance.total : null;
 
-  const renderPanel = (pieces: Item[]) => (renderClient ? () => tryOn(pieces) : undefined);
+  // The character choice sits next to the render action it affects; the last choice is remembered per device.
+  const renderPanel = (pieces: Item[], key: string) =>
+    renderClient
+      ? () => (
+          <>
+            {offered.length > 0 && characterId && (
+              <fieldset className="outfit-occasion outfit-character" disabled={busy > 0}>
+                <legend>{TRYON_COPY.picker.legend}</legend>
+                {offered.map((c) => (
+                  <label className="outfit-occasion-chip" key={c.id}>
+                    <input
+                      type="radio"
+                      name={`outfit-character-${key}`}
+                      value={c.id}
+                      checked={characterId === c.id}
+                      onChange={() => {
+                        saveCharacter(c.id);
+                        setStoredCharacter(c.id);
+                      }}
+                    />
+                    <span>{characterLabel(c.id)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {characters.status === "failed" && (
+              <p className="outfit-render-note" role="alert">
+                {TRYON_COPY.picker.failed}{" "}
+                <button className="text-btn" onClick={characters.retry}>
+                  {TRYON_COPY.retry}
+                </button>
+              </p>
+            )}
+            {characters.status === "loaded" && offered.length === 0 && (
+              <p className="outfit-render-note">{TRYON_COPY.picker.none}</p>
+            )}
+            {tryOn(pieces)}
+          </>
+        )
+      : undefined;
 
   return (
     <Modal onClose={onClose}>
@@ -319,9 +358,15 @@ export function OutfitsModal({
           <div className="outfit-filters" id="outfit-filters">
             {weather && (
               <div className="outfit-weather">
-                <label>
-                  {COPY.weather.label}{" "}
-                  <select value={place ?? ""} onChange={(e) => pickPlace(e.target.value)}>
+                <span className="outfit-field-label" id="outfit-place-label">
+                  {COPY.weather.label}
+                </span>
+                <label className={"filter-select outfit-place" + (place ? " has-value" : "")}>
+                  <select
+                    aria-labelledby="outfit-place-label"
+                    value={place ?? ""}
+                    onChange={(e) => pickPlace(e.target.value)}
+                  >
                     <option value="">{COPY.weather.off}</option>
                     {WEATHER_PLACES.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -329,6 +374,7 @@ export function OutfitsModal({
                       </option>
                     ))}
                   </select>
+                  <Icon name="chevron" size={15} />
                 </label>
               </div>
             )}
@@ -361,26 +407,6 @@ export function OutfitsModal({
                 )
               }
             />
-            {renderClient && outfits.length > 0 && offered.length > 0 && characterId && (
-              <fieldset className="outfit-occasion outfit-character" disabled={busy > 0}>
-                <legend>{TRYON_COPY.picker.legend}</legend>
-                {offered.map((c) => (
-                  <label className="outfit-occasion-chip" key={c.id}>
-                    <input
-                      type="radio"
-                      name="outfit-character"
-                      value={c.id}
-                      checked={characterId === c.id}
-                      onChange={() => {
-                        saveCharacter(c.id);
-                        setStoredCharacter(c.id);
-                      }}
-                    />
-                    <span>{characterLabel(c.id)}</span>
-                  </label>
-                ))}
-              </fieldset>
-            )}
             {outfits.length > 0 && (
               <button
                 type="button"
@@ -394,20 +420,24 @@ export function OutfitsModal({
             )}
           </div>
         )}
-        {weather && status === "ready" && data && (
-          <p className="outfit-weather-line">
-            {COPY.weather.summary(placeName, data.minC, data.maxC, data.rainChance)}
-            {" · "}
-            <a href={COPY.weather.creditUrl} target="_blank" rel="noopener noreferrer">
-              {COPY.weather.credit}
-            </a>
-          </p>
-        )}
-        {weather && status === "failed" && (
-          <p className="outfit-weather-line">{COPY.weather.unavailable}</p>
+        {status !== "loading" && outfits.length > 0 && (
+          <div className="outfit-weather-line">
+            <span className="outfit-badge">{COPY.heading(season, { cold, hot })}</span>
+            {rain && <span className="outfit-badge outfit-badge--rain">{COPY.reasons.rain}</span>}
+            {weather && status === "ready" && data && (
+              <span>
+                {COPY.weather.summary(placeName, data.minC, data.maxC, data.rainChance)}
+                {" · "}
+                <a href={COPY.weather.creditUrl} target="_blank" rel="noopener noreferrer">
+                  {COPY.weather.credit}
+                </a>
+              </span>
+            )}
+            {weather && status === "failed" && <span>{COPY.weather.unavailable}</span>}
+          </div>
         )}
         {!!ai && outfits.length > 0 && availability.kind !== "loading" && (
-          <label className="outfit-ai-toggle">
+          <label className="outfit-occasion-chip outfit-ai-toggle">
             <input
               type="checkbox"
               role="switch"
@@ -430,18 +460,6 @@ export function OutfitsModal({
         {!!ai && outfits.length > 0 && !ready && (
           <AiStateNote availability={availability} onRetry={retryLoad} />
         )}
-        {renderClient && outfits.length > 0 && characters.status === "failed" && (
-          <p className="outfit-render-note" role="alert">
-            {TRYON_COPY.picker.failed}{" "}
-            <button className="text-btn" onClick={characters.retry}>
-              {TRYON_COPY.retry}
-            </button>
-          </p>
-        )}
-        {renderClient &&
-          outfits.length > 0 &&
-          characters.status === "loaded" &&
-          offered.length === 0 && <p className="outfit-render-note">{TRYON_COPY.picker.none}</p>}
         {status === "loading" ? (
           <p className="outfit-season">{COPY.weather.loading}</p>
         ) : outfits.length === 0 ? (
@@ -451,7 +469,6 @@ export function OutfitsModal({
           </div>
         ) : (
           <>
-            <p className="outfit-season">{COPY.heading(season, { cold, hot })}</p>
             {fallback && (
               <p className="outfit-fallback-note">{COPY.fallbackNote(season, { cold, hot })}</p>
             )}
@@ -485,7 +502,7 @@ export function OutfitsModal({
                       pieces={o.pieces}
                       onOpenItem={onOpenItem}
                       wear={wear}
-                      renderPanel={renderPanel(o.pieces)}
+                      renderPanel={renderPanel(o.pieces, "ai" + n)}
                     />
                   ))
                 : outfits.map((outfit, n) => (
@@ -508,7 +525,7 @@ export function OutfitsModal({
                       pieces={outfit.pieces}
                       onOpenItem={onOpenItem}
                       wear={wear}
-                      renderPanel={renderPanel(outfit.pieces)}
+                      renderPanel={renderPanel(outfit.pieces, "r" + n)}
                     />
                   ))}
             </div>
@@ -518,7 +535,8 @@ export function OutfitsModal({
       {hasResults && (
         <div className="modal-footer outfit-footer">
           {aiActive && !ready && <p className="outfit-footer-note">{COPY.credits.shortForAi}</p>}
-          <Btn kind="primary" onClick={shuffle} disabled={aiLoading}>
+          <Btn kind="primary" className="btn-plain" onClick={shuffle} disabled={aiLoading}>
+            <Icon name="refresh" />
             {COPY.shuffle}
             {aiActive ? costLabel : ""}
           </Btn>

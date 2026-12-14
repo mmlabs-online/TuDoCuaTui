@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Btn } from "@/components/Btn";
+import { Icon } from "@/components/Icon";
 import { ItemPhoto } from "@/components/ItemPhoto";
 import { categoryIcons } from "@/constants/wardrobe";
 import { OUTFITS_COPY as COPY } from "@/features/outfits/copy";
@@ -149,10 +150,11 @@ export function OutfitCard({
         {wear && (
           <Btn
             kind="primary"
-            className="outfit-wear-btn"
+            className="btn-plain outfit-wear-btn"
             onClick={doWear}
             disabled={w.kind === "saving" || worn}
           >
+            <Icon name="check" />
             {worn ? COPY.wear.done : COPY.wear.action}
           </Btn>
         )}

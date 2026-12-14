@@ -737,7 +737,9 @@ test("weather timer cleared after the weather arrives", async () => {
 });
 
 // ---- BUG-012: heading follows the weather actually used ----
-const heading = () => document.querySelector(".outfit-season")?.textContent;
+/** The temperature / season badge next to the weather line (was a standalone heading). */
+const heading = () => document.querySelector(".outfit-weather-line .outfit-badge")?.textContent;
+const rainBadge = () => document.querySelector(".outfit-badge--rain")?.textContent;
 const novWeather = async (over: Partial<Weather>, items: Item[] = dresses(3)) => {
   vi.setSystemTime(NOV);
   localStorage.setItem(WEATHER_PLACE_KEY, "ho-chi-minh");
@@ -1139,11 +1141,14 @@ test("try-on: picker offers ready characters, keeps the stored one, saves the ch
   ]);
   renderAi(aiItems(), withRender(r));
   await settle();
+  // The choice sits next to the render action, inside the expanded card.
+  expect(screen.queryAllByRole("radio", { name: /Nhân vật/ })).toHaveLength(0);
+  fireEvent.click(toggles()[0]);
+  await settle();
   const radios = screen.getAllByRole("radio", { name: /Nhân vật/ }) as HTMLInputElement[];
   expect(radios.map((x) => x.value)).toEqual(["nu", "nam"]);
   expect(radios.find((x) => x.checked)?.value).toBe("nam");
-  fireEvent.click(toggles()[0]);
-  await settle();
+  expect(radios[0].closest(".outfit-split-render")).toBeTruthy();
   expect(r.lookup.mock.calls[0][0].characterId).toBe("nam");
   fireEvent.click(radios[0]);
   await settle();
@@ -1156,6 +1161,8 @@ test("try-on: picker offers ready characters, keeps the stored one, saves the ch
 test("try-on: an unknown stored character falls back to the first offered", async () => {
   localStorage.setItem(CHARACTER_KEY, "nope");
   renderAi(aiItems(), withRender(fakeRender()));
+  await settle();
+  fireEvent.click(toggles()[0]);
   await settle();
   const radios = screen.getAllByRole("radio", { name: /Nhân vật/ }) as HTMLInputElement[];
   expect(radios.find((x) => x.checked)?.value).toBe("nu");
@@ -1179,9 +1186,9 @@ test("try-on: no ready character shows a note and disables the toggles; a failur
   const none = fakeRender(async () => [{ id: "nu", version: 1, ready: false }]);
   renderAi(aiItems(), withRender(none));
   await settle();
-  expect(screen.getByText(TRYON_COPY.picker.none)).toBeTruthy();
   fireEvent.click(toggles()[0]);
   await settle();
+  expect(screen.getByText(TRYON_COPY.picker.none)).toBeTruthy();
   expect(none.lookup).not.toHaveBeenCalled();
   expect(
     (screen.getByRole("button", { name: TRYON_COPY.open }) as HTMLButtonElement).disabled,
@@ -1190,6 +1197,8 @@ test("try-on: no ready character shows a note and disables the toggles; a failur
   const bad = fakeRender();
   bad.characters.mockRejectedValueOnce(new AiSettingsError(500, "internal"));
   renderAi(aiItems(), withRender(bad));
+  await settle();
+  fireEvent.click(toggles()[0]);
   await settle();
   expect(screen.getByText(TRYON_COPY.picker.failed, { exact: false })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: TRYON_COPY.retry }));
@@ -1513,4 +1522,44 @@ test("AI on without enough credit: the footer says Đổi gợi ý is the free r
   expect(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }).textContent).toBe(
     OUTFITS_COPY.shuffle,
   );
+});
+
+// ---- UX review part 2 ----
+test("weather: the temperature badge sits on the weather line, with a rain badge only when rain is likely", async () => {
+  await novWeather({ minC: 25, maxC: 34, rainChance: 84 });
+  const line = document.querySelector(".outfit-weather-line")!;
+  expect(heading()).toBe(OUTFITS_COPY.reasons.hot);
+  expect(rainBadge()).toBe(OUTFITS_COPY.reasons.rain);
+  expect(line.textContent).toContain("Mưa 84%");
+  expect(document.querySelector(".outfit-season")).toBeNull();
+  cleanup();
+  await novWeather({ minC: 25, maxC: 34, rainChance: 20 });
+  expect(rainBadge()).toBeUndefined();
+});
+
+test("rainy day: rule outfits skip high heels while another pair of shoes fits", async () => {
+  const heels = mk("Giày/dép", { name: "Giày cao gót" });
+  const flats = mk("Giày/dép", { name: "Giày bệt" });
+  await novWeather({ minC: 24, maxC: 28, rainChance: 90 }, [...dresses(3), heels, flats]);
+  expect(shown()).not.toContain("Giày cao gót");
+  expect(shown()).toContain("Giày bệt");
+});
+
+test("actions carry a matching icon and no external-link arrow", () => {
+  render(
+    <OutfitsModal items={dresses(3)} onClose={vi.fn()} onOpenItem={vi.fn()} wear={wearFn()} />,
+  );
+  const shuffleBtn = screen.getByRole("button", { name: OUTFITS_COPY.shuffle });
+  expect(shuffleBtn.classList.contains("btn-plain")).toBe(true);
+  expect(shuffleBtn.querySelector('[data-icon="refresh"]')).toBeTruthy();
+  const wearBtn = screen.getAllByRole("button", { name: OUTFITS_COPY.wear.action })[0];
+  expect(wearBtn.classList.contains("btn-plain")).toBe(true);
+  expect(wearBtn.querySelector('[data-icon="check"]')).toBeTruthy();
+});
+
+test("city select and AI toggle use the shared pill / chip styles", async () => {
+  renderAi(aiItems(), aiProps(), client(async () => W()).client);
+  await settle();
+  expect(screen.getByRole("combobox").closest(".filter-select")).toBeTruthy();
+  expect(sw().closest(".outfit-occasion-chip")).toBeTruthy();
 });

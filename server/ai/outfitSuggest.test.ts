@@ -226,6 +226,23 @@ describe("buildSuggestPrompt", () => {
     expect(buildSuggestPrompt([cand(1), cand(2)], ctx({ occasion: null })).prompt).toBe(prompt);
   });
 
+  it("rain=true adds a concrete rain line; rain=false does not", () => {
+    const dry = buildSuggestPrompt([cand(1), cand(2)], ctx()).prompt;
+    const wet = buildSuggestPrompt(
+      [cand(1), cand(2)],
+      ctx({ weather: { ...W, rain: true } }),
+    ).prompt;
+    expect(dry).not.toContain("Rain is likely today");
+    expect(wet).toContain("Rain is likely today");
+    expect(wet).toMatch(/avoid high heels, suede, silk/);
+  });
+
+  it("asks for variety across outfits and a bag or accessory when one suits", () => {
+    const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx());
+    expect(prompt).toContain("do not reuse a piece (shoes especially)");
+    expect(prompt).toContain("add a bag or other accessory");
+  });
+
   it("with an occasion adds one line naming it, before the Rules", () => {
     for (const id of SUGGEST_OCCASIONS) {
       const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx({ occasion: id }));

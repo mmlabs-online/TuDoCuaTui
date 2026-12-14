@@ -34,6 +34,7 @@ export const OUTFITS_COPY = {
       `${name} · ${Math.round(minC)}–${Math.round(maxC)}°C` +
       (rain === null ? "" : ` · Mưa ${Math.round(rain)}%`),
     credit: "Open-Meteo",
+    place: "Thành phố",
     creditUrl: "https://open-meteo.com/",
   },
   occasion: { label: "Dịp", any: "Tất cả" },

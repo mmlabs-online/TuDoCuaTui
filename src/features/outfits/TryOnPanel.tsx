@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo } from "react";
 import { Btn } from "@/components/Btn";
+import { Icon } from "@/components/Icon";
 import type { AiRenderClient } from "@/data/aiRender";
 import type { AiLoad } from "@/features/items/aiFill";
 import { TRYON_COPY as COPY } from "@/features/outfits/copy";
@@ -129,6 +130,7 @@ export function TryOnPanel({
         body = (
           <>
             <Btn kind="secondary" onClick={t.tapRender}>
+              <Icon name="image" />
               {COPY.withCost(availability.cost)}
             </Btn>
             {notShown(state.lookup.notShown)}

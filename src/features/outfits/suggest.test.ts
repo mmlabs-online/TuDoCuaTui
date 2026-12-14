@@ -9,6 +9,7 @@ import {
   cleanReason,
   COLD_SEASONS,
   presentColorIds,
+  rainSensitive,
   SEASON_BY_MONTH,
   seasonOf,
   suggestOutfits,
@@ -822,5 +823,62 @@ describe("dominant colours (F-712.3)", () => {
     expect(a.colorMiss).toBe(false);
     expect(a.outfits.every((o) => !o.reasons.includes("color"))).toBe(true);
     expect(suggestOutfits([], { now: JULY, seed: 1, colors: ["navy"] }).colorMiss).toBe(false);
+  });
+});
+
+describe("variety and rain (UX review)", () => {
+  const extras = (o: Outfit, category: string) =>
+    o.pieces.filter((p) => p.category === category).map((p) => p.id);
+  const RAIN: WeatherInput = { minC: 24, maxC: 29, rainChance: 90 };
+
+  it("gives each outfit its own shoes and accessory when the wardrobe has enough", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const items = [...many("Đầm", 3), ...many("Giày/dép", 3), ...many("Phụ kiện", 3)];
+      const { outfits } = suggestOutfits(items, { now: JULY, seed });
+      const shoes = outfits.flatMap((o) => extras(o, "Giày/dép"));
+      const acc = outfits.flatMap((o) => extras(o, "Phụ kiện"));
+      expect(shoes).toHaveLength(3);
+      expect(new Set(shoes).size).toBe(3);
+      expect(new Set(acc).size).toBe(3);
+    }
+  });
+
+  it("reuses a piece only when there is no alternative", () => {
+    const items = [...many("Đầm", 3), mk("Giày/dép")];
+    const { outfits } = suggestOutfits(items, { now: JULY, seed: 3 });
+    expect(outfits.every((o) => extras(o, "Giày/dép").length === 1)).toBe(true);
+  });
+
+  it("rainy day: shoes that mind rain are skipped while another pair fits, even if it repeats", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const items = [
+        ...many("Đầm", 3),
+        mk("Giày/dép", { name: "Giày cao gót da bóng" }),
+        mk("Giày/dép", { name: "Sandal", tags: ["cao gót"] }),
+        mk("Giày/dép", { name: "Sneaker trắng" }),
+      ];
+      const sneaker = items[items.length - 1].id;
+      const { outfits } = suggestOutfits(items, { now: JULY, seed, weather: RAIN });
+      expect(outfits.flatMap((o) => extras(o, "Giày/dép"))).toEqual([sneaker, sneaker, sneaker]);
+      // A dry day spreads the three pairs instead.
+      const dry = suggestOutfits(items, { now: JULY, seed });
+      expect(new Set(dry.outfits.flatMap((o) => extras(o, "Giày/dép"))).size).toBe(3);
+    }
+  });
+
+  it("rainy day: a silk main piece ranks after the others", () => {
+    const silk = mk("Đầm", { name: "Đầm hai dây", material: "Lụa tơ tằm" });
+    const items = [silk, ...many("Đầm", 3)];
+    for (let seed = 1; seed <= 10; seed++) {
+      const { outfits } = suggestOutfits(items, { now: JULY, seed, weather: RAIN });
+      expect(outfits.flatMap(ids)).not.toContain(silk.id);
+    }
+  });
+
+  it("rainSensitive reads name, material and tags without diacritics", () => {
+    expect(rainSensitive({ name: "Giày CAO GÓT", material: "", tags: [] })).toBe(true);
+    expect(rainSensitive({ name: "Áo", material: "Lụa", tags: [] })).toBe(true);
+    expect(rainSensitive({ name: "Áo", material: "", tags: ["da lộn"] })).toBe(true);
+    expect(rainSensitive({ name: "Sneaker", material: "vải canvas", tags: [] })).toBe(false);
   });
 });

@@ -2963,16 +2963,6 @@ main {
   color: var(--muted);
   font-size: 12.5px;
 }
-.outfit-weather select {
-  min-height: 40px;
-  max-width: 100%;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-}
 .outfit-weather a {
   color: inherit;
   text-decoration: underline;
@@ -3576,5 +3566,91 @@ main {
   .outfit-balance {
     font-size: 11px;
     padding: 3px 8px;
+  }
+}
+
+/* UX review — part 2: weather badges, chip controls, no "↗" on actions, wide card layout */
+.btn-primary.btn-plain {
+  padding-right: 16px;
+}
+.btn-primary.btn-plain::after,
+.outfit-render .btn-primary::after {
+  display: none;
+}
+.outfit-weather {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.outfit-field-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.outfit-place select {
+  min-width: 190px;
+  max-width: 100%;
+  height: 44px;
+  color: var(--text);
+  font-size: 13px;
+}
+.outfit-place select:focus-visible {
+  outline: 2px solid var(--green-ink);
+  outline-offset: 2px;
+}
+.outfit-weather-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.outfit-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.outfit-badge--rain {
+  border-color: color-mix(in srgb, #4f7fb0 45%, var(--border));
+  background: color-mix(in srgb, #4f7fb0 12%, var(--surface));
+}
+.outfit-occasion-chip.outfit-ai-toggle {
+  align-self: flex-start;
+  gap: 4px;
+  color: var(--text);
+}
+.outfit-occasion-chip.outfit-ai-toggle input {
+  width: 100%;
+  height: 100%;
+}
+.outfit-occasion-chip.outfit-ai-toggle:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.outfit-character {
+  margin-bottom: 2px;
+}
+.outfit-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.outfit-card {
+  container-type: inline-size;
+}
+@container (min-width: 520px) {
+  .outfit-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
   }
 }

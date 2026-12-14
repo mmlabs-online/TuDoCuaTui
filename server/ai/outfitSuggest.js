@@ -216,6 +216,12 @@ export function buildSuggestPrompt(candidates, { season, weather, avoidIds, occa
     "- Shoes: pick shoes that suit the occasion and the weather.\n" +
     "- Climate: Vietnam is hot and humid; prefer light, breathable pieces when hot, add a layer only when cold, " +
     "and avoid pieces that suffer in rain when rain=true.\n" +
+    (weather.rain
+      ? "- Rain is likely today: prefer closed or flat, non-slip shoes and quick-drying fabrics; avoid high heels, " +
+        "suede, silk, satin, velvet and long hems that touch the ground.\n"
+      : "") +
+    "- Variety: across the outfits, do not reuse a piece (shoes especially) when another suitable candidate exists, " +
+    "and add a bag or other accessory to an outfit when one suits it.\n" +
     `- Think through about 6 possible outfits, then return only the best ${SUGGEST_LIMITS.outfits}.\n` +
     `- For each outfit write one short reason in Vietnamese, at most ${SUGGEST_LIMITS.reason} characters, saying why the pieces go well together.\n` +
     "Color ids: den=black, trang=white, xam=gray, kem=cream, be=beige, nau=brown, navy=navy, do=red, hong=pink, cam=orange, vang=yellow, xanhla=green, reu=olive green, xanhduong=blue, tim=purple, hoatiet=patterned.\n" +
