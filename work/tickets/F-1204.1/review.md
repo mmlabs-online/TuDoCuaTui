@@ -73,3 +73,52 @@ None.
 Reviewer verdict above is PASS and security-review.md Attempt 1 has no 🔴. Because this engine deletes data irreversibly and the ticket's safeguards are acceptance criteria (7-day grace; owner/admin accounts cannot be deleted), the orchestrator sends two 🟡 security findings back as a rework before merge:
 1. Security 🟡 1 — the 7-day grace can be shortened by code: freeze `user_id`, `requested_by`, `scheduled_at`, `purge_after` on update (trigger) and guard against an app clock in the past (DB clock in the claim query and/or an insert-time check). The migration is not applied anywhere yet, so it may be edited in this branch.
 2. Security 🟡 2 — the runner never re-checks protection: before purging, re-read the target; if `admin_role` is true or it is the owner, defer with code `protected` and never purge; pass `ownerSub` in the CLI too; add the DB test (schedule, set admin_role, run past deadline, nothing deleted).
+
+## Attempt 2 — 2026-12-14
+Verdict: PASS
+
+Reviewed in `/home/user/TuDoCuaTui-b-F-1204.1` on branch `ticket/F-1204.1` at `ac92b52`. The code under review is `a28cc2e`; `ac92b52` changes only the ticket state. origin/main does not contain `db/migrations/20261214130000_account_deletions.sql`, so editing it in place is allowed: it has not been applied anywhere.
+
+### Checks (run by reviewer)
+- `pnpm typecheck`: exit 0
+- `pnpm format:check`: exit 0, "All matched files use the correct format."
+- `pnpm build`: exit 0
+- `pnpm test` with TEST_DATABASE_URL set (local bc2 cluster). Run 1: exit 1, `Tests 1 failed | 3399 passed (3400)`. The failure was `src/features/outfits/OutfitsModal.test.tsx > try-on: the notice accepted on one card is not shown on another` (`render` was called 1 time, expected 2). This branch changes no file under `src/`. That file passed 3 of 3 solo re-runs (99/99 each), so the failure is a timing flake under full-suite load, not BUG-018. Run 2 of the full suite: exit 0, `Test Files 230 passed (230)`, `Tests 3400 passed (3400)`.
+- DB tests ran (not skipped): a verbose run of `server/accountDeletion*` and `server/account-deletion*` passed 51 of 51 tests in 4 files, including both new tests below.
+- My results match impl-log.md Attempt 2: 3400 tests, which is 3398 plus the 2 new tests.
+
+### Blockers from attempt 1 (orchestrator, security 🟡)
+- [x] 1. The 7-day grace can no longer be shortened by code. Evidence: `db/migrations/20261214130000_account_deletions.sql:50-65` adds the `account_deletions_guard` BEFORE INSERT OR UPDATE trigger. On insert it rejects `scheduled_at < now() - 5 min` using the DB clock (errcode 23514). On update it rejects any change to `user_id`, `requested_by`, `scheduled_at` or `purge_after` (23514). The existing CHECK still ties `purge_after` to `scheduled_at + 168h`, so together they fix the deadline at no earlier than DB now + 7 days minus 5 minutes. The rollback comment was updated. Test: `accountDeletion.db.test.ts > constraints > guard trigger …` covers the past insert, each frozen column (including a shift of both dates by 8 days, which passes the CHECK) and an allowed `attempts` update. It passed. RLS on the table is unchanged.
+- [x] 2. The runner re-checks protection before it purges. Evidence: in `server/accountDeletion.js:281-297`, `process()` re-reads the target through `readDeletionTarget` before the Drive pass. If `protectedReason` returns owner or admin, it calls `defer(job, false)`, notes `protected`, and runs no Drive delete and no purge. Owner and admin come first in `protectedReason` with `actorUserId: ""`, so the `self` branch cannot fire. The CLI now passes `ownerSub: toUserId(env.TUDO_OWNER_SUB ?? "") ?? null` at `server/account-deletion.js:76`. `server/index.js:78` already passed it. Test: `accountDeletionRun.db.test.ts > re-checks protection at purge time …` sets `admin_role` after scheduling, then makes A the owner, each time with the clock past the deadline. It gets `deferred: 1`, and the A/B row counts, Drive nodes and completed-audit count are unchanged. It passed. Without the fix the engine would purge and this snapshot would differ, so the test is a real guard.
+
+### Acceptance criteria
+The criteria are unchanged from Attempt 1, and all of them are still met. The full suite is green and the Attempt 1 evidence tests still pass. The 7-day grace and the owner/admin protection are now enforced at the DB level and at purge time, as shown above.
+
+### Issues
+None.
+
+### Scope
+Attempt 2 touches only the files listed in impl-log Attempt 2. All of them are already in the plan's file list, and every change is for one of the two blockers. The working tree also has an uncommitted change to `work/tickets/F-1204.1/security-review.md` that I did not make. It is orchestrator bookkeeping, so the orchestrator should commit or discard it.
+
+### Rules (CLAUDE.md)
+No violations found. R2 (doc drift `supabase/` vs `db/`): RLS is unchanged, and the trigger lives in the same unapplied migration. R7: no change outside the plan. R8: both new safeguards have DB tests.
+
+### Blockers from review agents
+None. Both attempt 1 security 🟡 items are resolved, as shown above.
+
+### Nits (do not block)
+- 💭 1. The protection re-check runs in its own read-only transaction before the Drive pass, not under the account lock inside `purge()`. If `admin_role` flips during the Drive pass, that run still purges. The window is small (one Drive pass), and the check also runs on every claim. If you want it airtight, repeat the check inside the purge transaction after `lockAccount`.
+- 💭 2. If `TUDO_OWNER_SUB` is unset or invalid, the CLI silently passes `ownerSub: null`. Scheduling already refuses the owner, so this is defence in depth only. A CLI test asserting that `ownerSub` is forwarded, or failing closed under `--apply`, would lock it in.
+- 💭 3. A protected job is deferred on every runner tick and never ends, which logs `protected` each time. That is acceptable for v1 because an admin can cancel it.
+- 💭 4. `OutfitsModal.test.tsx › try-on: the notice accepted on one card is not shown on another` flaked once under full-suite load (see Checks). It is unrelated to this ticket and may need its own BUG ticket if it happens again.
+
+### Follow-ups (out of scope)
+- The claim query still compares `purge_after` against the app clock (impl-log Attempt 2, Decision). The insert-time DB-clock guard covers the shortening risk. Switching the claim to `now()` would need test-clock changes.
+- Possible BUG ticket for the OutfitsModal flake (Nit 4).
+
+### Blockers from review agents (orchestrator, attempt 2)
+A 🔴 in security-review.md Attempt 2 turns this PASS into REWORK. Rework attempt 3 (last one allowed) fixes:
+1. 🔴 1: the DB tests use a fixed clock of 2026-12-14T20:00Z, which the new insert-time DB-clock guard rejects after 20:05 UTC. Anchor the test clocks to the real time (or the DB now()) and assert relative values.
+2. 🟡 2: a protected deferral leaves the job in `purging`. It cannot be cancelled, the admin stays write-blocked, and it purges silently once protection lapses. On `protected`, end the job (state `cancelled`, finished_at, cancelled_by = requested_by or a system id, guarded on id+attempts) and write an audit row with a reason. Test that the job is cancelled and isWriteBlocked is false.
+3. 🟢 5 (cheap): check the owner even when the accounts row is missing.
+4. 🟢 7 (cheap): the CLI exits 2 with `config error: TUDO_OWNER_SUB` when the variable is set but invalid.

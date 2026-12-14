@@ -73,3 +73,91 @@
 - F-104 must exempt its own self-cancel route from the gate (already noted in the plan).
 - Alerting for jobs stuck in `purging` (finding 7).
 - The Q4 monthly-grant farming on re-join is still an accepted risk.
+
+## Attempt 2
+
+## Security review: F-1204.1, attempt 2 (rework a28cc2e)
+
+**Verdict: needs rework.** Both attempt-1 findings are fixed as written, but the rework adds two problems:
+- 🔴 The new database-clock check makes the DB tests fail once the real time passes 2026-12-14 20:05 UTC.
+- 🟡 A deferral for a protected account leaves the job stuck in `purging`. It cannot be cancelled, and it purges with no warning once the protection goes away.
+
+I only had Read, Grep and Glob, so I did not run git, the checks or the tests. I did not open any `.env*` file.
+
+### Findings
+
+**🔴 1. The tests now fail after today: fixed test clock vs the database-clock insert check**
+- Trigger: `db/migrations/20261214130000_account_deletions.sql:55` rejects `scheduled_at < now() - 5 min`.
+- Both DB suites schedule with a fixed app clock of `2026-12-14T20:00:00Z`:
+  - `server/accountDeletion.db.test.ts:23` and `:79` (every `sched()` call)
+  - `server/accountDeletionRun.db.test.ts:23`; `setup()` at `:140-145` calls `schedule` with `clock = T0`
+- From 2026-12-14 20:05 UTC on, every insert raises 23514. So `schedule` throws, setup fails, and both files go red in CI.
+- impl-log says the tests passed only because they ran today, before 20:05. My attempt-1 review warned about exactly this.
+- **Fix:** anchor the test clocks to the real time, e.g. `const T0 = Date.now()` (or the DB `now()`), and work out `PURGE_AT` from it. Assert relative values (`purgeAfter = T0 + 168h`), not fixed strings like `"2026-12-21T20:00:00.000Z"` (`accountDeletion.db.test.ts:94`). Under R8 this blocks PASS.
+
+**🟡 2. A protected deferral leaves the job stuck in `purging`: it cannot be cancelled, and it purges silently once protection lapses**
+- The claim sets `state = 'purging'` (`server/accountDeletion.js:489`).
+- The `protected` branch (`:284-297`) calls `defer()` (`:247-253`), which only clears the lease. State stays `purging`.
+- The effects:
+  - **It cannot be cancelled.** `cancel()` only matches `state = 'scheduled'` (`:417-418`), so the admin gets `too_late`.
+  - **The admin stays write-blocked.** `isWriteBlocked` (`:467`) is true for as long as the job exists, and admins are not exempt from the write gate (only the owner is).
+  - **It is retried every 10 minutes forever.** `attempts` keeps growing.
+  - **It deletes with no warning when the protection ends.** `admin_role` is only a reading of the latest token: `touch` sets it to whatever the token says (`server/accounts.js:196`). So the account is deleted on the next tick after any sign-in whose token lacks the role, or after the role is removed. There is no new grace period and no way to cancel. The new test shows this path: `accountDeletionRun.db.test.ts:204` sets `admin_role` back to false on a job that is still `purging`.
+- **Fix (recommended):** on `protected`, end the job inside `withAccountDeletion`. Set `state = 'cancelled'`, `finished_at = now`, and `cancelled_by = job.requested_by` (or a system id) where `id = $1 and attempts = $2`. Write an audit row (`account.delete_cancelled` with a reason) and log `protected`. A protected account should never stay queued for deletion.
+- **Lighter alternative:** set the job back to `state = 'scheduled'` so cancel works. That still keeps the silent purge when protection lapses, so I prefer cancelling.
+- Add an assert to the test: after the protected run, the job is `cancelled` (or `scheduled`) and `isWriteBlocked` is false.
+
+**🟢 3. Can the app role bypass the trigger? Yes, by design, and that is consistent with D24**
+- The function is SECURITY INVOKER (the default) (`migration:52`). That is the right choice. It only reads `NEW`, `OLD` and `now()` and needs no extra privilege. A row trigger fires whatever privileges the invoker has, so DEFINER would only add risk. `now()` comes from `pg_catalog`, which is always searched first, so the missing `set search_path` does not matter here.
+- The trigger and the table belong to the migration role, and D24 means that is the same `tudocuatui` role the app connects as. As owner it can:
+  - `ALTER TABLE account_deletions DISABLE TRIGGER`
+  - `DROP TRIGGER`
+  - `CREATE OR REPLACE FUNCTION account_deletions_guard`
+  - `ALTER TABLE ... NO FORCE ROW LEVEL SECURITY`
+- What it cannot do: `session_replication_role = replica` needs superuser.
+- So the trigger stops application bugs and a bad injected clock. It does not stop an attacker who can already run arbitrary SQL as the app role. Such an attacker can delete data directly anyway by setting `tudo.maintenance`. This is the same trust level as RLS, `credit_grants_guard` and `admin_audit_guard` in this project.
+- Grep shows no `disable trigger`, `drop trigger`, `no force row level security` or `session_replication_role` in non-test `server/` code. Only tests use them.
+- A separate migration owner role would be needed for a hard guarantee. That is a stack and roles decision for Ming, not this ticket.
+
+**🟢 4. Is the remaining app-clock gap on claim acceptable? Yes**
+- The insert is now tied to the DB clock, give or take 5 minutes, and the deadline columns are frozen. So `purge_after` is always at least DB time at insert + 168h − 5 min.
+- The only remaining risk is the runner's clock running ahead at claim time (`accountDeletion.js:483`, `:492`):
+  - In production `now = Date.now` (CLI `server/account-deletion.js:78`; server default `:123`).
+  - The app and the shared Postgres run on the same home server, so they share one system clock.
+  - An early claim would need the host clock to jump forward by days.
+- Adding `and purge_after <= now()` to the claim would close it. But then the run tests could not jump the clock past the deadline, so they could not reach the purge.
+- **Recommendation:** accept it, and add a one-line entry in `work/decisions.md` (app clock trusted for claims; insert tied to the DB clock).
+
+**🟢 5. The owner check is skipped when the accounts row is missing**
+- `accountDeletion.js:284-285`: `target && protectedReason(...)`. The owner check does not need `target`.
+- If `readDeletionTarget` returns null, the job goes ahead even when `user_id === ownerSub`. That can only happen if the row was removed outside the app, since only the purge policy deletes `accounts`.
+- **Fix:** run the owner check on its own, before the `target` read, or pass `adminRole: target?.adminRole ?? false` without the `target &&` guard.
+
+**🟢 6. Gap between the protection check and the purge**
+- The check (`:281`) runs before the Drive pass. `purge()` takes `lockAccount` (`:209`) but does not check `admin_role` again, so a promotion during the Drive pass is missed. The window is short and needs a role grant at exactly that moment.
+- **Cheap fix:** after `lockAccount`, re-read `readDeletionTarget(c, userId)` in `purge()` and throw `protected` if `adminRole` is set. The Drive files would already be gone by then, but the rows and the account would survive.
+
+**🟢 7. A malformed `TUDO_OWNER_SUB` silently turns off the CLI owner check**
+- `server/account-deletion.js:76`: `toUserId(env.TUDO_OWNER_SUB ?? "") ?? null`. A malformed value becomes null, and the owner is no longer protected.
+- The server refuses to start in that case (`server/auth.js:23-25`).
+- **Fix:** if the variable is set but not a valid UUID, exit 2 with `config error: TUDO_OWNER_SUB` (print the name only).
+
+**🟢 8. The migration was edited in place: acceptable**
+- R2 only forbids editing an applied migration. `20261214130000_account_deletions.sql` does not exist in the main checkout (/home/user/TuDoCuaTui/db/migrations), and impl-log says it has not been applied anywhere.
+
+### Are the attempt-1 findings resolved?
+- **Attempt-1 🟡 1 (grace could be shortened): yes.**
+  - The insert guard is at `migration:54-57`.
+  - The freeze of `user_id`, `requested_by`, `scheduled_at` and `purge_after` is at `:58-60`.
+  - Together with the CHECK at `:29`, an update can no longer move the deadline back, and an insert can no longer backdate it. A forward-skewed clock only lengthens the grace period.
+  - The leftover clock trust at claim is covered in finding 4.
+  - But the change broke the tests (finding 1).
+- **Attempt-1 🟡 2 (no protection re-check before purge): partly.**
+  - `process()` re-reads the target and defers on `protected` before Drive (`accountDeletion.js:281-297`). The CLI now passes `ownerSub` (`account-deletion.js:76`). A DB test was added (`accountDeletionRun.db.test.ts:195-218`).
+  - But the deferral leaves the job uncancellable and the admin write-blocked (finding 2). The fix is not complete until protected jobs are cancelled or set back to `scheduled`.
+
+### Follow-ups (out of scope)
+- A separate migration owner role, so the guard triggers and RLS hold even against the app role (would change D24).
+- Attempt-1 notes 3 to 7 are still open as notes. None of them changed.
+
+Files: /home/user/TuDoCuaTui-b-F-1204.1/db/migrations/20261214130000_account_deletions.sql, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletion.js, /home/user/TuDoCuaTui-b-F-1204.1/server/account-deletion.js, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletion.db.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/server/accountDeletionRun.db.test.ts, /home/user/TuDoCuaTui-b-F-1204.1/server/accounts.js
