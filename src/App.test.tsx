@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import App from "@/App";
 import { categoryNames } from "@/constants/wardrobe";
+import { ADMIN_COPY } from "@/features/admin/copy";
 import { API_ERROR_COPY, ApiError } from "@/data/apiErrors";
 import type { WardrobeRepo } from "@/data/repo";
 import { CSV_TEMPLATE } from "@/features/import-export/csv/template";
@@ -45,6 +46,7 @@ const useMemoryRepo = () => {
 afterEach(() => {
   cleanup();
   repoSwitch.memory = null;
+  window.history.replaceState(null, "", "/");
 });
 
 const cards = () => Array.from(document.querySelectorAll<HTMLElement>(".item-card"));
@@ -155,7 +157,7 @@ describe("App (UI)", () => {
       expect(screen.getByRole("menuitem", { name: "Import" })).toBeTruthy();
     });
 
-    it("an admin sees the button and the modal with the admin eyebrow", async () => {
+    it("an admin sees the button and the page with the admin eyebrow", async () => {
       stubMe({ id: "a", email: null, role: "admin" });
       await renderApp();
       openMenu();
@@ -163,13 +165,98 @@ describe("App (UI)", () => {
       expect(await screen.findByText("QUẢN TRỊ VIÊN")).toBeTruthy();
       expect(screen.queryByText("CHỦ SỞ HỮU")).toBeNull();
     });
+  });
 
-    it("the owner sees the button and it opens the admin modal", async () => {
+  describe("admin page", () => {
+    const stubMe = (me: unknown, calls: string[] = [], meGate?: Promise<unknown>) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          calls.push(String(url));
+          const isMe = String(url).endsWith("/api/auth/me");
+          if (isMe && meGate) await meGate;
+          const body = isMe ? me : { settings: null, keys: [] };
+          return new Response(JSON.stringify(body), {
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    const section = (id: string) => document.querySelector(`[aria-labelledby=${id}]`);
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("gear navigates to /admin and hides the wardrobe", async () => {
       stubMe({ id: "o", email: null, role: "owner" });
       await renderApp();
       openMenu();
       fireEvent.click(await screen.findByRole("menuitem", { name: "Quản trị AI" }));
+      expect(window.location.pathname).toBe("/admin");
       expect(await screen.findByText("CHỦ SỞ HỮU")).toBeTruthy();
+      expect(document.querySelector(".wardrobe-panel")).toBeNull();
+      expect(section("admin-spend-title")).toBeTruthy();
+    });
+
+    it("direct load of /admin as admin and as owner", async () => {
+      for (const [role, eyebrow] of [
+        ["admin", "QUẢN TRỊ VIÊN"],
+        ["owner", "CHỦ SỞ HỮU"],
+      ] as const) {
+        stubMe({ id: "x", email: null, role });
+        window.history.replaceState(null, "", "/admin");
+        const view = render(<App />);
+        expect(await screen.findByText(eyebrow)).toBeTruthy();
+        view.unmount();
+      }
+    });
+
+    it("popstate back and forward", async () => {
+      stubMe({ id: "o", email: null, role: "owner" });
+      await renderApp();
+      openMenu();
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Quản trị AI" }));
+      await screen.findByText("CHỦ SỞ HỮU");
+      window.history.pushState(null, "", "/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await waitFor(() => expect(document.querySelector(".wardrobe-panel")).toBeTruthy());
+      expect(screen.queryByText("CHỦ SỞ HỮU")).toBeNull();
+      window.history.pushState(null, "", "/admin");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      expect(await screen.findByText("CHỦ SỞ HỮU")).toBeTruthy();
+      expect(document.querySelector(".wardrobe-panel")).toBeNull();
+    });
+
+    it("a user sees no permission and no admin data call", async () => {
+      const calls: string[] = [];
+      stubMe({ id: "u", email: null, role: "user" }, calls);
+      window.history.replaceState(null, "", "/admin");
+      render(<App />);
+      expect(await screen.findByText(ADMIN_COPY.noPermission.title)).toBeTruthy();
+      expect(document.querySelector('a[href="/"]')).toBeTruthy();
+      expect(document.querySelector("section[aria-labelledby]")).toBeNull();
+      expect(calls.filter((u) => /\/api\/(ai\/)?admin/.test(u))).toEqual([]);
+    });
+
+    it("loading role shows loading, not no-permission", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      stubMe({ id: "u", email: null, role: "user" }, [], gate);
+      window.history.replaceState(null, "", "/admin");
+      render(<App />);
+      expect(screen.getByText(ADMIN_COPY.loading)).toBeTruthy();
+      expect(screen.queryByText(ADMIN_COPY.noPermission.title)).toBeNull();
+      release();
+      expect(await screen.findByText(ADMIN_COPY.noPermission.title)).toBeTruthy();
+    });
+
+    it("back control returns to /", async () => {
+      stubMe({ id: "o", email: null, role: "owner" });
+      window.history.replaceState(null, "", "/admin");
+      render(<App />);
+      fireEvent.click(await screen.findByRole("link", { name: /Về tủ đồ/ }));
+      expect(window.location.pathname).toBe("/");
+      await waitFor(() => expect(document.querySelector(".wardrobe-panel")).toBeTruthy());
     });
   });
 

@@ -3262,6 +3262,26 @@ main {
 }
 
 /* F-706.6 — owner admin screen */
+.admin-page {
+  display: grid;
+  gap: 8px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+  color: var(--text);
+}
+.admin-page-head h1 {
+  margin: 0;
+}
+.admin-page-note {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text);
+}
+.admin-page .admin-body {
+  padding: 8px 0;
+  overflow: visible;
+}
 .admin-body {
   display: grid;
   gap: 16px;
@@ -3361,6 +3381,58 @@ main {
 .admin-key-error {
   color: var(--danger);
   font-size: 13px;
+}
+.admin-account-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.admin-account-who {
+  overflow-wrap: anywhere;
+}
+.admin-account-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-account-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-account-dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+}
+.admin-account-dl dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-account-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.admin-account-grant {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 .admin-field {
   display: grid;

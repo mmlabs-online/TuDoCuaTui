@@ -317,6 +317,96 @@ describe("createHttpAiAdmin", () => {
     });
   });
 
+  describe("accounts", () => {
+    const UID = "11111111-1111-4111-8111-111111111111";
+    const acc = (o: object = {}) => ({
+      userId: UID,
+      email: null,
+      firstSeenOn: "2026-12-01",
+      lastActiveOn: "2026-12-10",
+      itemCount: 3,
+      photoCount: 2,
+      photoCap: 500,
+      renderCount: 1,
+      renderBytes: 2048,
+      credits: { monthly: 5, lasting: 6, total: 11 },
+      welcome: "pending",
+      aiNoticeAccepted: null,
+      ...o,
+    });
+    it("listAccounts builds /admin/accounts, ?cursor=... and drops unknown fields", async () => {
+      const body = {
+        accounts: [acc({ driveFileId: "d", itemId: "i", photoId: "p" })],
+        nextCursor: "abc_-1",
+      };
+      const { fetchFn, client } = make(() => json(body));
+      const page = await client.listAccounts();
+      expect(call(fetchFn)[0]).toBe("/api/admin/accounts");
+      expect(page).toEqual({ accounts: [acc()], nextCursor: "abc_-1" });
+      expect(JSON.stringify(page)).not.toMatch(/driveFileId|itemId|photoId/);
+      await client.listAccounts("abc_-1");
+      expect(call(fetchFn, 1)[0]).toBe("/api/admin/accounts?cursor=abc_-1");
+    });
+    it("listAccounts accepts a null nextCursor and rejects a bad cursor without a request", async () => {
+      const { fetchFn, client } = make(() => json({ accounts: [], nextCursor: null }));
+      expect((await client.listAccounts()).nextCursor).toBeNull();
+      fetchFn.mockClear();
+      expect((await failure(client.listAccounts("a&b"))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("listAccounts rejects a bad shape as internal", async () => {
+      const { credits: _c, ...noCredits } = acc();
+      for (const body of [
+        {},
+        { accounts: [acc()] },
+        { accounts: [noCredits], nextCursor: null },
+        { accounts: [acc({ itemCount: 1.5 })], nextCursor: null },
+        { accounts: [acc({ welcome: "x" })], nextCursor: null },
+        { accounts: [acc({ userId: "nope" })], nextCursor: null },
+        { accounts: [], nextCursor: 5 },
+      ])
+        expect((await failure(make(() => json(body)).client.listAccounts())).code).toBe("internal");
+    });
+    it("getAccount rejects a non-uuid before any fetch", async () => {
+      const { fetchFn, client } = make(() => json({}));
+      for (const id of [
+        "x",
+        "00000000-0000-0000-0000-000000000000",
+        UID.toUpperCase().replace(/1/g, "A"),
+      ])
+        expect((await failure(client.getAccount(id))).code).toBe("invalid_input");
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("getAccount parses grants, drops unknown keys, maps 404 to not_found", async () => {
+      const grant = {
+        bucket: "monthly",
+        amount: 60,
+        period: "2026-12",
+        approvedAt: "2026-12-01T00:00:00.000Z",
+        createdAt: "2026-12-01T00:00:00.000Z",
+      };
+      const { fetchFn, client } = make(() =>
+        json({
+          account: acc({ photoUrl: "u" }),
+          grants: [{ ...grant, id: "g1", driveFileId: "d" }],
+        }),
+      );
+      const d = await client.getAccount(UID);
+      expect(call(fetchFn)[0]).toBe(`/api/admin/accounts/${UID}`);
+      expect(d).toEqual({ account: acc(), grants: [grant] });
+      const nf = make(() => json({ error: { code: "not_found" } }, 404));
+      expect((await failure(nf.client.getAccount(UID))).code).toBe("not_found");
+      for (const body of [
+        { account: acc() },
+        { account: acc(), grants: [{ ...grant, bucket: "x" }] },
+        { grants: [] },
+      ])
+        expect((await failure(make(() => json(body)).client.getAccount(UID))).code).toBe(
+          "internal",
+        );
+    });
+  });
+
   describe("ai config", () => {
     const VIEW = {
       prices: { photo_fill: 5, suggest: 3, outfit_render: 13 },
