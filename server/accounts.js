@@ -87,6 +87,33 @@ export function toAdminAccount(account, stats, photoCap) {
   };
 }
 
+/** The only keys of an admin grant-history row (F-1203.2). A new field needs a plan that updates this and its test. */
+export const ADMIN_GRANT_FIELDS = Object.freeze([
+  "bucket",
+  "amount",
+  "period",
+  "approvedAt",
+  "createdAt",
+]);
+export const GRANT_HISTORY_LIMIT = 100;
+
+/** @param {unknown} v @returns {string | null} */
+const iso = (v) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
+
+/**
+ * Allow-list mapping of a credit_grants row: id and user_id are dropped.
+ * @param {{ bucket: string, amount: number, period: string | null, approved_at: unknown, created_at: unknown }} row
+ */
+export function toAdminGrant(row) {
+  return {
+    bucket: row.bucket,
+    amount: row.amount,
+    period: row.period ?? null,
+    approvedAt: iso(row.approved_at),
+    createdAt: /** @type {string} */ (iso(row.created_at)),
+  };
+}
+
 /** Advisory lock key shared with the F-1204.1 purge. @param {string} userId */
 const LOCK_SQL = "hashtextextended('account:' || $1::text, 0)";
 /** Blocking lock for the transaction that deletes or schedules an account. @param {any} client @param {string} userId */
@@ -170,6 +197,35 @@ export function createAccountStore(pool, { now = () => Date.now() } = {}) {
           [userId, normalizeEmail(email), today],
         );
         return { status: /** @type {const} */ ("ok") };
+      });
+    },
+
+    /**
+     * One account with its grant history (newest first, at most 100), or null when it has no `accounts` row.
+     * @param {{ userId: string, photoCap: (userId: string) => number | null }} q
+     */
+    getAccount({ userId, photoCap }) {
+      return withAccountAdmin(pool, async (c) => {
+        const row = (
+          await c.query(
+            `select user_id, email, first_seen_on::text as first_seen_on, last_active_on::text as last_active_on
+               from accounts where user_id = $1::uuid`,
+            [userId],
+          )
+        ).rows[0];
+        if (!row) return null;
+        const stats = await statsFor(c, [userId], now());
+        const grants = (
+          await c.query(
+            `select bucket, amount, period, approved_at, created_at from credit_grants
+              where user_id = $1::uuid order by created_at desc, id desc limit ${GRANT_HISTORY_LIMIT}`,
+            [userId],
+          )
+        ).rows;
+        return {
+          account: toAdminAccount(row, stats.get(userId), photoCap(userId)),
+          grants: grants.map(toAdminGrant),
+        };
       });
     },
 

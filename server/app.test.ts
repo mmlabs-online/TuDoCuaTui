@@ -503,7 +503,10 @@ describe("identity auth", () => {
     const { pool, calls } = recordingPool();
     const touch = vi.fn(async () => ({ status: "ok" as const }));
     const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId, {
-      accountStore: { touch, listForAdmin: async () => ({ accounts: [], nextCursor: null }) },
+      accountStore: {
+        touch,
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      } as never,
     });
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
@@ -521,7 +524,10 @@ describe("identity auth", () => {
       throw Object.assign(new Error("boom me@example.com"), { code: "57P01" });
     });
     const { base, token } = await startIdentity(null, null, {
-      accountStore: { touch, listForAdmin: async () => ({ accounts: [], nextCursor: null }) },
+      accountStore: {
+        touch,
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      } as never,
     });
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
@@ -538,7 +544,7 @@ describe("identity auth", () => {
   it("GET /api/admin/accounts: member token -> 403 forbidden; admin token and owner -> 200", async () => {
     const listForAdmin = vi.fn(async () => ({ accounts: [], nextCursor: null }));
     const extra = {
-      accountStore: { touch: async () => ({ status: "ok" as const }), listForAdmin },
+      accountStore: { touch: async () => ({ status: "ok" as const }), listForAdmin } as never,
     };
     const a = await startIdentity(null, null, extra);
     const r403 = await fetch(a.base + "/api/admin/accounts", {
@@ -559,6 +565,42 @@ describe("identity auth", () => {
     expect(ro.status).toBe(200);
   });
 
+  it("GET /api/admin/accounts/:id: member 403; admin and owner 200; bad id 400; unknown 404; zero Drive calls", async () => {
+    const ID = "44444444-4444-4444-8444-444444444444";
+    const driveCalls: string[] = [];
+    const drive = new Proxy(
+      {},
+      {
+        get: (_t, name) => () => {
+          driveCalls.push(String(name));
+          throw new Error("drive must not be called");
+        },
+      },
+    );
+    const getAccount = vi.fn(async ({ userId }: { userId: string }) =>
+      userId === ID ? { account: { userId }, grants: [] } : null,
+    );
+    const extra = {
+      drive: drive as never,
+      accountStore: { touch: async () => ({ status: "ok" as const }), getAccount } as never,
+    };
+    const a = await startIdentity(null, null, extra);
+    const get = (base: string, tok: string, id: string) =>
+      fetch(`${base}/api/admin/accounts/${id}`, { headers: { authorization: `Bearer ${tok}` } });
+    const member = await a.token({ roles: ["tudocuatui:member"] });
+    expect((await get(a.base, member, ID)).status).toBe(403);
+    expect(getAccount).not.toHaveBeenCalled();
+    const adminTok = await a.token({ roles: ["tudocuatui:admin"] });
+    const ok = await get(a.base, adminTok, ID);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ account: { userId: ID }, grants: [] });
+    expect((await get(a.base, adminTok, "not-a-uuid")).status).toBe(400);
+    expect((await get(a.base, adminTok, "55555555-5555-4555-8555-555555555555")).status).toBe(404);
+    const o = await startIdentity(null, SUB as UserId, extra);
+    expect((await get(o.base, await o.token(), ID)).status).toBe(200);
+    expect(driveCalls).toEqual([]);
+  });
+
   it("GET /api/admin/accounts with a Drive stub that records and throws -> 200, zero Drive calls", async () => {
     const driveCalls: string[] = [];
     const drive = new Proxy(
@@ -575,7 +617,7 @@ describe("identity auth", () => {
       accountStore: {
         touch: async () => ({ status: "ok" as const }),
         listForAdmin: async () => ({ accounts: [], nextCursor: null }),
-      },
+      } as never,
     });
     const res = await fetch(base + "/api/admin/accounts", {
       headers: { authorization: `Bearer ${await token({ roles: ["tudocuatui:admin"] })}` },
