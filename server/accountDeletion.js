@@ -110,7 +110,7 @@ function need(id, name) {
  *   busy?: (userId: string) => number,
  *   now?: () => number,
  *   log?: (entry: Record<string, unknown>) => void,
- *   onStep?: (step: "claimed" | "drive_done" | "purge_deleted") => void,
+ *   onStep?: (step: "claimed" | "drive_done" | "purge_deleted") => void | Promise<void>,
  * }} deps
  */
 export function createAccountDeletion({
@@ -227,7 +227,7 @@ export function createAccountDeletion({
         driveDeleted: drv.deleted,
         driveLeftovers: drv.failed,
       };
-      onStep?.("purge_deleted");
+      await onStep?.("purge_deleted");
       const final = purgeCounts(counts);
       await c.query(
         `update account_deletions set state = 'done', finished_at = $2::timestamptz, counts = $3::jsonb,
@@ -256,7 +256,7 @@ export function createAccountDeletion({
   /** @param {any} job @returns {Promise<"done" | "deferred">} */
   async function process(job) {
     const userId = job.user_id;
-    onStep?.("claimed");
+    await onStep?.("claimed");
     if (busy(userId) > 0) {
       await defer(job, false);
       note(job.id, "run", "busy");
@@ -284,7 +284,7 @@ export function createAccountDeletion({
       note(job.id, "run", "drive_failed");
       return "deferred";
     }
-    onStep?.("drive_done");
+    await onStep?.("drive_done");
     await purge(job, userId, drv);
     note(job.id, "run", drv.failed > 0 ? "done_with_leftovers" : "done");
     return "done";
@@ -459,6 +459,8 @@ export function createAccountDeletion({
       if (!Number.isInteger(limit) || limit < 1 || limit > 20)
         throw new Error("limit out of range");
       const out = { done: 0, deferred: 0, failed: 0 };
+      /** Jobs deferred in this call are not claimed again until the next one. @type {string[]} */
+      const skip = [];
       for (let i = 0; i < limit; i++) {
         const at = nowIso();
         const job = await withAccountDeletion(
@@ -469,17 +471,19 @@ export function createAccountDeletion({
                 `update account_deletions set state = 'purging', started_at = coalesce(started_at, $1::timestamptz),
                       lease_expires_at = $1::timestamptz + interval '${LEASE_MINUTES} minutes', attempts = attempts + 1
                 where id = (select id from account_deletions where state in ('scheduled', 'purging')
-                              and purge_after <= $1::timestamptz
+                              and purge_after <= $1::timestamptz and id <> all($2::bigint[])
                               and (lease_expires_at is null or lease_expires_at < $1::timestamptz)
                             order by purge_after limit 1 for update skip locked)
             returning id, user_id, requested_by, attempts, drive_failures`,
-                [at],
+                [at, skip],
               )
             ).rows[0],
         );
         if (!job) break;
         try {
-          out[await process(job)]++;
+          const r = await process(job);
+          out[r]++;
+          if (r === "deferred") skip.push(job.id);
         } catch (err) {
           out.failed++;
           note(job.id, "run", /** @type {any} */ (err)?.code ?? "error");

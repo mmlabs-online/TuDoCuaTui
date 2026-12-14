@@ -30,15 +30,25 @@ afterAll(async () => {
 async function start(opts: {
   pool?: { query(sql: string): Promise<unknown>; connect?(): Promise<unknown> } | null;
   allow?: boolean | null;
+  accountDeletion?: { isWriteBlocked(userId: string): Promise<boolean> };
+  ownerSub?: UserId | null;
+  userId?: UserId;
 }) {
   const auth = {
     authenticate: async () =>
       opts.allow === false
         ? { ok: false as const, code: "ERR_X" }
-        : { ok: true as const, userId: OWNER_A, email: null, isAdmin: false },
+        : { ok: true as const, userId: opts.userId ?? OWNER_A, email: null, isAdmin: false },
   };
   const server = http.createServer(
-    createApp({ pool: opts.pool ?? null, distDir: dir, auth, log: (e) => logs.push(e) }),
+    createApp({
+      pool: opts.pool ?? null,
+      distDir: dir,
+      auth,
+      log: (e) => logs.push(e),
+      accountDeletion: opts.accountDeletion ?? { isWriteBlocked: async () => false },
+      ownerSub: opts.ownerSub ?? null,
+    }),
   );
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   servers.push(server);
@@ -704,6 +714,141 @@ describe("identity auth", () => {
       const res = await fetch(base + p, { headers: { Authorization: `Bearer ${t}` } });
       expect(res.status, p).toBe(404);
       expect(await res.json()).toMatchObject({ error: { code: "not_found" } });
+    }
+  });
+});
+
+describe("account deletion write gate (F-1204.1)", () => {
+  const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const put = (base: string, headers: Record<string, string> = {}) =>
+    fetch(`${base}/api/items/${ID}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ name: "x" }),
+    });
+  const spyPool = () => {
+    const calls: string[] = [];
+    const stub = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    return { calls, pool: fakePool(stub) };
+  };
+
+  it("isWriteBlocked true -> 403 account_deletion_pending for non-GET, the handler is not reached; GET never asks", async () => {
+    const isWriteBlocked = vi.fn(async () => true);
+    const { pool, calls } = spyPool();
+    const base = await start({ pool, accountDeletion: { isWriteBlocked } });
+    for (const [method, url] of [
+      ["PUT", `/api/items/${ID}`],
+      ["DELETE", `/api/items/${ID}`],
+      ["POST", "/api/restore"],
+    ]) {
+      const res = await fetch(base + url, { method });
+      expect(res.status, method + url).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: "account_deletion_pending" } });
+    }
+    expect(isWriteBlocked).toHaveBeenCalledWith(OWNER_A);
+    expect(calls).toEqual([]);
+    isWriteBlocked.mockClear();
+    const get = await fetch(`${base}/api/items`);
+    expect(get.status).toBe(200);
+    expect(isWriteBlocked).not.toHaveBeenCalled();
+  });
+
+  it("isWriteBlocked false -> the request goes on to its route", async () => {
+    const { pool, calls } = spyPool();
+    const base = await start({ pool, accountDeletion: { isWriteBlocked: async () => false } });
+    const res = await put(base);
+    expect(res.status).not.toBe(403);
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("isWriteBlocked throws -> 503 db_unavailable, the log has a code only", async () => {
+    logs.length = 0;
+    const base = await start({
+      accountDeletion: {
+        isWriteBlocked: async () => {
+          throw Object.assign(new Error("secret detail"), { code: "57P01" });
+        },
+      },
+    });
+    const res = await put(base);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: { code: "db_unavailable" } });
+    const entry = logs.find((e) => e.event === "account_deletion_gate");
+    expect(entry).toMatchObject({ code: "57P01" });
+    expect(JSON.stringify(logs)).not.toContain("secret detail");
+  });
+
+  it("the owner never asks; a cross-site POST is 403 forbidden_origin before the gate", async () => {
+    const isWriteBlocked = vi.fn(async () => true);
+    const owner = await start({ accountDeletion: { isWriteBlocked }, ownerSub: OWNER_A });
+    const res = await put(owner);
+    expect(res.status).not.toBe(403);
+    expect(isWriteBlocked).not.toHaveBeenCalled();
+    const other = await start({ accountDeletion: { isWriteBlocked } });
+    const cross = await put(other, { "sec-fetch-site": "cross-site" });
+    expect(cross.status).toBe(403);
+    expect(await cross.json()).toMatchObject({ error: { code: "forbidden_origin" } });
+    expect(isWriteBlocked).not.toHaveBeenCalled();
+  });
+
+  it("busy probe: an upload in flight for A makes the default engine defer A's purge as busy; the busy sum names every slot kind", async () => {
+    const lines: Record<string, unknown>[] = [];
+    let claimed = false;
+    const calls: string[] = [];
+    const stub = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes("update account_deletions set state = 'purging'") && !claimed) {
+          claimed = true;
+          return {
+            rows: [
+              { id: "1", user_id: OWNER_A, requested_by: OWNER_A, attempts: 1, drive_failures: 0 },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (sql.includes("select exists")) return { rows: [{ blocked: false }], rowCount: 1 };
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const handler = createApp({
+      pool: fakePool(stub) as never,
+      drive: {} as never, // the upload route needs a Drive client before it takes a slot
+      distDir: dir,
+      auth: fixedAuth(OWNER_A),
+      log: (e) => lines.push(e),
+    });
+    const server = http.createServer(handler);
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    servers.push(server);
+    const port = (server.address() as AddressInfo).port;
+    const sock = net.connect(port, "127.0.0.1");
+    sock.write(
+      `PUT /api/items/${ID}/photo HTTP/1.1\r\nHost: x\r\nContent-Type: image/jpeg\r\nContent-Length: 1000\r\n\r\n0123456789`,
+    );
+    await new Promise((r) => setTimeout(r, 150)); // the slot is held while the body is read
+    const engine = handler.accountDeletion as unknown as { runDue(): Promise<unknown> };
+    expect(await engine.runDue()).toEqual({ done: 0, deferred: 1, failed: 0 });
+    expect(lines.find((l) => l.event === "account_deletion" && l.action === "run")).toMatchObject({
+      code: "busy",
+    });
+    sock.destroy();
+    const src = fs.readFileSync(path.join(import.meta.dirname, "app.js"), "utf8");
+    const busy = src.slice(src.indexOf("const busy"), src.indexOf("const deletion"));
+    for (const k of [
+      "photoSlots",
+      "backup.slots",
+      "characterSlots",
+      "tagSlots",
+      "suggestSlots",
+      "renderSlots",
+    ]) {
+      expect(busy, k).toContain(k);
     }
   });
 });
