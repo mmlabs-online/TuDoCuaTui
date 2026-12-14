@@ -4,10 +4,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_ACCOUNT_FIELDS,
+  ADMIN_GRANT_FIELDS,
   decodeCursor,
   encodeCursor,
   normalizeEmail,
   toAdminAccount,
+  toAdminGrant,
   welcomeState,
 } from "./accounts.js";
 
@@ -88,6 +90,40 @@ describe("toAdminAccount", () => {
     expect(welcomeState(undefined)).toBe("none");
     expect(welcomeState({ approved_at: null })).toBe("pending");
     expect(welcomeState({ approved_at: "2026-12-01T00:00:00Z" })).toBe("approved");
+  });
+});
+
+describe("toAdminGrant", () => {
+  it("keys deep-equal ADMIN_GRANT_FIELDS; extra columns (id, user_id) dropped; Date -> ISO", () => {
+    const out = toAdminGrant({
+      id: "g1",
+      user_id: U,
+      bucket: "monthly",
+      amount: 60,
+      period: "2026-12",
+      approved_at: new Date("2026-12-01T00:00:00Z"),
+      created_at: new Date("2026-12-01T00:00:00Z"),
+    } as never);
+    expect(Object.keys(out)).toEqual([...ADMIN_GRANT_FIELDS]);
+    expect(out).toEqual({
+      bucket: "monthly",
+      amount: 60,
+      period: "2026-12",
+      approvedAt: "2026-12-01T00:00:00.000Z",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+  });
+
+  it("pending welcome grant: approvedAt null, period null", () => {
+    const out = toAdminGrant({
+      bucket: "welcome",
+      amount: 300,
+      period: null,
+      approved_at: null,
+      created_at: new Date("2026-12-02T00:00:00Z"),
+    });
+    expect(out.approvedAt).toBeNull();
+    expect(out.period).toBeNull();
   });
 });
 

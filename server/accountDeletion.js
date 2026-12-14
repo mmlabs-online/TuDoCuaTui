@@ -104,7 +104,7 @@ function need(id, name) {
  * @param {{
  *   pool: { connect?(): Promise<any> },
  *   drive: Pick<ReturnType<typeof import("./drive.js").createDriveClient>, "listFiles" | "deleteFile" | "rootFolderId"> | null,
- *   accountStore: { getForAdmin(userId: string, o: { photoCap: (u: string) => number | null }): Promise<any> } | null,
+ *   accountStore: { getAccount(q: { userId: string, photoCap: (u: string) => number | null }): Promise<{ account: any } | null> } | null,
  *   ownerSub?: string | null,
  *   photoCap?: (userId: string) => number | null,
  *   busy?: (userId: string) => number,
@@ -299,8 +299,9 @@ export function createAccountDeletion({
       need(actorUserId, "actorUserId");
       if (origin !== "admin" && origin !== "self") throw new Error("origin invalid");
       if (!accountStore) throw new Error("no account store");
-      const account = await accountStore.getForAdmin(userId, { photoCap });
-      if (!account) return null;
+      const found = await accountStore.getAccount({ userId, photoCap });
+      if (!found) return null;
+      const { account } = found;
       const { target, job } = await withAccountDeletion(
         pool,
         async (c) => ({

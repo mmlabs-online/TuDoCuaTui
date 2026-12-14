@@ -57,3 +57,9 @@ Run with `TEST_DATABASE_URL` set to the local test cluster; no test skipped.
 ### Scope self-check
 - Could the diff be smaller? No: each file above is required by the plan; the seed fixture is the only addition.
 - Diff size: see `git diff --stat origin/main`.
+
+## Attempt 1 — merge with main
+- Merged origin/main (F-1203.2, PR #161) with `--no-ff`. Conflicts: server/accounts.js, server/app.test.ts, work/backlog.md.
+- backlog: main's rows; F-1203.1 and F-1203.2 set to MERGED, F-1204.1 IN_PROGRESS.
+- Dedup: `getForAdmin` (mine) and `getAccount` (F-1203.2) were the same single-account admin read. Kept `getAccount`; removed `getForAdmin` from server/accounts.js, its db test in server/accounts.db.test.ts (getAccount is already covered there) and the stale stub in server/app.test.ts. `preview` in server/accountDeletion.js now calls `accountStore.getAccount({ userId, photoCap })` and uses `.account`; no behaviour change.
+- Checks (TEST_DATABASE_URL set, DB tests run): typecheck, format:check, test, build all exit 0.

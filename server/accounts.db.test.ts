@@ -163,14 +163,6 @@ describe.skipIf(!dbAvailable)("accounts (real Postgres, owner role)", () => {
       expect((await role()).admin_role).toBe(false);
     });
 
-    it("getForAdmin: AdminAccount for a known user (keys = ADMIN_ACCOUNT_FIELDS), null for unknown", async () => {
-      await store().touch(OWNER_B, "b@example.com");
-      const a = await store().getForAdmin(OWNER_B, { photoCap });
-      expect(Object.keys(a ?? {})).toEqual([...ADMIN_ACCOUNT_FIELDS.top]);
-      expect(a).toMatchObject({ userId: OWNER_B, email: "b@example.com", photoCap: 500 });
-      expect(await store().getForAdmin(U3, { photoCap })).toBeNull();
-    });
-
     it("readDeletionTarget / deleteAccountRow inside withAccountDeletion / withAccountPurge", async () => {
       await store().touch(OWNER_B, "b@example.com", { isAdmin: true });
       await store().touch(OWNER_A, "a@example.com");
@@ -399,6 +391,102 @@ describe.skipIf(!dbAvailable)("accounts (real Postgres, owner role)", () => {
       const keys = (v: unknown): string[] =>
         v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : [];
       for (const k of keys(page)) {
+        expect(k).not.toMatch(
+          /drive|file|url|thumb|photoId|itemId|name|brand|note|tag|location|prompt/i,
+        );
+      }
+    });
+  });
+
+  describe("getAccount", () => {
+    const grant = (
+      user: string,
+      bucket: string,
+      amount: number,
+      period: string | null,
+      approved: boolean,
+      createdAt: string,
+    ) =>
+      admin.query(
+        `insert into credit_grants (user_id, bucket, amount, period, approved_at, created_at)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [user, bucket, amount, period, approved ? createdAt : null, createdAt],
+      );
+
+    it("unknown id -> null", async () => {
+      expect(await store().getAccount({ userId: OWNER_B, photoCap })).toBeNull();
+    });
+
+    it("3 grants newest first, other users' grants excluded, account equals the list entry, read-only", async () => {
+      await admin.query(
+        `insert into accounts (user_id, first_seen_on, last_active_on) values ($1, '2026-12-01', '2026-12-10'), ($2, '2026-12-01', null)`,
+        [OWNER_B, U3],
+      );
+      await grant(OWNER_B, "welcome", 300, null, false, "2026-12-01T00:00:00Z");
+      await grant(OWNER_B, "monthly", 60, "2026-12", true, "2026-12-02T00:00:00Z");
+      await grant(OWNER_B, "manual", 5, null, true, "2026-12-03T00:00:00Z");
+      await grant(U3, "manual", 9, null, true, "2026-12-04T00:00:00Z");
+      const before = (await admin.query("select count(*)::int n from credit_grants")).rows[0].n;
+      const s = store();
+      const d = (await s.getAccount({ userId: OWNER_B, photoCap }))!;
+      expect(d.grants.map((g: { bucket: string }) => g.bucket)).toEqual([
+        "manual",
+        "monthly",
+        "welcome",
+      ]);
+      expect(d.grants[2]).toMatchObject({ approvedAt: null, period: null, amount: 300 });
+      expect(d.grants[1]).toMatchObject({
+        period: "2026-12",
+        approvedAt: "2026-12-02T00:00:00.000Z",
+      });
+      const list = await s.listForAdmin({ cursor: null, limit: 20, photoCap });
+      expect(d.account).toEqual(
+        list.accounts.find((a: { userId: string }) => a.userId === OWNER_B),
+      );
+      expect((await admin.query("select count(*)::int n from credit_grants")).rows[0].n).toBe(
+        before,
+      );
+    });
+
+    it("more than 100 grants -> the 100 newest", async () => {
+      await admin.query(`insert into accounts (user_id, first_seen_on) values ($1, '2026-12-01')`, [
+        OWNER_B,
+      ]);
+      await admin.query(
+        `insert into credit_grants (user_id, bucket, amount, approved_at, created_at)
+         select $1, 'manual', 1, now(), timestamptz '2026-01-01' + n * interval '1 minute' from generate_series(1, 105) n`,
+        [OWNER_B],
+      );
+      const d = (await store().getAccount({ userId: OWNER_B, photoCap }))!;
+      expect(d.grants).toHaveLength(100);
+      expect(d.grants[0].createdAt > d.grants[99].createdAt).toBe(true);
+    });
+
+    it("privacy: no seeded item/photo/render/drive ids, names or grant ids in the JSON; no forbidden key", async () => {
+      await admin.query(`insert into accounts (user_id, first_seen_on) values ($1, '2026-12-01')`, [
+        OWNER_B,
+      ]);
+      const item = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
+      const photo = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
+      await admin.query(
+        "insert into items (id, user_id, name, brand, category) values ($1, $2, 'SecretName', 'SecretBrand', 'top')",
+        [item, OWNER_B],
+      );
+      await admin.query(
+        "insert into item_photos (id, user_id, item_id, drive_file_id, is_primary) values ($1, $2, $3, 'photoDriveFile0001', true)",
+        [photo, OWNER_B, item],
+      );
+      await grant(OWNER_B, "manual", 5, null, true, "2026-12-03T00:00:00Z");
+      const gid = (await admin.query("select id from credit_grants where user_id = $1", [OWNER_B]))
+        .rows[0].id;
+      const d = (await store().getAccount({ userId: OWNER_B, photoCap }))!;
+      const json = JSON.stringify(d);
+      for (const secret of [item, photo, gid, "SecretName", "SecretBrand", "photoDriveFile0001"]) {
+        expect(json).not.toContain(secret);
+      }
+      const keys = (v: unknown): string[] =>
+        v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : [];
+      for (const k of keys(d)) {
         expect(k).not.toMatch(
           /drive|file|url|thumb|photoId|itemId|name|brand|note|tag|location|prompt/i,
         );

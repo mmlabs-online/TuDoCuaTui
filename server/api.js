@@ -2,7 +2,7 @@
 // /api router. Called by app.js only after the auth check, with the raw pathname (never decoded).
 import { handleAdminAiConfig } from "./ai/adminAiConfigRoutes.js";
 import { handleAdminAudit } from "./ai/adminAuditRoutes.js";
-import { handleAdminAccounts } from "./adminAccountRoutes.js";
+import { handleAdminAccountDetail, handleAdminAccounts } from "./adminAccountRoutes.js";
 import { handleAdminCredits } from "./ai/adminCreditRoutes.js";
 import { handleAdminAiKeys } from "./ai/adminRoutes.js";
 import { handleAdminCharacters, handleCharacters } from "./ai/characterRoutes.js";
@@ -85,6 +85,9 @@ function match(parts) {
   }
   if (parts.length === 4 && a === "admin" && b === "accounts") {
     return { route: "/api/admin/accounts", allow: "GET" };
+  }
+  if (parts.length === 5 && a === "admin" && b === "accounts" && c) {
+    return { route: "/api/admin/accounts/:userId", allow: "GET" };
   }
   if (parts.length === 4 && a === "admin" && b === "audit") {
     return { route: "/api/admin/audit", allow: "GET" };
@@ -228,6 +231,19 @@ export async function handleApi(
   if (m.route === "/api/admin/accounts") {
     return await handleAdminAccounts(req, res, {
       query,
+      userId,
+      isAdmin,
+      ownerSub,
+      accounts,
+      photoCap: (uid) => photoQuota.storedCap(uid),
+      id,
+      log,
+    });
+  }
+  if (m.route === "/api/admin/accounts/:userId") {
+    return await handleAdminAccountDetail(req, res, {
+      query,
+      targetId: parts[4] ?? "",
       userId,
       isAdmin,
       ownerSub,
