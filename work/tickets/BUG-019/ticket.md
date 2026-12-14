@@ -12,7 +12,7 @@
 | Found in | production (version unknown), 2026-12-14 |
 | Introduced in | dc08f23 (#133, F-711.1 + F-711.2: OpenAI image-edits adapter and render prompt) |
 | Depends on | — |
-| Needs Ming | Decision on drawing accessories (see Notes); the bug fix itself does not need it |
+| Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
 | Claimed by | — |
@@ -62,7 +62,7 @@ Screenshot (described, not committed):
 - Bump `RENDER_STYLE_VERSION`, so existing renders show as stale (OQ-22) and a redraw uses the new prompt.
 
 ## Out of scope
-- Drawing accessories such as bags (D59(2)/OQ-20: accessories are left out and listed as not shown). That needs Ming's decision; see Notes.
+- Drawing accessories: T-040 (D64).
 - Cropping or segmenting garment photos.
 
 ## Acceptance criteria
@@ -84,5 +84,6 @@ Screenshot (described, not committed):
 
 ## Notes / answers from Ming
 - 2026-12-14: Ming says the bag is also drawn wrong. Under D59(2)/OQ-20 the bag is never sent, so the drawn bag is invented. This ticket stops the model from adding it. Drawing the real tote would change D59 (accessories in renders, the 4-photo cap), so it needs a decision.
+- 2026-12-14: Ming chose "Vẽ mọi phụ kiện" (D64). Handled in T-040, after this bug.
 
 ## Handoff
