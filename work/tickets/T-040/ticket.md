@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P2 |
 | Size | S |
 | Areas | data, security, ui |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T08:03:43Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -50,6 +50,13 @@ D64 (amends D59 and OQ-20), D59(4) (cache key and style version), OQ-22 (stale r
 - Manual: redraw the BUG-019 outfit after deploy.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) (M-82)
 - 2026-12-14: "Vẽ mọi phụ kiện" (chosen over keeping accessories out, or drawing bags only). Recorded as D64.
 
 ## Handoff
+
+### 2026-12-14 — claude — BLOCKED
+- Agent calls: 2 (frontend-developer×1 default 27k; planner×1 default 121k; in/out split not reported)
+- Done: frontend consult saved (no client change needed); plan.md READY. The plan found two limits the ticket missed: the DB check `tryon_renders.photo_ids` 1–4 (new migration) and `checkRenderMeta` max 4.
+- In progress / next: Ming approves plan.md and confirms A1–A8 (M-82), then `/run T-040` resumes at IMPLEMENT.
+- Gotchas: 6 input images for the render model not confirmed in the repo (A3, Ming check before release); the new migration needs Ming's apply step before deploy; board on `main` not updated.
