@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P2 |
 | Size | S |
 | Areas | ui, ux |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T01:16:00Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -65,3 +65,9 @@ sections that already exist. E12 does not say modal or page; Ming asked for a se
 ## Notes / answers from Ming
 
 ## Handoff
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 3, tokens ~147k total (planner×1 sonnet 51k, implementer×1 default 52k, reviewer×1 default 43k); consult skipped (fast lane).
+- Done: `/admin` page via History API (`useAppPath`, `appPaths`), `AdminModal` → `AdminPage`, `useAdminRole.ready`, no-permission state, tests; review PASS on attempt 1, all four checks green.
+- In progress / next: Ming merges the PR, then checks `/admin` on production as owner and as a plain user, with back/forward on a phone.
+- Gotchas: the session branch was mandated (`claude/cool-lamport-jzr6ax`), so the board row on `main` (T-034 row, F-1201.2 → MERGED) was not updated by this run; `src/App.tsx` is a hotspot. One unrelated flaky OutfitsModal try-on test seen once by the implementer.
