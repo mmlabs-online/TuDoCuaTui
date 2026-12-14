@@ -87,3 +87,4 @@ Screenshot (described, not committed):
 - 2026-12-14: Ming chose "Vẽ mọi phụ kiện" (D64). Handled in T-040, after this bug.
 
 ## Handoff
+- 2026-12-14 — claude — recorded; record PR https://github.com/mmlabs-online/TuDoCuaTui/pull/167

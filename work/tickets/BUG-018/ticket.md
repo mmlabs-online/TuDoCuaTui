@@ -69,3 +69,4 @@ Ming, 2026-12-14: "Phần AI suggest đang bị lặp đi lặp lại item quá 
 ## Notes / answers from Ming
 
 ## Handoff
+- 2026-12-14 — claude — recorded; record PR https://github.com/mmlabs-online/TuDoCuaTui/pull/167
