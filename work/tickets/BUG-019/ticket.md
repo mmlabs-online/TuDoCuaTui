@@ -15,8 +15,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T07:39:26Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/169 |
 
 ## Report
 Ming, 2026-12-14: "ở case này, Vẽ lên character đang sai. Áo phải lấy từ Item áo, quần lấy từ item quần và Túi cũng đang vẽ sai. Lưu ý, nếu item đó được mark là áo thì chỉ lấy áo lúc vẽ và tương tự với các loại khác, ignore các item khác trong ảnh."
@@ -96,3 +96,9 @@ Waiting for Ming: plan approval (High tier) (M-81)
 - Done: plan.md written, Status READY (category per garment instead of slot, per-image labels, ignore/add-nothing base prompt, `RENDER_STYLE_VERSION` 2; regression test first).
 - In progress / next: Ming approves plan.md and confirms A1–A7 (M-81), then `/run BUG-019` resumes at IMPLEMENT.
 - Gotchas: the longest prompt is about 930 bytes against the 1,000-token text ceiling; T-040's extra accessory line will need the ceiling raised (D64); board on `main` not updated.
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 3 (implementer×1 default 60k; reviewer×1 default 61k; security-ai-generated-code-auditor×1 default 52k; in/out split not reported)
+- Done: category per garment, per-image labels, ignore/add-nothing base prompt, `RENDER_STYLE_VERSION` 2; review PASS attempt 1 (regression fails on main; 3514/3515 with DB, the 1 is the known TryOnPanel flake); security PASS; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/169.
+- In progress / next: Ming merges; after deploy, redraw the reported outfit. Then T-040 (raise the render text ceiling with the accessory line).
+- Gotchas: longest prompt ~922 of 1,000 text tokens; board on `main` not updated.
