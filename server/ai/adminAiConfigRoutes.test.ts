@@ -52,6 +52,7 @@ async function spinUp(opts: { aiConfig?: boolean } = {}) {
   const log: Record<string, unknown>[] = [];
   const kek = await importKek(Buffer.alloc(32, 7).toString("base64"));
   const app = createApp({
+    accountDeletion: { isWriteBlocked: async () => false },
     pool: fakePool({ query: async () => ({ rows: [] }) }) as any,
     distDir: "/tmp",
     auth: headerAuth(),

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   createPool,
   withAccountAdmin,
+  withAccountDeletion,
+  withAccountPurge,
   withAccountTouch,
   withAdminAudit,
   withAiConfig,
@@ -364,5 +366,56 @@ describe("withAccountTouch / withAccountAdmin", () => {
       },
     ]);
     expect(calls.at(-1)?.sql).toBe("commit");
+  });
+});
+
+describe("withAccountDeletion / withAccountPurge", () => {
+  const SET =
+    "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)";
+  const id = "11111111-1111-4111-8111-111111111111";
+
+  it("withAccountDeletion: begin, tudo.maintenance 'account-deletion', app.user_id blank, commit; readOnly -> begin read only", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAccountDeletion(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin", params: undefined },
+      { sql: SET, params: ["account-deletion"] },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+    const ro = fakeClientPool();
+    await withAccountDeletion(ro.pool, async () => {}, { readOnly: true });
+    expect(ro.calls[0]).toEqual({ sql: "begin read only", params: undefined });
+  });
+
+  it("withAccountDeletion nested in withUser rejects", async () => {
+    const { pool } = fakeClientPool();
+    await expect(
+      withUser(pool, id, () => withAccountDeletion(pool, async () => {})),
+    ).rejects.toThrow("nested transaction");
+  });
+
+  it("withAccountPurge: rejects a non-uuid before connect; pins app.user_id and 'account-deletion'; read-write; rollback on throw", async () => {
+    const bad = fakeClientPool();
+    await expect(withAccountPurge(bad.pool, "nope", async () => {})).rejects.toThrow(
+      "userId required",
+    );
+    expect(bad.connects()).toBe(0);
+    const { pool, calls } = fakeClientPool();
+    await withAccountPurge(pool, id, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin", params: undefined },
+      {
+        sql: "select set_config('app.user_id', $1, true), set_config('tudo.maintenance', 'account-deletion', true)",
+        params: [id],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+    const t = fakeClientPool();
+    await expect(
+      withAccountPurge(t.pool, id, async () => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(t.calls.at(-1)?.sql).toBe("rollback");
   });
 });

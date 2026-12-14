@@ -63,6 +63,7 @@ function fakeAppKeysStore() {
 async function spinUp(fakeStore = fakeAppKeysStore()) {
   const kek = await importKek(b64(32));
   const app = createApp({
+    accountDeletion: { isWriteBlocked: async () => false },
     pool: fakePool({ query: async () => ({ rows: [] }) }) as any,
     distDir: "/tmp",
     auth: headerAuth(),

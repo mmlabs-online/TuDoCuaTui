@@ -24,6 +24,7 @@ async function start(
 ) {
   const server = http.createServer(
     createApp({
+      accountDeletion: { isWriteBlocked: async () => false },
       pool,
       drive: drive as never,
       distDir: "/nonexistent",

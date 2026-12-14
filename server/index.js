@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { AiConfigError, initAi } from "./ai/config.js";
 import { importKek } from "./ai/crypto.js";
 import { createApp } from "./app.js";
+import { startAccountDeletionTimer } from "./accountDeletion.js";
 import { AuthConfigError, authLabel, createAuth, loadAuthConfig, ownerSubOf } from "./auth.js";
 import { createPool } from "./db.js";
 import { createDriveClient, DriveConfigError, loadDriveConfig } from "./drive.js";
@@ -66,18 +67,22 @@ if (!pool) console.log("database not configured");
 const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist");
 const port = Number(process.env.PORT ?? 3000);
 
-const server = http.createServer(
-  createApp({
-    pool,
-    distDir,
-    ai,
-    drive,
-    auth,
-    authMode: authLabel(authConfig),
-    log,
-    ownerSub: ownerSubOf(authConfig),
-  }),
-);
+const app = createApp({
+  pool,
+  distDir,
+  ai,
+  drive,
+  auth,
+  authMode: authLabel(authConfig),
+  log,
+  ownerSub: ownerSubOf(authConfig),
+});
+const server = http.createServer(app);
+// Account deletion runner (F-1204.1): only with both the DB and Drive, so a purge never leaves files behind untagged.
+const stopDeletions =
+  pool && drive && app.accountDeletion
+    ? startAccountDeletionTimer({ engine: /** @type {any} */ (app.accountDeletion), log })
+    : null;
 server.listen(port, "0.0.0.0", () => {
   const addr = server.address();
   console.log(`listening on :${typeof addr === "object" && addr ? addr.port : port}`);
@@ -89,6 +94,7 @@ async function shutdown() {
   server.close();
   server.closeIdleConnections();
   try {
+    await stopDeletions?.();
     await pool?.end();
   } catch {
     // ignore: shutting down

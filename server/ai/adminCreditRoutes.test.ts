@@ -81,6 +81,7 @@ async function spinUp(opts: { pool?: boolean; log?: Record<string, unknown>[] } 
   const f = fakes();
   const log = opts.log ?? [];
   const app = createApp({
+    accountDeletion: { isWriteBlocked: async () => false },
     pool: opts.pool === false ? null : (fakePool({ query: async () => ({ rows: [] }) }) as any),
     distDir: "/tmp",
     auth: headerAuth(),

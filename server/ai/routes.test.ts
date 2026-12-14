@@ -77,6 +77,7 @@ async function start(opts: {
   const kek = opts.kek ?? (await newKek());
   const server = http.createServer(
     createApp({
+      accountDeletion: { isWriteBlocked: async () => false },
       pool: (opts.pool === undefined
         ? fakePool({ query: async () => ({ rows: [] }) })
         : opts.pool) as never,

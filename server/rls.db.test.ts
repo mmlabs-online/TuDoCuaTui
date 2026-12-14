@@ -385,6 +385,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         "admin_audit",
         "ai_config",
         "accounts",
+        "account_deletions",
       ].sort(),
     );
     for (const x of r.rows) {
@@ -433,8 +434,35 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
       qual,
       with_check,
     });
+    const delSetting =
+      "(current_setting('tudo.maintenance'::text, true) = 'account-deletion'::text)";
+    const purgeCond = `${delSetting} AND (user_id = ( SELECT app_user_id() AS app_user_id))`;
+    const delRow = (
+      tablename: string,
+      policyname: string,
+      cmd: string,
+      qual: string | null,
+      with_check: string | null,
+    ) => ({ tablename, policyname, cmd, permissive: "PERMISSIVE", qual, with_check });
     expect(r.rows).toEqual([
+      delRow(
+        "account_deletions",
+        "account_deletions_insert",
+        "INSERT",
+        null,
+        `(${delSetting} AND (state = 'scheduled'::text))`,
+      ),
+      delRow("account_deletions", "account_deletions_read", "SELECT", delSetting, null),
+      delRow(
+        "account_deletions",
+        "account_deletions_update",
+        "UPDATE",
+        `(${delSetting} AND (state = ANY (ARRAY['scheduled'::text, 'purging'::text])))`,
+        delSetting,
+      ),
       acct("accounts"),
+      delRow("accounts", "accounts_deletion_delete", "DELETE", `(${purgeCond})`, null),
+      delRow("accounts", "accounts_deletion_read", "SELECT", delSetting, null),
       touch("accounts_touch_insert", "INSERT", null, touchCond),
       touch("accounts_touch_select", "SELECT", touchCond, null),
       touch("accounts_touch_update", "UPDATE", touchCond, touchCond),
@@ -445,7 +473,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         permissive: "PERMISSIVE",
         qual: null,
         with_check:
-          "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['app-keys'::text, 'credit-admin'::text, 'character-admin'::text, 'ai-config-admin'::text]))",
+          "(current_setting('tudo.maintenance'::text, true) = ANY (ARRAY['app-keys'::text, 'credit-admin'::text, 'character-admin'::text, 'ai-config-admin'::text, 'account-deletion'::text]))",
       },
       {
         tablename: "admin_audit",
@@ -571,6 +599,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
           `((${adminSetting}) AND (bucket = 'manual'::text) AND (approved_at IS NOT NULL) AND (period IS NULL) AND (grant_key IS NOT NULL))`,
         ],
         ["credit_grants", "credit_admin_read", "SELECT", `(${adminSetting})`, null],
+        ["credit_grants", "credit_grants_account_purge", "DELETE", `(${purgeCond})`, null],
         [
           "credit_grants",
           "credit_grants_user_insert",
@@ -580,6 +609,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
         ],
         ["credit_grants", "credit_grants_user_read", "SELECT", owner, null],
         ["credit_ops", "account_admin_read", "SELECT", `(${acctSetting})`, null],
+        ["credit_ops", "credit_ops_account_purge", "DELETE", `(${purgeCond})`, null],
         ["credit_ops", "credit_ops_user_insert", "INSERT", null, owner],
         ["credit_ops", "credit_ops_user_read", "SELECT", owner, null],
         ["credit_ops", "credit_ops_user_update", "UPDATE", owner, owner],
@@ -647,6 +677,7 @@ describe.skipIf(!dbAvailable)("row level security (real Postgres, owner role)", 
           "ai_settings",
           "tryon_renders",
           "accounts",
+          "account_deletions",
           ...CREDIT_USER_TABLES,
         ]) {
           expect((await c.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
