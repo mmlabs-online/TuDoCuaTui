@@ -503,7 +503,11 @@ describe("identity auth", () => {
     const { pool, calls } = recordingPool();
     const touch = vi.fn(async () => ({ status: "ok" as const }));
     const { base, token } = await startIdentity(pool, toUserId(OTHER_OWNER) as UserId, {
-      accountStore: { touch, listForAdmin: async () => ({ accounts: [], nextCursor: null }) },
+      accountStore: {
+        touch,
+        getForAdmin: async () => null,
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      },
     });
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
@@ -512,7 +516,7 @@ describe("identity auth", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({ id: SUB, email: "me@example.com", role: "user" });
     expect(touch).toHaveBeenCalledTimes(1);
-    expect(touch).toHaveBeenCalledWith(SUB, "me@example.com");
+    expect(touch).toHaveBeenCalledWith(SUB, "me@example.com", { isAdmin: false });
     expect(calls).toEqual([]);
   });
 
@@ -521,7 +525,11 @@ describe("identity auth", () => {
       throw Object.assign(new Error("boom me@example.com"), { code: "57P01" });
     });
     const { base, token } = await startIdentity(null, null, {
-      accountStore: { touch, listForAdmin: async () => ({ accounts: [], nextCursor: null }) },
+      accountStore: {
+        touch,
+        getForAdmin: async () => null,
+        listForAdmin: async () => ({ accounts: [], nextCursor: null }),
+      },
     });
     const res = await fetch(base + "/api/auth/me", {
       headers: { Authorization: `Bearer ${await token()}` },
@@ -538,7 +546,11 @@ describe("identity auth", () => {
   it("GET /api/admin/accounts: member token -> 403 forbidden; admin token and owner -> 200", async () => {
     const listForAdmin = vi.fn(async () => ({ accounts: [], nextCursor: null }));
     const extra = {
-      accountStore: { touch: async () => ({ status: "ok" as const }), listForAdmin },
+      accountStore: {
+        touch: async () => ({ status: "ok" as const }),
+        getForAdmin: async () => null,
+        listForAdmin,
+      },
     };
     const a = await startIdentity(null, null, extra);
     const r403 = await fetch(a.base + "/api/admin/accounts", {
@@ -574,6 +586,7 @@ describe("identity auth", () => {
       drive: drive as never,
       accountStore: {
         touch: async () => ({ status: "ok" as const }),
+        getForAdmin: async () => null,
         listForAdmin: async () => ({ accounts: [], nextCursor: null }),
       },
     });

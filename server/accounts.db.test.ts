@@ -2,9 +2,21 @@
 // accounts (F-1203.1, D61) against real Postgres, run as the NOSUPERUSER owner role so RLS and FORCE apply.
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createAccountStore, lockAccount } from "./accounts.js";
+import {
+  ADMIN_ACCOUNT_FIELDS,
+  createAccountStore,
+  deleteAccountRow,
+  lockAccount,
+  readDeletionTarget,
+} from "./accounts.js";
 import { createCreditLedger } from "./ai/credits.js";
-import { createPool, withAccountAdmin, withUser } from "./db.js";
+import {
+  createPool,
+  withAccountAdmin,
+  withAccountDeletion,
+  withAccountPurge,
+  withUser,
+} from "./db.js";
 import { runMigrations } from "./migrator.js";
 import { OWNER_A, OWNER_B } from "./test/auth.js";
 import { createTestDb, dbAvailable, type TestDb } from "./test/pg.js";
@@ -132,6 +144,44 @@ describe.skipIf(!dbAvailable)("accounts (real Postgres, owner role)", () => {
         c.release();
       }
       expect(await store().touch(OWNER_B, "b@example.com")).toEqual({ status: "ok" });
+    });
+  });
+
+  describe("admin_role and deletion helpers (F-1204.1)", () => {
+    const role = async () =>
+      (await admin.query("select admin_role, xmin::text x from accounts")).rows[0];
+
+    it("touch isAdmin true sets admin_role; the next touch with isAdmin false the same day clears it; same role writes no tuple", async () => {
+      await store().touch(OWNER_B, "b@example.com", { isAdmin: true });
+      expect((await role()).admin_role).toBe(true);
+      const x = (await role()).x;
+      await store().touch(OWNER_B, "b@example.com", { isAdmin: true });
+      expect((await role()).x).toBe(x);
+      await store().touch(OWNER_B, "b@example.com", { isAdmin: false });
+      expect((await role()).admin_role).toBe(false);
+      await store().touch(OWNER_B, "b@example.com");
+      expect((await role()).admin_role).toBe(false);
+    });
+
+    it("getForAdmin: AdminAccount for a known user (keys = ADMIN_ACCOUNT_FIELDS), null for unknown", async () => {
+      await store().touch(OWNER_B, "b@example.com");
+      const a = await store().getForAdmin(OWNER_B, { photoCap });
+      expect(Object.keys(a ?? {})).toEqual([...ADMIN_ACCOUNT_FIELDS.top]);
+      expect(a).toMatchObject({ userId: OWNER_B, email: "b@example.com", photoCap: 500 });
+      expect(await store().getForAdmin(U3, { photoCap })).toBeNull();
+    });
+
+    it("readDeletionTarget / deleteAccountRow inside withAccountDeletion / withAccountPurge", async () => {
+      await store().touch(OWNER_B, "b@example.com", { isAdmin: true });
+      await store().touch(OWNER_A, "a@example.com");
+      expect(await withAccountDeletion(pool, (c) => readDeletionTarget(c, OWNER_B))).toEqual({
+        email: "b@example.com",
+        adminRole: true,
+      });
+      expect(await withAccountDeletion(pool, (c) => readDeletionTarget(c, U3))).toBeNull();
+      expect(await withAccountDeletion(pool, (c) => deleteAccountRow(c, OWNER_B))).toBe(0);
+      expect(await withAccountPurge(pool, OWNER_B, (c) => deleteAccountRow(c, OWNER_B))).toBe(1);
+      expect((await rows()).map((r) => r.user_id)).toEqual([OWNER_A]);
     });
   });
 

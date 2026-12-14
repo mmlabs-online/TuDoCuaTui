@@ -123,6 +123,7 @@ function match(parts) {
  *   spendMeter: import("./ai/spend.js").SpendMeter | null,
  *   adminAudit: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
  *   accounts: ReturnType<typeof import("./accounts.js").createAccountStore> | null,
+ *   accountDeletion?: { isWriteBlocked(userId: string): Promise<boolean> } | null,
  *   characters: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   characterSlots: { tryAcquire(userId: string): (() => void) | null },
  *   ai: import("./ai/routes.js").AiContext | null,
@@ -151,6 +152,7 @@ export async function handleApi(
     spendMeter,
     adminAudit,
     accounts,
+    accountDeletion,
     characters,
     characterSlots,
     ai,
@@ -195,6 +197,20 @@ export async function handleApi(
   const site = req.headers["sec-fetch-site"];
   if (write && (site === "cross-site" || site === "same-site")) {
     return sendError(res, 403, "forbidden_origin");
+  }
+  // F-1204.1 (OQ-31): a user with a scheduled or purging deletion cannot write. GET is never gated.
+  if (write && accountDeletion && !isOwner(userId, ownerSub)) {
+    let blocked;
+    try {
+      blocked = await accountDeletion.isWriteBlocked(userId);
+    } catch (err) {
+      log({ event: "account_deletion_gate", id, code: /** @type {any} */ (err)?.code ?? "error" });
+      return sendError(res, 503, "db_unavailable");
+    }
+    if (blocked) {
+      log({ event: "account_deletion_gate", id, code: "blocked" });
+      return sendError(res, 403, "account_deletion_pending");
+    }
   }
   if (isOwnerOnlyRoute(m.route, method) && !isOwner(userId, ownerSub)) {
     log({ event: "admin", id, code: "owner_only" });
@@ -299,7 +315,7 @@ export async function handleApi(
     // D61: sign-in records the account row; fail-open, never changes the response.
     if (accounts) {
       await accounts
-        .touch(userId, email)
+        .touch(userId, email, { isAdmin: isAdmin === true })
         .catch((err) => log({ event: "account_touch", id, code: err?.code ?? "error" }));
     }
     return sendJson(res, 200, meBody({ userId, email, ownerSub, isAdmin }));

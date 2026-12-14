@@ -16,6 +16,15 @@ import { getItem } from "./items.js";
 import { storedAllows } from "./photoQuota.js";
 import { isUuid } from "./validate.js";
 
+/**
+ * The per-user photo-quota advisory lock (shared with the F-1204.1 purge). @param {any} c @param {string} userId
+ */
+export function lockPhotoQuota(c, userId) {
+  return c.query("select pg_advisory_xact_lock(hashtextextended('photo-quota:' || $1::text, 0))", [
+    userId,
+  ]);
+}
+
 export const MAX_BYTES = 2 * 1024 * 1024;
 /** Upload body limits: cut at `totalMs` overall or after `idleMs` without a chunk (slow senders free their slot). */
 export const BODY_TIMEOUTS = { totalMs: 15_000, idleMs: 5_000 };
@@ -279,10 +288,7 @@ async function putPhoto(
     found = await withLockedItem(pool, userId, itemId, async (c) => {
       if (cap !== null) {
         // Authoritative recount under a per-user lock; a flag, not a throw, so the pooled connection survives.
-        await c.query(
-          "select pg_advisory_xact_lock(hashtextextended('photo-quota:' || $1::text, 0))",
-          [userId],
-        );
+        await lockPhotoQuota(c, userId);
         const r = (await c.query(QUOTA_SQL, [itemId, userId])).rows[0];
         if (!storedAllows({ total: r.total, onItem: r.on_item, cap })) {
           over = true;

@@ -153,23 +153,45 @@ export function createAccountStore(pool, { now = () => Date.now() } = {}) {
   return {
     /**
      * Records the sign-in day and email; writes nothing on a same-day repeat; never waits for the purge lock.
-     * @param {string} userId @param {unknown} email
+     * `isAdmin` (the verified token role) is recorded as admin_role (F-1204.1: protects other admins).
+     * @param {string} userId @param {unknown} email @param {{ isAdmin?: boolean }} [opts]
      * @returns {Promise<{ status: "ok" | "skipped" }>}
      */
-    touch(userId, email) {
+    touch(userId, email, { isAdmin = false } = {}) {
       return withAccountTouch(pool, userId, async (c) => {
         if (!(await tryLockAccount(c, userId))) return { status: /** @type {const} */ ("skipped") };
         const today = vnToday(now());
         await c.query(
-          `insert into accounts (user_id, email, first_seen_on, last_active_on) values ($1, $2, $3, $3)
+          `insert into accounts (user_id, email, first_seen_on, last_active_on, admin_role) values ($1, $2, $3, $3, $4)
            on conflict (user_id) do update set
              email = coalesce(excluded.email, accounts.email),
-             last_active_on = greatest(coalesce(accounts.last_active_on, excluded.last_active_on), excluded.last_active_on)
+             last_active_on = greatest(coalesce(accounts.last_active_on, excluded.last_active_on), excluded.last_active_on),
+             admin_role = excluded.admin_role
            where accounts.last_active_on is null or accounts.last_active_on < excluded.last_active_on
-              or (excluded.email is not null and accounts.email is distinct from excluded.email)`,
-          [userId, normalizeEmail(email), today],
+              or (excluded.email is not null and accounts.email is distinct from excluded.email)
+              or accounts.admin_role is distinct from excluded.admin_role`,
+          [userId, normalizeEmail(email), today, isAdmin === true],
         );
         return { status: /** @type {const} */ ("ok") };
+      });
+    },
+
+    /**
+     * One account in the admin shape, or null when there is no row (F-1204.1 preview).
+     * @param {string} userId @param {{ photoCap: (userId: string) => number | null }} o
+     */
+    getForAdmin(userId, { photoCap }) {
+      return withAccountAdmin(pool, async (c) => {
+        const row = (
+          await c.query(
+            `select user_id, email, first_seen_on::text as first_seen_on, last_active_on::text as last_active_on
+               from accounts where user_id = $1`,
+            [userId],
+          )
+        ).rows[0];
+        if (!row) return null;
+        const stats = await statsFor(c, [userId], now());
+        return toAdminAccount(row, stats.get(userId), photoCap(userId));
       });
     },
 
@@ -209,4 +231,22 @@ export function createAccountStore(pool, { now = () => Date.now() } = {}) {
       });
     },
   };
+}
+
+/**
+ * The email and admin marker of one account, inside the caller's account-deletion transaction (F-1204.1).
+ * @param {any} client @param {string} userId
+ * @returns {Promise<{ email: string | null, adminRole: boolean } | null>}
+ */
+export async function readDeletionTarget(client, userId) {
+  const r = await client.query("select email, admin_role from accounts where user_id = $1", [
+    userId,
+  ]);
+  return r.rows[0] ? { email: r.rows[0].email, adminRole: r.rows[0].admin_role === true } : null;
+}
+
+/** Deletes the accounts row inside the caller's purge transaction. @param {any} client @param {string} userId */
+export async function deleteAccountRow(client, userId) {
+  const r = await client.query("delete from accounts where user_id = $1", [userId]);
+  return r.rowCount ?? 0;
 }
