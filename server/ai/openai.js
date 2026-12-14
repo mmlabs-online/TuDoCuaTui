@@ -39,8 +39,8 @@ export async function checkOpenAiKey({ fetch, key, timeoutMs = 10_000 }) {
 
 export const OPENAI_EDITS_URL = "https://api.openai.com/v1/images/edits";
 export const OPENAI_EDITS_TIMEOUT_MS = 120_000;
-/** Part of the render cache key (D59(4)): bump it whenever the prompt or the output settings change. */
-export const RENDER_STYLE_VERSION = 1;
+/** Part of the render cache key (D59(4)): bump it whenever the prompt or the output settings change. 2: BUG-019 per-category labels. */
+export const RENDER_STYLE_VERSION = 2;
 /** Output requested from the provider; the format is unverified until Ming reads the live docs (F-711.2 A1, A8). */
 export const RENDER_OUTPUT = Object.freeze({
   format: "webp",
@@ -55,24 +55,42 @@ export const MAX_GARMENTS = 4;
 export const MAX_IMAGE_RESPONSE_BYTES = 640 * 1024;
 const MAX_ERROR_BYTES = 8 * 1024;
 
-export const GARMENT_SLOTS = Object.freeze(/** @type {const} */ (["main", "outer", "shoes"]));
-/** @type {Readonly<Record<"main" | "outer" | "shoes", string>>} */
-export const SLOT_LABELS = Object.freeze({
-  main: "a main clothing piece (top, bottom, dress or similar)",
-  outer: "an outer layer (jacket, coat or similar)",
-  shoes: "a pair of shoes",
+export const GARMENT_CATEGORIES = Object.freeze(
+  /** @type {const} */ (["top", "bottom", "dress", "set", "ao_dai", "outer", "shoes"]),
+);
+/** @typedef {(typeof GARMENT_CATEGORIES)[number]} GarmentCategory */
+/** @type {Readonly<Record<GarmentCategory, Readonly<{ shows: string, piece: string }>>>} */
+export const GARMENT_LABELS = Object.freeze({
+  top: Object.freeze({ shows: "a top (shirt, blouse, T-shirt or similar)", piece: "top" }),
+  bottom: Object.freeze({ shows: "a bottom (skirt, trousers or shorts)", piece: "bottom" }),
+  dress: Object.freeze({ shows: "a dress", piece: "dress" }),
+  set: Object.freeze({
+    shows: "a matching set (top and bottom made as one set)",
+    piece: "set",
+  }),
+  ao_dai: Object.freeze({
+    shows: "an ao dai (Vietnamese long tunic with its trousers)",
+    piece: "ao dai",
+  }),
+  outer: Object.freeze({ shows: "an outer layer (jacket, coat or similar)", piece: "outer layer" }),
+  shoes: Object.freeze({ shows: "a pair of shoes", piece: "shoes" }),
 });
 
 export const RENDER_PROMPT_BASE =
   "Draw the character in image 1 wearing the garments shown in the other images, as one full-body picture " +
   "on a plain light background, in the same illustrated style as image 1. Keep the character's face, hair, " +
-  "body shape and pose from image 1. Use only the garments: ignore any person, face, background and text in " +
-  "the garment photos. Show every garment, including shoes.";
+  "body shape and pose from image 1. Each garment image names one piece: take only that piece from it, and " +
+  "ignore any person, face, other clothing, bag, accessory, background and text in that photo. Do not add any " +
+  "garment, bag or accessory that is not in the images. Show every named piece.";
 
-/** @param {readonly ("main" | "outer" | "shoes")[]} slots */
-export function buildRenderPrompt(slots) {
+/** @param {readonly GarmentCategory[]} categories */
+export function buildRenderPrompt(categories) {
   const lines = ["Image 1 is the character reference."];
-  slots.forEach((slot, i) => lines.push(`Image ${i + 2} shows ${SLOT_LABELS[slot]}.`));
+  categories.forEach((c, i) =>
+    lines.push(
+      `Image ${i + 2} shows ${GARMENT_LABELS[c].shows}: draw only the ${GARMENT_LABELS[c].piece} from it.`,
+    ),
+  );
   return `${RENDER_PROMPT_BASE}\n${lines.join("\n")}`;
 }
 
@@ -81,8 +99,8 @@ const isJpeg = (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 /**
  * The input check of buildRenderForm, usable before any provider call (F-711.4): 1..4 garments, an allowed reference
- * and JPEG garments of at most GARMENT_MAX_BYTES with a known slot.
- * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, slot: string }[] }} p
+ * and JPEG garments of at most GARMENT_MAX_BYTES with a known category.
+ * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, category: string }[] }} p
  * @returns {{ refExt: "webp" | "jpg" } | null} null when an input is not allowed
  */
 export function checkRenderInputs({ reference, garments }) {
@@ -102,7 +120,7 @@ export function checkRenderInputs({ reference, garments }) {
       g.bytes.byteLength === 0 ||
       g.bytes.byteLength > GARMENT_MAX_BYTES ||
       !isJpeg(g.bytes) ||
-      !GARMENT_SLOTS.includes(/** @type {any} */ (g.slot))
+      !GARMENT_CATEGORIES.includes(/** @type {any} */ (g.category))
     ) {
       return null;
     }
@@ -111,7 +129,7 @@ export function checkRenderInputs({ reference, garments }) {
 }
 
 /**
- * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, slot: string }[] }} p
+ * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, category: string }[] }} p
  * @returns {FormData | null} null when an input is not allowed
  */
 export function buildRenderForm({ reference, garments }) {
@@ -120,7 +138,7 @@ export function buildRenderForm({ reference, garments }) {
   const { refExt } = checked;
   const form = new FormData();
   form.append("model", "");
-  form.append("prompt", buildRenderPrompt(garments.map((g) => /** @type {any} */ (g.slot))));
+  form.append("prompt", buildRenderPrompt(garments.map((g) => /** @type {any} */ (g.category))));
   form.append(
     "image[]",
     new Blob([/** @type {any} */ (reference.bytes)], { type: reference.mimeType }),
@@ -197,7 +215,7 @@ export function parseRenderResponse(body) {
  * @param {{
  *   fetch: typeof globalThis.fetch, key: string, model: string,
  *   reference: { bytes: Uint8Array, mimeType: string },
- *   garments: { bytes: Uint8Array, slot: string }[],
+ *   garments: { bytes: Uint8Array, category: string }[],
  *   signal?: AbortSignal, timeoutMs?: number,
  * }} p
  * @returns {Promise<

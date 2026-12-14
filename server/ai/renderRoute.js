@@ -192,7 +192,7 @@ export async function handleRender(req, res, { ai, pool, drive, folders, userId,
           ]);
           const input = {
             reference: { bytes: reference, mimeType: character.mimeType },
-            garments: garments.map((g, i) => ({ bytes: files[i], slot: g.slot })),
+            garments: garments.map((g, i) => ({ bytes: files[i], category: g.category })),
           };
           if (!checkRenderInputs(input)) {
             log({ event: "render_input_failed", id, code: "render_input_rejected" });
