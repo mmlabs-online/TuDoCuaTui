@@ -1,29 +1,57 @@
 import type { Item } from "@/types/item";
+import { mostWorn } from "@/features/layout/heroLabels";
+import { STATS_COPY as COPY } from "./copy";
 import { isStale } from "./filters";
+
+export type MissingField = "location" | "price";
 
 export function StatsRow({
   items,
   special,
   onToggleSpecial,
+  onAddMissing,
+  onOutfits,
 }: {
   items: Item[];
   special: string;
   onToggleSpecial: (s: string) => void;
+  /** Opens the editor on an item that lacks this field (a new item when the wardrobe is empty). */
+  onAddMissing?: (field: MissingField) => void;
+  /** Opens "Hôm nay mặc gì?", where a worn outfit is recorded. */
+  onOutfits?: () => void;
 }) {
-  const most = [...items].sort((a, b) => b.wearCount - a.wearCount)[0];
+  const most = mostWorn(items);
+  const locations = new Set(items.map((i) => i.location).filter(Boolean)).size;
+  const value = items.reduce((s, i) => s + i.price, 0);
+  const invite = (label: string, onClick?: () => void) =>
+    onClick ? (
+      <button type="button" className="stat-invite" onClick={onClick}>
+        {label} <span aria-hidden="true">→</span>
+      </button>
+    ) : (
+      <small>{label}</small>
+    );
   return (
     <section className="stats-grid">
       <div className="stat-card">
-        <span>Tổng món đồ</span>
+        <span>{COPY.total}</span>
         <strong>{items.length}</strong>
-        <small>{new Set(items.map((i) => i.location).filter(Boolean)).size} vị trí lưu trữ</small>
+        {locations > 0 ? (
+          <small>{COPY.locations(locations)}</small>
+        ) : (
+          invite(COPY.addLocation, onAddMissing && (() => onAddMissing("location")))
+        )}
       </div>
       <div className="stat-card">
-        <span>Tổng giá trị</span>
-        <strong className="money">
-          {items.reduce((s, i) => s + i.price, 0).toLocaleString("vi-VN")} ₫
-        </strong>
-        <small>Giá mua ban đầu</small>
+        <span>{COPY.value}</span>
+        {value > 0 ? (
+          <>
+            <strong className="money">{value.toLocaleString("vi-VN")} ₫</strong>
+            <small>{COPY.valueHint}</small>
+          </>
+        ) : (
+          invite(COPY.addPrice, onAddMissing && (() => onAddMissing("price")))
+        )}
       </div>
       <button
         className={`stat-card clickable ${special === "stale" ? "active" : ""}`}
@@ -46,9 +74,18 @@ export function StatsRow({
         </small>
       </button>
       <div className="stat-card most">
-        <span>Mặc nhiều nhất</span>
-        <strong>{most?.name}</strong>
-        <small>{most?.wearCount} lần mặc</small>
+        <span>{COPY.mostWorn}</span>
+        {most ? (
+          <>
+            <strong>{most.name}</strong>
+            <small>{COPY.wears(most.wearCount)}</small>
+          </>
+        ) : (
+          <>
+            <small>{COPY.noWears}</small>
+            {onOutfits && invite(COPY.recordWear, onOutfits)}
+          </>
+        )}
       </div>
     </section>
   );

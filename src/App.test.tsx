@@ -73,7 +73,13 @@ const chip = (name: string) => {
 };
 
 const selectWithLabel = (label: string) =>
-  screen.getByRole("option", { name: label }).closest("select") as HTMLSelectElement;
+  screen.getByRole("combobox", { name: label }) as HTMLSelectElement;
+/** Import, Export and "Quản trị AI" live in the header's secondary menu. */
+const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Thêm tuỳ chọn" }));
+const menuItem = (name: string) => {
+  openMenu();
+  return screen.getByRole("menuitem", { name });
+};
 
 const statCard = (label: RegExp) => screen.getByRole("button", { name: label });
 
@@ -144,13 +150,16 @@ describe("App (UI)", () => {
       stubMe({ id: "u", email: null, role: "user" });
       await renderApp();
       await new Promise((r) => setTimeout(r, 20));
-      expect(screen.queryByRole("button", { name: "Quản trị AI" })).toBeNull();
+      openMenu();
+      expect(screen.queryByRole("menuitem", { name: "Quản trị AI" })).toBeNull();
+      expect(screen.getByRole("menuitem", { name: "Import" })).toBeTruthy();
     });
 
     it("an admin sees the button and the modal with the admin eyebrow", async () => {
       stubMe({ id: "a", email: null, role: "admin" });
       await renderApp();
-      fireEvent.click(await screen.findByRole("button", { name: "Quản trị AI" }));
+      openMenu();
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Quản trị AI" }));
       expect(await screen.findByText("QUẢN TRỊ VIÊN")).toBeTruthy();
       expect(screen.queryByText("CHỦ SỞ HỮU")).toBeNull();
     });
@@ -158,7 +167,8 @@ describe("App (UI)", () => {
     it("the owner sees the button and it opens the admin modal", async () => {
       stubMe({ id: "o", email: null, role: "owner" });
       await renderApp();
-      fireEvent.click(await screen.findByRole("button", { name: "Quản trị AI" }));
+      openMenu();
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Quản trị AI" }));
       expect(await screen.findByText("CHỦ SỞ HỮU")).toBeTruthy();
     });
   });
@@ -451,8 +461,8 @@ describe("F-201 editor", () => {
 describe("App import/export", () => {
   beforeEach(useMemoryRepo);
 
-  const openImport = () => fireEvent.click(screen.getAllByRole("button", { name: "Import" })[0]);
-  const openExport = () => fireEvent.click(screen.getAllByRole("button", { name: "Export" })[0]);
+  const openImport = () => fireEvent.click(menuItem("Import"));
+  const openExport = () => fireEvent.click(menuItem("Export"));
   const exportOption = (i: number) =>
     document.querySelectorAll<HTMLElement>(".export-options button")[i];
   const tabButton = (name: string) =>

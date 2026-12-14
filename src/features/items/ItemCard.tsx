@@ -49,10 +49,8 @@ export function ItemCard({
             ))}
           </div>
         </div>
-        <p>
-          {item.category} · {item.brand || "Không hãng"}
-        </p>
-        <p className="location">{item.location || "Chưa có vị trí"}</p>
+        <p>{item.brand ? `${item.category} · ${item.brand}` : item.category}</p>
+        {item.location && <p className="location">{item.location}</p>}
       </div>
     </button>
   );

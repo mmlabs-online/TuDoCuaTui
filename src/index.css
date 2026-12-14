@@ -1139,8 +1139,8 @@ main {
   .toolbar {
     grid-template-columns: 1fr repeat(3, auto);
   }
-  .filter-row .filter-select:nth-of-type(3),
-  .filter-row .filter-select:nth-of-type(4) {
+  .filter-row .filter-select--location,
+  .filter-row .filter-select--color {
     display: none;
   }
   .item-grid {
@@ -3653,4 +3653,61 @@ main {
     align-items: start;
     gap: 16px;
   }
+}
+
+/* UX review — part 3: secondary header menu, stat invitations */
+.menu-wrap {
+  position: relative;
+}
+.menu-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+.menu-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--green-ink) inset;
+}
+.stat-invite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0;
+  color: var(--green-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.stat-invite:focus-visible {
+  outline: 2px solid var(--green-ink);
+  outline-offset: 2px;
+}
+.filter-select--sort select {
+  max-width: 220px;
 }

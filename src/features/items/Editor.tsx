@@ -32,10 +32,13 @@ export function Editor({
   onDuplicate,
   onWorn,
   ai,
+  focusField,
 }: {
   item: Item;
   locations: string[];
   isNew: boolean;
+  /** Opened from a "Thêm giá mua…" / "Thêm vị trí…" invitation: focus that field instead of the name. */
+  focusField?: "price" | "location";
   saving: boolean;
   update: <K extends keyof Item>(k: K, v: Item[K]) => void;
   onClose: () => void;
@@ -315,7 +318,7 @@ export function Editor({
             <div className="form-grid">
               <Field label="Tên món đồ" wide error={msg(errors.name)}>
                 <input
-                  data-autofocus={isNew || undefined}
+                  data-autofocus={(isNew && !focusField) || undefined}
                   value={item.name}
                   aria-invalid={!!msg(errors.name)}
                   onChange={(e) => update("name", e.target.value)}
@@ -362,6 +365,7 @@ export function Editor({
               <Field label="Vị trí lưu trữ" wide>
                 <input
                   list="locations"
+                  data-autofocus={focusField === "location" || undefined}
                   value={item.location}
                   onChange={(e) => update("location", e.target.value)}
                   placeholder="Chọn hoặc nhập vị trí"
@@ -377,6 +381,7 @@ export function Editor({
                   type="number"
                   min={0}
                   inputMode="numeric"
+                  data-autofocus={focusField === "price" || undefined}
                   aria-invalid={!!msg(errors.price)}
                   value={item.price || ""}
                   onChange={(e) => update("price", +e.target.value)}

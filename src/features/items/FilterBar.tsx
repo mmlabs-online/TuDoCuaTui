@@ -64,19 +64,31 @@ export function FilterBar({
             label="Mùa"
             options={seasons}
           />
-          <FilterSelect
-            value={filters.location}
-            onChange={(v) => onFilter("location", v)}
-            label="Vị trí lưu trữ"
-            options={locationOptions}
-          />
+          {/* Hidden until a storage location exists: an empty dropdown filters nothing. */}
+          {(locationOptions.length > 0 || filters.location) && (
+            <FilterSelect
+              value={filters.location}
+              onChange={(v) => onFilter("location", v)}
+              label="Vị trí lưu trữ"
+              options={locationOptions}
+              className="filter-select--location"
+            />
+          )}
           <FilterSelect
             value={filters.color}
             onChange={(v) => onFilter("color", v)}
             label="Màu"
             options={colors}
+            className="filter-select--color"
           />
-          <FilterSelect value={sort} onChange={onSort} label="Sắp xếp" options={sortOptions} sort />
+          <FilterSelect
+            value={sort}
+            onChange={onSort}
+            label="Sắp xếp"
+            options={sortOptions}
+            sort
+            className="filter-select--sort"
+          />
         </div>
       </div>
       <div className="categories">
