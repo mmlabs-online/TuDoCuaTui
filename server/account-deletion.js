@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { createAccountDeletion } from "./accountDeletion.js";
 import { createPool } from "./db.js";
 import { createDriveClient, DriveConfigError, loadDriveConfig } from "./drive.js";
+import { toUserId } from "./user.js";
 
 const USAGE = "usage: account-deletion.js [--apply] [--limit 1..20]";
 
@@ -72,6 +73,7 @@ export async function main({
       pool,
       drive: makeClient({ config }),
       accountStore: null,
+      ownerSub: toUserId(env.TUDO_OWNER_SUB ?? "") ?? null,
       busy: () => 0,
       now,
       log: () => {},

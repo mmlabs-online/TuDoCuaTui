@@ -63,3 +63,23 @@ Run with `TEST_DATABASE_URL` set to the local test cluster; no test skipped.
 - backlog: main's rows; F-1203.1 and F-1203.2 set to MERGED, F-1204.1 IN_PROGRESS.
 - Dedup: `getForAdmin` (mine) and `getAccount` (F-1203.2) were the same single-account admin read. Kept `getAccount`; removed `getForAdmin` from server/accounts.js, its db test in server/accounts.db.test.ts (getAccount is already covered there) and the stale stub in server/app.test.ts. `preview` in server/accountDeletion.js now calls `accountStore.getAccount({ userId, photoCap })` and uses `.account`; no behaviour change.
 - Checks (TEST_DATABASE_URL set, DB tests run): typecheck, format:check, test, build all exit 0.
+
+## Attempt 2
+
+Scope: only the two security 🟡 blockers (review.md "Blockers from review agents").
+
+### Files touched
+- `db/migrations/20261214130000_account_deletions.sql` — edited in place (not applied anywhere yet). Adds trigger `account_deletions_guard`: on insert rejects `scheduled_at < now() - 5 min` (DB clock, 23514); on update rejects any change of `user_id`, `requested_by`, `scheduled_at`, `purge_after` (23514). Rollback comment updated. Required because: security 🟡 1.
+- `server/accountDeletion.js` — `process()` re-reads the target before the Drive pass; if owner/admin_role it defers with code `protected` and never purges. Required because: security 🟡 2.
+- `server/account-deletion.js` — CLI passes `ownerSub` from `TUDO_OWNER_SUB` (via `toUserId`). Required because: security 🟡 2.
+- `server/accountDeletion.db.test.ts` — guard trigger test (past insert, frozen columns, other updates still allowed).
+- `server/accountDeletionRun.db.test.ts` — protection re-check test (admin_role set after scheduling; owner changed): deferred, nothing deleted.
+
+### Decision
+The guard is an insert-time DB-clock check, not a claim-query `purge_after <= now()` check, so the existing tests (fixed app clock, advanced past the deadline) stay unchanged and the guard is not weakened. Residual: the claim still compares against the app clock.
+
+### Checks
+typecheck exit 0; format:check clean; build exit 0; `pnpm test` (TEST_DATABASE_URL set, DB tests ran): first run 3399 passed, 1 failed (my new test used the same actor as `sched()`; fixed); re-run of `server/accountDeletion*` 3 files, 46 tests passed.
+
+### Out-of-plan files
+None. Follow-ups: none new.

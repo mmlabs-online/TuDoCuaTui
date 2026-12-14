@@ -278,6 +278,23 @@ export function createAccountDeletion({
       note(job.id, "run", "drive_not_configured");
       return "deferred";
     }
+    const target = await withAccountDeletion(pool, (c) => readDeletionTarget(c, userId), {
+      readOnly: true,
+    });
+    if (
+      target &&
+      protectedReason({
+        userId,
+        actorUserId: "",
+        origin: "admin",
+        ownerSub: ownerSub ?? null,
+        adminRole: target.adminRole,
+      })
+    ) {
+      await defer(job, false);
+      note(job.id, "run", "protected");
+      return "deferred";
+    }
     const drv = await drivePass(drive, userId);
     if (drv.failed > 0 && job.drive_failures + 1 < DRIVE_MAX_FAILED_RUNS) {
       await defer(job, true);

@@ -183,6 +183,36 @@ describe.skipIf(!dbAvailable)("account deletion: schedule, cancel, status (real 
   });
 
   describe("constraints", () => {
+    it("guard trigger: insert with scheduled_at in the past -> 23514; update of user_id, requested_by, scheduled_at or purge_after -> 23514", async () => {
+      expect(
+        await code(
+          admin.query(
+            "insert into account_deletions (user_id, requested_by, scheduled_at, purge_after) values ($1, $1, now() - interval '1 hour', now() + interval '167 hours')",
+            [OWNER_B],
+          ),
+        ),
+      ).toBe("23514");
+      await seedUser(admin, OWNER_B, 1);
+      await sched();
+      for (const set of [
+        "user_id = requested_by",
+        `requested_by = '${OWNER_B}'`,
+        "scheduled_at = scheduled_at - interval '8 days', purge_after = purge_after - interval '8 days'",
+      ]) {
+        expect(
+          await code(
+            admin.query(`update account_deletions set ${set} where user_id = $1`, [OWNER_B]),
+          ),
+          set,
+        ).toBe("23514");
+      }
+      expect(
+        await code(
+          admin.query("update account_deletions set attempts = 1 where user_id = $1", [OWNER_B]),
+        ),
+      ).toBeNull();
+    });
+
     it("insert with purge_after = scheduled_at + 1 day -> check violation; update of a cancelled or done row -> 0 rows", async () => {
       expect(
         await code(

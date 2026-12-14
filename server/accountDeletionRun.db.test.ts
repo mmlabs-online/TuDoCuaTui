@@ -192,6 +192,31 @@ describe.skipIf(!dbAvailable)("account deletion runner (real Postgres, Drive fak
     expect(new Date(j.lease_expires_at).getTime()).toBe(PURGE_AT + 15 * 60_000);
   });
 
+  it("re-checks protection at purge time: admin_role set during the grace, or A became the owner -> deferred protected, nothing deleted", async () => {
+    const { state: _s, counts: _c, ...before } = await snapshot();
+    const same = async () => {
+      const { state: _s2, counts: _c2, ...now } = await snapshot();
+      expect(now).toEqual(before);
+    };
+    await admin.query("update accounts set admin_role = true where user_id = $1", [A.userId]);
+    expect(await engine().runDue({})).toEqual({ done: 0, deferred: 1, failed: 0 });
+    await same();
+    await admin.query("update accounts set admin_role = false where user_id = $1", [A.userId]);
+    const owner = createAccountDeletion({
+      pool,
+      drive: fd.drive as never,
+      accountStore: store(),
+      ownerSub: A.userId,
+      photoCap: () => 500,
+      busy: () => 0,
+      now: () => clock,
+      log: (e) => logs.push(e),
+    });
+    expect(await owner.runDue({})).toEqual({ done: 0, deferred: 1, failed: 0 });
+    await same();
+    expect(logs.some((l) => l.code === "protected")).toBe(true);
+  });
+
   it("purge: every public table with a user_id column has 0 rows for A; no Drive file of A; folder kept; counts; one completed audit row", async () => {
     const bBefore = await rowCounts(admin, B.userId);
     expect(await engine().runDue({})).toEqual({ done: 1, deferred: 0, failed: 0 });

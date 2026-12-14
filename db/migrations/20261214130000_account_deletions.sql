@@ -10,6 +10,7 @@
 --   drop policy credit_grants_account_purge on credit_grants; drop policy credit_ops_account_purge on credit_ops;
 --   drop policy accounts_deletion_read on accounts; drop policy accounts_deletion_delete on accounts;
 --   alter table accounts drop column admin_role;
+--   drop trigger account_deletions_guard on account_deletions; drop function account_deletions_guard();
 --   drop table account_deletions;
 create table account_deletions (
   id bigint generated always as identity primary key,
@@ -45,6 +46,23 @@ create policy account_deletions_insert on account_deletions for insert
 create policy account_deletions_update on account_deletions for update
   using (current_setting('tudo.maintenance', true) = 'account-deletion' and state in ('scheduled', 'purging'))
   with check (current_setting('tudo.maintenance', true) = 'account-deletion');
+
+-- The 7-day grace is enforced by the database: identity columns are frozen, and a job cannot be created with a
+-- scheduled_at already in the past by the database clock (5 minutes of skew allowed; the app clock is injectable).
+create function account_deletions_guard() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.scheduled_at < now() - interval '5 minutes' then
+      raise exception 'scheduled_at is in the past' using errcode = '23514';
+    end if;
+  elsif new.user_id is distinct from old.user_id or new.requested_by is distinct from old.requested_by
+     or new.scheduled_at is distinct from old.scheduled_at or new.purge_after is distinct from old.purge_after then
+    raise exception 'account_deletions identity and deadline columns are immutable' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+create trigger account_deletions_guard before insert or update on account_deletions
+  for each row execute function account_deletions_guard();
 
 -- True when the account's latest /api/auth/me token carried tudocuatui:admin (an observation, Q1).
 alter table accounts add column admin_role boolean not null default false;
