@@ -258,3 +258,45 @@ export async function withAdminAudit(pool, fn) {
     fn,
   );
 }
+
+/**
+ * Read-write transaction for accounts.touch (F-1203.1): policies accounts_touch_*, sees only the caller's accounts row.
+ * Only server/accounts.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool @param {string} userId
+ * @param {(client: any) => Promise<T>} fn @returns {Promise<T>}
+ */
+export async function withAccountTouch(pool, userId, fn) {
+  if (typeof userId !== "string" || toUserId(userId) !== userId) {
+    throw new Error("userId required");
+  }
+  return inTx(
+    pool,
+    [
+      "select set_config('app.user_id', $1, true), set_config('tudo.maintenance', 'account-touch', true)",
+      userId,
+    ],
+    false,
+    fn,
+  );
+}
+
+/**
+ * Read-only transaction for the admin account list (F-1203.1): policies account_admin_read on accounts, items,
+ * item_photos, tryon_renders, credit_grants, credit_ops. Only server/accounts.js calls it; aggregate SQL only.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withAccountAdmin(pool, fn) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "account-admin",
+    ],
+    true,
+    fn,
+  );
+}

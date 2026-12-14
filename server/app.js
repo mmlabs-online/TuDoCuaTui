@@ -2,6 +2,7 @@
 // Request router: health, readiness, /api guard, static SPA. Injectable for tests.
 import { randomUUID } from "node:crypto";
 import { createAdminAuditLog } from "./ai/adminAudit.js";
+import { createAccountStore } from "./accounts.js";
 import { createAiConfig } from "./ai/aiConfig.js";
 import { createAppKeyStore } from "./ai/appKeys.js";
 import { createCharacterStore } from "./ai/characterStore.js";
@@ -31,6 +32,7 @@ import { serveStatic } from "./static.js";
  *   creditAdmin?: ReturnType<typeof import("./ai/creditAdmin.js").createCreditAdmin> | null,
  *   spendMeter?: import("./ai/spend.js").SpendMeter | null,
  *   adminAudit?: ReturnType<typeof import("./ai/adminAudit.js").createAdminAuditLog> | null,
+ *   accountStore?: ReturnType<typeof import("./accounts.js").createAccountStore> | null,
  *   characterStore?: ReturnType<typeof import("./ai/characterStore.js").createCharacterStore> | null,
  *   drive?: ReturnType<typeof import("./drive.js").createDriveClient> | null,
  *   auth: import("./auth.js").Auth,
@@ -56,6 +58,7 @@ export function createApp({
   creditAdmin = pool ? createCreditAdmin(pool, { now }) : null,
   spendMeter = pool ? createSpendMeter(pool, { now }) : null,
   adminAudit = pool ? createAdminAuditLog(pool) : null,
+  accountStore = pool ? createAccountStore(pool, { now }) : null,
   characterStore = pool ? createCharacterStore(pool) : null,
   ownerSub = null,
   bodyTimeouts = BODY_TIMEOUTS,
@@ -169,6 +172,7 @@ export function createApp({
           creditAdmin,
           spendMeter,
           adminAudit,
+          accounts: accountStore,
           characters: characterStore,
           characterSlots,
           ai: aiContext,
