@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | PLANNING |
+| State | BLOCKED |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -15,7 +15,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T07:24:27Z |
+| Claimed by | — |
 | PR | — |
 
 ## Report
@@ -83,8 +83,15 @@ Screenshot (described, not committed):
 - Test level: unit (Vitest). No live render in CI.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) (M-81)
 - 2026-12-14: Ming says the bag is also drawn wrong. Under D59(2)/OQ-20 the bag is never sent, so the drawn bag is invented. This ticket stops the model from adding it. Drawing the real tote would change D59 (accessories in renders, the 4-photo cap), so it needs a decision.
 - 2026-12-14: Ming chose "Vẽ mọi phụ kiện" (D64). Handled in T-040, after this bug.
 
 ## Handoff
 - 2026-12-14 — claude — recorded; record PR https://github.com/mmlabs-online/TuDoCuaTui/pull/167
+
+### 2026-12-14 — claude — BLOCKED
+- Agent calls: 1 (planner×1 default; tokens not reported in hand-back; no consult: Areas data, security have no consult row)
+- Done: plan.md written, Status READY (category per garment instead of slot, per-image labels, ignore/add-nothing base prompt, `RENDER_STYLE_VERSION` 2; regression test first).
+- In progress / next: Ming approves plan.md and confirms A1–A7 (M-81), then `/run BUG-019` resumes at IMPLEMENT.
+- Gotchas: the longest prompt is about 930 bytes against the 1,000-token text ceiling; T-040's extra accessory line will need the ceiling raised (D64); board on `main` not updated.
