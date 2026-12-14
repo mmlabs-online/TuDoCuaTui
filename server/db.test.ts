@@ -3,6 +3,8 @@ import pg from "pg";
 import { describe, expect, it } from "vitest";
 import {
   createPool,
+  withAccountAdmin,
+  withAccountTouch,
   withAdminAudit,
   withAiConfig,
   withAiConfigAdmin,
@@ -324,6 +326,41 @@ describe("withAdminAudit", () => {
       {
         sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
         params: ["admin-audit"],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+  });
+});
+
+describe("withAccountTouch / withAccountAdmin", () => {
+  it("withAccountTouch: begin, sets app.user_id and tudo.maintenance 'account-touch', commit", async () => {
+    const { pool, calls } = fakeClientPool();
+    const id = "11111111-1111-4111-8111-111111111111";
+    await withAccountTouch(pool, id, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin", params: undefined },
+      {
+        sql: "select set_config('app.user_id', $1, true), set_config('tudo.maintenance', 'account-touch', true)",
+        params: [id],
+      },
+    ]);
+    expect(calls.at(-1)?.sql).toBe("commit");
+  });
+
+  it("withAccountTouch rejects a non-uuid user id before connecting", async () => {
+    const { pool, calls } = fakeClientPool();
+    await expect(withAccountTouch(pool, "nope", async () => {})).rejects.toThrow("userId required");
+    expect(calls).toEqual([]);
+  });
+
+  it("withAccountAdmin: begin read only, tudo.maintenance 'account-admin', app.user_id blank", async () => {
+    const { pool, calls } = fakeClientPool();
+    await withAccountAdmin(pool, async () => {});
+    expect(calls.slice(0, 2)).toEqual([
+      { sql: "begin read only", params: undefined },
+      {
+        sql: "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+        params: ["account-admin"],
       },
     ]);
     expect(calls.at(-1)?.sql).toBe("commit");
