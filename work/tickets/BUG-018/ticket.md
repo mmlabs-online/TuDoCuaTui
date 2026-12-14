@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | PLANNING |
+| State | BLOCKED |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -15,7 +15,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T06:42:30Z |
+| Claimed by | — |
 | PR | — |
 
 ## Report
@@ -67,6 +67,13 @@ Ming, 2026-12-14: "Phần AI suggest đang bị lặp đi lặp lại item quá 
 - Test level: unit (Vitest). No live model call; the trigger part stays *suspected*.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) (M-80)
 
 ## Handoff
 - 2026-12-14 — claude — recorded; record PR https://github.com/mmlabs-online/TuDoCuaTui/pull/167
+
+### 2026-12-14 — claude — BLOCKED
+- Agent calls: 2 (frontend-developer×1 default 36k; planner×1 default 76k; in/out split not reported)
+- Done: frontend consult saved; plan.md written, Status READY (server + prompt + cache v3 + rule-path `pick` + client `toAiOutfits` dedupe; regression tests first).
+- In progress / next: Ming approves plan.md and confirms A1–A7 (M-80), then `/run BUG-018` resumes at IMPLEMENT.
+- Gotchas: spend ceiling test is exact (`toBe(needed)`), so the prompt change may move 26,000; `SUGGEST_CACHE_VERSION` also names a constant in `server/migrator.js` (do not touch); board on `main` not updated (session pushes only to its own branch).
