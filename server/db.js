@@ -47,6 +47,7 @@ export const ADMIN_AUDIT_WRITERS = Object.freeze([
   "credit-admin",
   "character-admin",
   "ai-config-admin",
+  "account-deletion",
 ]);
 
 const inTransaction = new AsyncLocalStorage();
@@ -297,6 +298,50 @@ export async function withAccountAdmin(pool, fn) {
       "account-admin",
     ],
     true,
+    fn,
+  );
+}
+
+/**
+ * Transaction for account deletion jobs (F-1204.1): policies account_deletions_*, accounts_deletion_read and
+ * admin_audit_insert, with no pinned user (app.user_id = ''). Only server/accountDeletion.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool
+ * @param {(client: any) => Promise<T>} fn
+ * @param {{ readOnly?: boolean }} [opts]
+ * @returns {Promise<T>}
+ */
+export async function withAccountDeletion(pool, fn, { readOnly = false } = {}) {
+  return inTx(
+    pool,
+    [
+      "select set_config('tudo.maintenance', $1, true), set_config('app.user_id', '', true)",
+      "account-deletion",
+    ],
+    readOnly,
+    fn,
+  );
+}
+
+/**
+ * Read-write purge transaction for one user (F-1204.1): the only context that pins a user AND sets a maintenance
+ * value, so owner_only and the purge DELETE policies (accounts, credit_grants, credit_ops) match that user only.
+ * Only server/accountDeletion.js calls it.
+ * @template T
+ * @param {{ connect?(): Promise<any> }} pool @param {string} userId
+ * @param {(client: any) => Promise<T>} fn @returns {Promise<T>}
+ */
+export async function withAccountPurge(pool, userId, fn) {
+  if (typeof userId !== "string" || toUserId(userId) !== userId) {
+    throw new Error("userId required");
+  }
+  return inTx(
+    pool,
+    [
+      "select set_config('app.user_id', $1, true), set_config('tudo.maintenance', 'account-deletion', true)",
+      userId,
+    ],
+    false,
     fn,
   );
 }
