@@ -11,8 +11,8 @@
 | Needs Ming | M-83 (after merge, before deploy) |
 | Attempts | 1 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T10:43:21Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/170 |
 
 ## Goal
 Users want to see the bag, scarf or other accessory of an outfit on the character. Today accessories are left out and shown as "Không hiển thị". Draw them from their own photo, as D64 now allows.
@@ -61,3 +61,9 @@ Waiting for Ming: plan approval (High tier) (M-82)
 - Done: frontend consult saved (no client change needed); plan.md READY. The plan found two limits the ticket missed: the DB check `tryon_renders.photo_ids` 1–4 (new migration) and `checkRenderMeta` max 4.
 - In progress / next: Ming approves plan.md and confirms A1–A8 (M-82), then `/run T-040` resumes at IMPLEMENT.
 - Gotchas: 6 input images for the render model not confirmed in the repo (A3, Ming check before release); the new migration needs Ming's apply step before deploy; board on `main` not updated.
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 3 (implementer×1 default 75k; reviewer×1 default 66k; security-ai-generated-code-auditor×1 default 61k; in/out split not reported)
+- Done: accessory category + label, new base prompt, 5 garments, migration widening photo_ids to 1..5, ceilings 12,000/1,500, style version 3; review PASS attempt 1 (3524/3525 with DB, the 1 is the known TryOnPanel flake); security PASS; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/170.
+- In progress / next: Ming merges; M-83 (confirm 6 images, apply migration before deploy, redraw the BUG-019 outfit, check cost).
+- Gotchas: deploying before the migration makes 5-photo renders fail before any provider spend; board on `main` not updated.
