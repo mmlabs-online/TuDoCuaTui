@@ -12,7 +12,7 @@
 | Attempts | 0 |
 | Created | 2026-12-14 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/159 |
 
 ## Goal
 Admins open the admin console as a full page at `/admin` instead of a modal, so it can be bookmarked, opened in its
