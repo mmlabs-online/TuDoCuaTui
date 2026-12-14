@@ -301,6 +301,7 @@ function App({
             items={items}
             weather={weatherClient}
             ai={{ credits: aiCredits, outfits: aiOutfits, render: aiRender }}
+            wear={wardrobe.wear}
             onClose={() => setOutfitsOpen(false)}
             onOpenItem={(item) => {
               setOutfitsOpen(false);

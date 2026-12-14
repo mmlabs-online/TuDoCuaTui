@@ -104,7 +104,9 @@ describe("TRYON_COPY", () => {
   });
 
   it("cost labels and the not-shown line", () => {
-    expect(TRYON_COPY.withCost(13)).toBe("Xem trên nhân vật · 13 credit");
+    expect(TRYON_COPY.withCost(13)).toBe("Vẽ lên nhân vật · 13 credit");
+    expect(TRYON_COPY.open).toBe("Vẽ lên nhân vật");
+    expect(OUTFITS_COPY.details.open).toBe("Xem chi tiết");
     expect(TRYON_COPY.notice.accept(13)).toBe("Đồng ý và vẽ · 13 credit");
     expect(TRYON_COPY.redraw.label(13)).toBe("Vẽ lại · 13 credit");
     expect(TRYON_COPY.cached).toBe("Ảnh đã vẽ trước đó · 0 credit");

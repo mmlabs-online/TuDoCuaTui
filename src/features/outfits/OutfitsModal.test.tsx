@@ -54,10 +54,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Filters start folded into a summary once there are outfits; most tests work with them open. */
+const openFilters = () => {
+  const edit = screen.queryByRole("button", { name: OUTFITS_COPY.filters.edit });
+  if (edit) fireEvent.click(edit);
+};
+const withFilters = <T,>(view: T): T => {
+  openFilters();
+  return view;
+};
 const shown = () =>
   [...document.querySelectorAll(".outfit-name")].map((e) => e.textContent).join("|");
 const renderModal = (items: Item[], onOpenItem = vi.fn(), onClose = vi.fn()) =>
-  render(<OutfitsModal items={items} onClose={onClose} onOpenItem={onOpenItem} />);
+  withFilters(render(<OutfitsModal items={items} onClose={onClose} onOpenItem={onOpenItem} />));
 
 test("shows 3 outfits", () => {
   renderModal([...dresses(6), mk("Giày/dép")]);
@@ -120,7 +129,9 @@ const client = (impl: () => Promise<Weather>) => {
   return { today, client: { today } as WeatherClient };
 };
 const renderW = (items: Item[], weather?: WeatherClient) =>
-  render(<OutfitsModal items={items} onClose={vi.fn()} onOpenItem={vi.fn()} weather={weather} />);
+  withFilters(
+    render(<OutfitsModal items={items} onClose={vi.fn()} onOpenItem={vi.fn()} weather={weather} />),
+  );
 const settle = () => act(async () => {});
 
 test("no weather prop: picker hidden", () => {
@@ -223,8 +234,16 @@ const aiProps = (get: () => Promise<CreditView> = async () => viewReady) => ({
 });
 type AiP = ReturnType<typeof aiProps>;
 const renderAi = (items: Item[], ai: AiP | undefined, weather?: WeatherClient) =>
-  render(
-    <OutfitsModal items={items} onClose={vi.fn()} onOpenItem={vi.fn()} weather={weather} ai={ai} />,
+  withFilters(
+    render(
+      <OutfitsModal
+        items={items}
+        onClose={vi.fn()}
+        onOpenItem={vi.fn()}
+        weather={weather}
+        ai={ai}
+      />,
+    ),
   );
 const sw = () =>
   screen.getByRole("switch", { name: new RegExp(OUTFITS_COPY.ai.toggle) }) as HTMLInputElement;
@@ -1047,7 +1066,9 @@ const withRender = (r: ReturnType<typeof fakeRender>) => {
   ai.outfits.suggest.mockImplementation(async () => three(aiItems()));
   return { ...ai, render: r };
 };
-const toggles = () => screen.queryAllByRole("button", { name: TRYON_COPY.open });
+/** "Xem chi tiết": expands a card (free); the render panel lives in the expanded card. */
+const toggles = () => screen.queryAllByRole("button", { name: OUTFITS_COPY.details.open });
+const panels = () => document.querySelectorAll(".outfit-render");
 const stubUrls = () => {
   Object.defineProperty(URL, "createObjectURL", {
     value: vi.fn(() => "blob:x"),
@@ -1076,13 +1097,22 @@ test("try-on: a panel on every rule-based card and every AI card; none without a
   renderAi(items, ai);
   await settle();
   expect(toggles()).toHaveLength(3);
+  expect(panels()).toHaveLength(0);
+  for (const b of toggles()) fireEvent.click(b);
+  await settle();
+  expect(panels()).toHaveLength(3);
   await turnOn();
   expect(hasChip()).toBe(3);
-  expect(toggles()).toHaveLength(3);
+  for (const b of toggles()) fireEvent.click(b);
+  await settle();
+  expect(panels()).toHaveLength(3);
   cleanup();
   renderAi(items, aiProps());
   await settle();
-  expect(toggles()).toHaveLength(0);
+  for (const b of toggles()) fireEvent.click(b);
+  await settle();
+  expect(document.querySelectorAll(".outfit-card--open")).toHaveLength(3);
+  expect(panels()).toHaveLength(0);
 });
 
 test("try-on: opening a panel runs one lookup with that card's item ids and no render", async () => {
@@ -1150,7 +1180,12 @@ test("try-on: no ready character shows a note and disables the toggles; a failur
   renderAi(aiItems(), withRender(none));
   await settle();
   expect(screen.getByText(TRYON_COPY.picker.none)).toBeTruthy();
-  expect(toggles().every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+  fireEvent.click(toggles()[0]);
+  await settle();
+  expect(none.lookup).not.toHaveBeenCalled();
+  expect(
+    (screen.getByRole("button", { name: TRYON_COPY.open }) as HTMLButtonElement).disabled,
+  ).toBe(true);
   cleanup();
   const bad = fakeRender();
   bad.characters.mockRejectedValueOnce(new AiSettingsError(500, "internal"));
@@ -1322,4 +1357,160 @@ test("rule cards: color chip on matching outfits; no-match note when none matche
   expect(screen.getByText(OUTFITS_COPY.colors.noMatch)).toBeTruthy();
   pickColor(OUTFITS_COPY.colors.any);
   expect(screen.queryByText(OUTFITS_COPY.colors.noMatch)).toBeNull();
+});
+
+// ---- UX review: commit to an outfit, separate free/paid, balance, folded filters, sticky footer ----
+const wearFn = (impl?: (item: Item, delta: 1 | -1) => Promise<boolean>) =>
+  vi.fn(async (item: Item, delta: 1 | -1) => ({
+    wearCount: 1,
+    lastWorn: "2026-07-15",
+    already: impl ? await impl(item, delta) : false,
+  }));
+const firstCard = () => document.querySelector(".outfit-card") as HTMLElement;
+const inCard = (card: HTMLElement, name: string | RegExp) =>
+  [...card.querySelectorAll("button")].find((b) =>
+    typeof name === "string" ? b.textContent === name : name.test(b.textContent ?? ""),
+  ) as HTMLButtonElement | undefined;
+
+test("Mặc bộ này hôm nay: one +1 wear per piece of that outfit, a confirmation, then undo sends -1 for each", async () => {
+  const items = [...dresses(3), mk("Giày/dép")];
+  const wear = wearFn();
+  render(<OutfitsModal items={items} onClose={vi.fn()} onOpenItem={vi.fn()} wear={wear} />);
+  const card = firstCard();
+  const pieceCount = card.querySelectorAll(".outfit-piece").length;
+  fireEvent.click(inCard(card, OUTFITS_COPY.wear.action)!);
+  await settle();
+  expect(wear).toHaveBeenCalledTimes(pieceCount);
+  expect(wear.mock.calls.every(([, d]) => d === 1)).toBe(true);
+  expect(card.querySelector('[role="status"]')?.textContent).toBe(
+    OUTFITS_COPY.wear.recorded(pieceCount),
+  );
+  expect(inCard(card, OUTFITS_COPY.wear.done)?.disabled).toBe(true);
+  fireEvent.click(inCard(card, OUTFITS_COPY.wear.undo)!);
+  await settle();
+  expect(wear).toHaveBeenCalledTimes(pieceCount * 2);
+  expect(wear.mock.calls.slice(pieceCount).every(([, d]) => d === -1)).toBe(true);
+  expect(card.querySelector('[role="status"]')?.textContent).toBe(OUTFITS_COPY.wear.undone);
+  expect(inCard(card, OUTFITS_COPY.wear.action)?.disabled).toBe(false);
+});
+
+test("Mặc bộ này hôm nay: pieces already worn today are not undone", async () => {
+  const items = [mk("Áo", { name: "Áo A" }), mk("Quần/váy", { name: "Quần B" })];
+  const wear = wearFn(async (item) => item.name === "Áo A");
+  render(<OutfitsModal items={items} onClose={vi.fn()} onOpenItem={vi.fn()} wear={wear} />);
+  const card = firstCard();
+  fireEvent.click(inCard(card, OUTFITS_COPY.wear.action)!);
+  await settle();
+  expect(card.querySelector('[role="status"]')?.textContent).toBe(
+    `${OUTFITS_COPY.wear.recorded(1)} ${OUTFITS_COPY.wear.already(1)}`,
+  );
+  fireEvent.click(inCard(card, OUTFITS_COPY.wear.undo)!);
+  await settle();
+  const undone = wear.mock.calls.filter(([, d]) => d === -1).map(([i]) => i.name);
+  expect(undone).toEqual(["Quần B"]);
+});
+
+test("Mặc bộ này hôm nay: a failure shows the error and offers no undo when nothing was recorded", async () => {
+  const wear = vi.fn(async () => {
+    throw new Error("Mất kết nối");
+  });
+  render(<OutfitsModal items={dresses(1)} onClose={vi.fn()} onOpenItem={vi.fn()} wear={wear} />);
+  const card = firstCard();
+  fireEvent.click(inCard(card, OUTFITS_COPY.wear.action)!);
+  await settle();
+  expect(card.querySelector('[role="status"]')?.textContent).toBe(
+    OUTFITS_COPY.wear.failed("Mất kết nối"),
+  );
+  expect(inCard(card, OUTFITS_COPY.wear.undo)).toBeUndefined();
+});
+
+test("no wear prop: no Mặc bộ này hôm nay button", () => {
+  render(<OutfitsModal items={dresses(3)} onClose={vi.fn()} onOpenItem={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: OUTFITS_COPY.wear.action })).toBeNull();
+});
+
+test("Xem chi tiết only expands the card (free): full names, category and colours; Thu gọn folds it", () => {
+  const long = "Đầm lụa xoè dáng dài màu xanh ngọc có thắt lưng";
+  render(
+    <OutfitsModal
+      items={[mk("Đầm", { name: long, colors: ["Xanh lá"] })]}
+      onClose={vi.fn()}
+      onOpenItem={vi.fn()}
+    />,
+  );
+  const expand = screen.getByRole("button", { name: OUTFITS_COPY.details.open });
+  expect(expand.getAttribute("aria-expanded")).toBe("false");
+  expect(expand.textContent).not.toMatch(/credit/);
+  fireEvent.click(expand);
+  expect(document.querySelector(".outfit-piece-name")?.textContent).toBe(long);
+  expect(screen.getByText("Đầm · Xanh lá")).toBeTruthy();
+  const collapse = screen.getByRole("button", { name: OUTFITS_COPY.details.close });
+  expect(collapse.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(collapse);
+  expect(document.querySelector(".outfit-piece-list")).toBeNull();
+});
+
+test("filters fold into a one-line summary while there are outfits; Sửa bộ lọc opens them, Xong folds them", () => {
+  localStorage.setItem(WEATHER_PLACE_KEY, "ho-chi-minh");
+  const { client: c } = client(() => new Promise<Weather>(() => {}));
+  render(<OutfitsModal items={dresses(3)} onClose={vi.fn()} onOpenItem={vi.fn()} weather={c} />);
+  expect(screen.queryByRole("radio")).toBeNull();
+  const summary = document.querySelector(".outfit-filter-summary")!;
+  expect(summary.textContent).toContain("Mọi dịp · Tự do · TP. Hồ Chí Minh");
+  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.filters.edit }));
+  fireEvent.click(screen.getByRole("radio", { name: OCCASION_LABELS[OCCASION_IDS[0]] }));
+  // Still open after a change (and while the weather loads): only Xong folds it.
+  expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: OUTFITS_COPY.filters.done }));
+  expect(document.querySelector(".outfit-filter-summary")!.textContent).toContain(
+    `${OCCASION_LABELS[OCCASION_IDS[0]]} · Tự do`,
+  );
+});
+
+test("filters stay open when there is nothing to show", () => {
+  render(<OutfitsModal items={[mk("Áo")]} onClose={vi.fn()} onOpenItem={vi.fn()} />);
+  expect(document.querySelector(".outfit-filter-summary")).toBeNull();
+  expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
+});
+
+test("credit balance in the header, refreshed after a paid suggest", async () => {
+  const items = aiItems();
+  let total = 10;
+  const ai = aiProps(async () => viewOf({}, total));
+  ai.outfits.suggest.mockImplementation(async () => {
+    total = 9;
+    return three(items);
+  });
+  renderAi(items, ai);
+  await settle();
+  const balance = () => document.querySelector(".modal-header .outfit-balance")?.textContent;
+  expect(balance()).toBe(OUTFITS_COPY.credits.balance(10));
+  await turnOn();
+  await settle();
+  expect(balance()).toBe(OUTFITS_COPY.credits.balance(9));
+});
+
+test("Đổi gợi ý sits in the sticky modal footer, outside the scrolling list", () => {
+  render(<OutfitsModal items={dresses(6)} onClose={vi.fn()} onOpenItem={vi.fn()} />);
+  const btn = screen.getByRole("button", { name: OUTFITS_COPY.shuffle });
+  expect(btn.closest(".modal-footer")).toBeTruthy();
+  expect(btn.closest(".outfit-body")).toBeNull();
+});
+
+test("AI on without enough credit: the footer says Đổi gợi ý is the free rule shuffle", async () => {
+  const items = aiItems();
+  let total = 1;
+  const ai = aiProps(async () => viewOf({}, total));
+  ai.outfits.suggest.mockImplementation(async () => {
+    total = 0;
+    return three(items);
+  });
+  renderAi(items, ai);
+  await settle();
+  await turnOn();
+  await settle();
+  expect(screen.getByText(OUTFITS_COPY.credits.shortForAi)).toBeTruthy();
+  expect(screen.getByRole("button", { name: OUTFITS_COPY.shuffle }).textContent).toBe(
+    OUTFITS_COPY.shuffle,
+  );
 });

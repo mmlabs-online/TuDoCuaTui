@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { Btn } from "@/components/Btn";
 import type { AiRenderClient } from "@/data/aiRender";
 import type { AiLoad } from "@/features/items/aiFill";
@@ -40,6 +40,13 @@ export function TryOnPanel({
   );
   const t = useTryOn({ client, selection, load, onSpent, onBusy });
   const { state, availability, redrawAvailability, image } = t;
+  // The panel is shown only on an expanded card ("Xem chi tiết", free): it checks the cost at once (a free read,
+  // never a render), and again once a character becomes available.
+  const idle = state.kind === "idle";
+  useEffect(() => {
+    if (idle && selection) t.open();
+    // Deps exclude `t`: its open() is rebuilt every render and reads the latest selection itself.
+  }, [idle, selection]);
 
   const names = (list: string[]) =>
     list.flatMap((id) => {
@@ -121,7 +128,7 @@ export function TryOnPanel({
       if (availability?.kind === "ready") {
         body = (
           <>
-            <Btn kind="primary" onClick={t.tapRender}>
+            <Btn kind="secondary" onClick={t.tapRender}>
               {COPY.withCost(availability.cost)}
             </Btn>
             {notShown(state.lookup.notShown)}
@@ -130,7 +137,7 @@ export function TryOnPanel({
       } else if (availability?.kind === "free") {
         body = (
           <Btn kind="secondary" onClick={t.tapRender}>
-            {COPY.open}
+            {COPY.viewSaved}
           </Btn>
         );
       } else if (availability?.kind === "load_error") {
@@ -212,10 +219,26 @@ export function TryOnPanel({
           )}
           {state.stale && <p className="outfit-render-note">{COPY.stale}</p>}
           {notShown(state.notShown)}
-          {redrawAvailability?.kind === "ready" && (
+          {redrawAvailability?.kind === "ready" ? (
             <Btn kind="secondary" onClick={t.tapRedraw}>
               {COPY.redraw.label(redrawAvailability.cost)}
             </Btn>
+          ) : (
+            // Too few credits for a redraw: show it off, with why. When the feature is off it stays hidden.
+            (redrawAvailability?.kind === "out_of_credit" ||
+              redrawAvailability?.kind === "welcome_pending") && (
+              <>
+                <Btn kind="secondary" disabled>
+                  {COPY.redraw.label(load.state === "loaded" ? load.view.costs.outfit_render : 0)}
+                </Btn>
+                <p className="outfit-render-note" role="alert">
+                  {blockedNote(
+                    redrawAvailability.kind,
+                    load.state === "loaded" ? load.view.costs.outfit_render : null,
+                  )}
+                </p>
+              </>
+            )
           )}
         </>
       );
@@ -248,18 +271,14 @@ export function TryOnPanel({
       break;
   }
 
-  return (
-    <div className="outfit-render">
-      {state.kind === "idle" ? (
-        <Btn kind="secondary" aria-expanded={false} disabled={!selection} onClick={t.open}>
-          {COPY.open}
-        </Btn>
-      ) : (
-        <button className="text-btn" aria-expanded={true} onClick={t.close}>
-          {COPY.collapse}
-        </button>
-      )}
-      {body}
-    </div>
-  );
+  if (state.kind === "idle") {
+    // No character to draw on yet (the modal explains why): the paid action is visible but off.
+    body = (
+      <Btn kind="secondary" disabled>
+        {COPY.open}
+      </Btn>
+    );
+  }
+
+  return <div className="outfit-render">{body}</div>;
 }
