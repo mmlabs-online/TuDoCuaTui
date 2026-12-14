@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -15,7 +15,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-14T06:48:41Z |
 | PR | — |
 
 ## Report
@@ -68,6 +68,7 @@ Ming, 2026-12-14: "Phần AI suggest đang bị lặp đi lặp lại item quá 
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier) (M-80)
+- Plan approved (2026-12-14): Ming "duyệt plan BUG-018"; defaults A1–A7 accepted.
 
 ## Handoff
 - 2026-12-14 — claude — recorded; record PR https://github.com/mmlabs-online/TuDoCuaTui/pull/167
