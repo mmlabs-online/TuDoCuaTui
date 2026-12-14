@@ -6,7 +6,7 @@
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
-| Gate | none |
+| Gate | plan-approval |
 | Depends on | F-1203.1 |
 | Needs Ming | — |
 | Attempts | 0 |
