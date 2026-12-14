@@ -1,0 +1,49 @@
+# T-038: Accept only known colour ids when saving an item
+
+| Field | Value |
+|---|---|
+| State | BACKLOG |
+| Priority | P2 |
+| Size | S |
+| Areas | data, security |
+| Gate | plan-approval |
+| Depends on | — |
+| Needs Ming | — |
+| Attempts | 0 |
+| Created | 2026-12-14 |
+| Claimed by | — |
+| PR | — |
+
+## Goal
+Item writes accept any string up to 50 characters in `colors`. Outfit suggestions, the colour picker and the style rules rely on the fixed colour id list, so an unknown value is silently ignored or lost. The API should reject unknown colour ids, as it already does for other fixed lists.
+
+## Scope reference
+R6 (labels ↔ DB ids only through `src/data/mappers.ts` / `src/constants/`), `docs/data-model.md` (item colours), D62(2) and (7). This is a follow-up from the F-712.3 review.
+
+## Scope
+- `server/validate.js`: `colors` must contain only ids from the server's colour list (`COLOR_IDS`, matching `COLOR_TO_DB`). Anything else gets a 400 `invalidValue` with the field name.
+- A parity test that the server list equals the client's `COLOR_TO_DB` ids.
+- Check whether stored items hold values outside the list. If they do, the plan says how reads handle them (no data rewrite in this ticket).
+
+## Out of scope
+- A migration or a CHECK constraint (would need Ming's step; a later ticket if wanted).
+- Rewriting existing rows.
+
+## Acceptance criteria
+- [ ] Create and update with a known colour id succeed as before.
+- [ ] An unknown id, a Vietnamese label, or wrong case gets a 400 with field `colors`, and nothing is written.
+- [ ] Server and client colour lists are proven equal by a test.
+- [ ] Existing items with unknown values still load; editing them shows what the plan specifies.
+- [ ] Checks green, including the DB tests.
+
+## Technical notes
+- Files: `server/validate.js` (around line 159, `stringArray(b.colors, "colors", 50, null)`), `server/validate.test.ts`, the server colour list used by `server/ai/outfitSuggest.js`, `src/data/mappers.ts`.
+- Risk: bulk photo import and the AI photo fill also write colours. Check that they only produce known ids.
+
+## Test plan
+- Unit: validation table (known, unknown, label, case, duplicate, empty).
+- DB: item create/update through the API with a bad colour → 400 and no row change.
+
+## Notes / answers from Ming
+
+## Handoff

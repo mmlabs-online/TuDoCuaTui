@@ -157,6 +157,11 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-712.1 | Style-first outfit suggestions (drop wear signals, styling rules, rule check) | BACKLOG | P1 | M | data, security | — | plan-approval | 0 | 2026-12-13 |
 | F-712.2 | Suggestion provider switch (Claude Sonnet 5.5 / Gemini 3.8 Flash) with fallback | BACKLOG | P1 | M | architecture, security, data | F-712.1 | plan-approval | 0 | 2026-12-13 |
 | F-712.3 | Dominant colour picker for outfit suggestions | BACKLOG | P1 | M | ui, ux, data, security | F-712.2 | plan-approval | 0 | 2026-12-13 |
+| T-039 | Gate Claude outfit suggestions behind a readiness env var | BACKLOG | P1 | S | architecture, security | — | plan-approval | 0 | 2026-12-14 |
+| T-035 | Make the black colour swatch visible in dark mode | BACKLOG | P3 | XS | ui | F-712.3 | none | 0 | 2026-12-14 |
+| T-036 | Migrator rejects two migration files with the same version | BACKLOG | P2 | S | db, security | — | plan-approval | 0 | 2026-12-14 |
+| T-037 | Map Claude 400 and 529 to their own error codes | BACKLOG | P2 | S | architecture, security | — | plan-approval | 0 | 2026-12-14 |
+| T-038 | Accept only known colour ids when saving an item | BACKLOG | P2 | S | data, security | — | plan-approval | 0 | 2026-12-14 |
 | F-1200 | Admin role from mmlabs Identity | MERGED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 | F-1202 | Admin audit log | MERGED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
 | F-1202.2 | Admin audit screen | MERGED | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
