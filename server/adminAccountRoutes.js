@@ -2,6 +2,7 @@
 // GET /api/admin/accounts (F-1203.1): the admin account list, keyset paged. Admin or owner (D60).
 // The context has no Drive client: reading the list makes no Drive call. Logs carry the fixed event and a code only.
 import { decodeCursor } from "./accounts.js";
+import { toUserId } from "./user.js";
 import { sendError, sendJson } from "./http.js";
 import { canAdmin } from "./me.js";
 
@@ -70,6 +71,63 @@ export async function handleAdminAccounts(
     const page = await accounts.listForAdmin({ ...parsed.value, photoCap });
     note("ok");
     return sendJson(res, 200, page);
+  } catch {
+    note("db_unavailable");
+    return sendError(res, 503, "db_unavailable");
+  }
+}
+
+/**
+ * GET /api/admin/accounts/:userId (F-1203.2): one account with its grant history. No Drive client in the context.
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ * @param {{
+ *   query: string,
+ *   targetId: string,
+ *   userId: string,
+ *   ownerSub: string | null,
+ *   isAdmin?: boolean,
+ *   accounts: ReturnType<typeof import("./accounts.js").createAccountStore> | null,
+ *   photoCap: (userId: string) => number | null,
+ *   id: string,
+ *   log: (entry: Record<string, unknown>) => void,
+ * }} ctx
+ */
+export async function handleAdminAccountDetail(
+  req,
+  res,
+  { query, targetId, userId, ownerSub, isAdmin, accounts, photoCap, id, log },
+) {
+  /** @param {string} code */
+  const note = (code) => log({ event: "admin_accounts", id, action: "detail", code });
+  if (!canAdmin(userId, ownerSub, isAdmin)) {
+    note("forbidden");
+    return sendError(res, 403, "forbidden");
+  }
+  if (req.method !== "GET") {
+    return sendError(res, 405, "method_not_allowed", {}, { Allow: "GET" });
+  }
+  if (!accounts) {
+    note("db_unavailable");
+    return sendError(res, 503, "db_unavailable");
+  }
+  const target = toUserId(targetId);
+  if (!target || target !== targetId) {
+    note("invalid_input");
+    return sendError(res, 400, "invalid_input", { field: "userId", reason: "invalid" });
+  }
+  for (const k of new URLSearchParams(query).keys()) {
+    note("invalid_input");
+    return sendError(res, 400, "invalid_input", { field: k, reason: "unknown" });
+  }
+  try {
+    const detail = await accounts.getAccount({ userId: target, photoCap });
+    if (!detail) {
+      note("not_found");
+      return sendError(res, 404, "not_found");
+    }
+    note("ok");
+    return sendJson(res, 200, detail);
   } catch {
     note("db_unavailable");
     return sendError(res, 503, "db_unavailable");

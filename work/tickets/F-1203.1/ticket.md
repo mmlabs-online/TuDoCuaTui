@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | M |
 | Areas | security, db, architecture, data |
@@ -57,3 +57,6 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: accounts table + admin account list API, PR #160. Reviewer PASS attempt 1; security no 🔴.
 - In progress / next: CI, then agent merge (D19 "merge các PR đã sẵn sàng"); M-78 after merge.
 - Gotchas: F-1203.2 / F-1204 must use accounts.js functions, never open the account-admin context elsewhere.
+
+### 2026-12-14 — claude — MERGED
+- Merged #160 by agent (squash dbf52c1) under workspace D19 ("merge các PR đã sẵn sàng"): DONE, PASS, no 🔴, CI green, not draft, no conflict.

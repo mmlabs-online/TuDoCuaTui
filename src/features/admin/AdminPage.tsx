@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { AiAdminClient } from "@/data/aiAdmin";
 import { ADMIN_COPY as COPY } from "./copy";
+import { AccountsSection } from "./AccountsSection";
 import { AuditSection } from "./AuditSection";
 import { AiConfigSection } from "./AiConfigSection";
 import { CharactersSection } from "./CharactersSection";
@@ -44,6 +45,10 @@ export function AdminPage({
         <SpendSection client={client} />
         <AiConfigSection client={client} />
         <PendingSection
+          client={client}
+          onAddCredits={(userId) => setPrefill((p) => ({ userId, nonce: (p?.nonce ?? 0) + 1 }))}
+        />
+        <AccountsSection
           client={client}
           onAddCredits={(userId) => setPrefill((p) => ({ userId, nonce: (p?.nonce ?? 0) + 1 }))}
         />
