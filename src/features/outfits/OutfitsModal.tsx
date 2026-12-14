@@ -320,7 +320,7 @@ export function OutfitsModal({
       : undefined;
 
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={onClose} className="modal-outfits">
       <div className="modal-header">
         <div>
           <p className="eyebrow">{COPY.eyebrow}</p>

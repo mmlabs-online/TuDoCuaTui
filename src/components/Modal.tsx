@@ -8,10 +8,12 @@ export function Modal({
   children,
   onClose,
   wide = false,
+  className = "",
 }: {
   children: React.ReactNode;
   onClose: () => void;
   wide?: boolean;
+  className?: string;
 }) {
   const id = useRef(Symbol());
   const dialog = useRef<HTMLDivElement>(null);
@@ -68,7 +70,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         tabIndex={-1}
-        className={`modal outline-none ${wide ? "modal-wide" : ""}`}
+        className={`modal outline-none ${wide ? "modal-wide" : ""} ${className}`.trim()}
       >
         {children}
       </div>

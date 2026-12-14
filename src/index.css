@@ -3711,3 +3711,48 @@ main {
 .filter-select--sort select {
   max-width: 220px;
 }
+
+/* Outfit modal: use the screen. Wide on desktop (cards side by side, an opened
+   card takes the full row), full screen on phones. */
+.modal-outfits {
+  width: min(1100px, 100%);
+  display: flex;
+  flex-direction: column;
+}
+.modal-outfits > .modal-header,
+.modal-outfits > .modal-footer {
+  flex-shrink: 0;
+}
+.modal-outfits > .outfit-body {
+  flex: 1 0 auto;
+}
+@media (min-width: 900px) {
+  .modal-outfits .outfit-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .modal-outfits .outfit-card--open {
+    grid-column: 1 / -1;
+  }
+  .modal-outfits .outfit-body {
+    padding-inline: 28px;
+  }
+}
+@media (max-width: 650px) {
+  .modal-outfits {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  /* Four pieces fit one row on a phone instead of wrapping a lone fourth. */
+  .modal-outfits .outfit-pieces {
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  }
+  .modal-outfits .outfit-body {
+    padding-inline: 14px;
+  }
+}
