@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -54,3 +54,6 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: account list + detail screen and detail endpoint, PR #161. Reviewer PASS attempt 1; security no 🔴/🟡.
 - In progress / next: CI, then agent merge (D19).
 - Gotchas: T-034 renamed AdminModal → AdminPage; F-1204.2 mounts its panel at the marker in AccountDetail.tsx.
+
+### 2026-12-14 — claude — MERGED
+- Merged #161 by agent (squash cbad542) under workspace D19 after a BUG-018 flake re-run: DONE, PASS, no 🔴, CI green, not draft, no conflict.
