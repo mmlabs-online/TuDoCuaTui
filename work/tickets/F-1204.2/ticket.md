@@ -44,6 +44,7 @@ Let admins schedule, cancel and complete an account deletion with strong safegua
 - Manual: admin screen at 390px and dark mode where UI changes.
 
 ## Notes / answers from Ming
+2026-12-14 (batch 2026-12-14-1, Q5): Ming: "câu 5 không tách" — F-1204.1 is not split; its runner and purge ship in F-1204.1 (no F-1204.1.2).
 Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
