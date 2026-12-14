@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AI_MODELS, defaultModelOf, type AiProvider } from "./catalog.js";
+import { MAX_GARMENTS } from "./openai.js";
 import { GEMINI_PARAMS, GEMINI_TAG_INSTRUCTION, MAX_OUTPUT_TOKENS } from "./gemini.js";
 import { COLOR_IDS, SEASONS } from "../validate.js";
 import {
@@ -70,9 +71,9 @@ describe("spendPrices (pure)", () => {
     expect(estimateMicroUsd("gemini", defaultModelOf("gemini")!, "sticker")).toBeNull();
   });
 
-  it("openai row prices outfit_render as 80_000 + 5_000 + 48_000 = 133_000 micro-USD, an integer >= 1", () => {
+  it("openai row prices outfit_render as 96_000 + 7_500 + 48_000 = 151_500 micro-USD, an integer >= 1", () => {
     const cost = estimateMicroUsd("openai", "gpt-image-2.6-flare", "outfit_render");
-    expect(cost).toBe(133_000);
+    expect(cost).toBe(151_500);
     expect(Number.isInteger(cost)).toBe(true);
   });
 
@@ -88,10 +89,10 @@ describe("spendPrices (pure)", () => {
     expect(estimateMicroUsd("openai", "constructor", "outfit_render")).toBeNull();
   });
 
-  it("KIND_CEILINGS.outfit_render covers 1 + 4 images and the F-705 observed output; the ceiling and the openai row are frozen", () => {
+  it("KIND_CEILINGS.outfit_render covers 1 + MAX_GARMENTS images and the F-705 observed output; the ceiling and the openai row are frozen", () => {
     const c = KIND_CEILINGS.outfit_render;
-    expect(c.imageInputTokens).toBeGreaterThanOrEqual(5 * 2_000);
-    expect(c.textInputTokens).toBeGreaterThanOrEqual(1_000);
+    expect(c.imageInputTokens).toBeGreaterThanOrEqual((1 + MAX_GARMENTS) * 2_000);
+    expect(c.textInputTokens).toBeGreaterThanOrEqual(1_500);
     expect(c.outputTokens).toBeGreaterThanOrEqual(1_132);
     expect(Object.isFrozen(c)).toBe(true);
     expect(Object.isFrozen(PRICES["openai:gpt-image-2.6-flare"])).toBe(true);

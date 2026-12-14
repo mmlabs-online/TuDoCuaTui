@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { RESERVATION_TTL_MS } from "./creditMath.js";
-import { OPENAI_EDITS_TIMEOUT_MS, RENDER_STYLE_VERSION } from "./openai.js";
+import { MAX_GARMENTS, OPENAI_EDITS_TIMEOUT_MS, RENDER_STYLE_VERSION } from "./openai.js";
 import {
   GARMENT_READ_DEADLINE_MS,
   isStaleRender,
@@ -66,7 +66,7 @@ describe("parseRenderBody", () => {
 });
 
 describe("planGarments", () => {
-  it("top+bottom+outer+shoes+accessory -> categories top,bottom,outer,shoes; accessory is not shown", () => {
+  it("T-040: top+bottom+outer+shoes+accessory -> 5 garments in order top,bottom,outer,shoes,accessory; notShown []", () => {
     const p = planGarments([
       row(1, "accessory"),
       row(2, "shoes"),
@@ -79,8 +79,31 @@ describe("planGarments", () => {
       [ID(5), "bottom"],
       [ID(4), "outer"],
       [ID(2), "shoes"],
+      [ID(1), "accessory"],
     ]);
-    expect(p.notShown).toEqual([ID(1)]);
+    expect(p.notShown).toEqual([]);
+  });
+
+  it("T-040: top+bottom+shoes+accessory -> 4 garments, accessory last, notShown []", () => {
+    const p = planGarments([
+      row(1, "accessory"),
+      row(2, "shoes"),
+      row(3, "top"),
+      row(4, "bottom"),
+    ])!;
+    expect(p.garments.map((g) => g.category)).toEqual(["top", "bottom", "shoes", "accessory"]);
+    expect(p.notShown).toEqual([]);
+  });
+
+  it("T-040: accessory without a primary photo, or without a drive id -> notShown; dress+accessory(no photo) -> garments [dress]", () => {
+    const p = planGarments([row(1, "top"), row(2, "bottom"), row(3, "accessory", false)])!;
+    expect(p.garments.map((g) => g.category)).toEqual(["top", "bottom"]);
+    expect(p.notShown).toEqual([ID(3)]);
+    const noDrive = { ...row(3, "accessory"), driveFileId: null };
+    expect(planGarments([row(1, "top"), row(2, "bottom"), noDrive])!.notShown).toEqual([ID(3)]);
+    const d = planGarments([row(1, "dress"), row(2, "accessory", false)])!;
+    expect(d.garments.map((g) => g.category)).toEqual(["dress"]);
+    expect(d.notShown).toEqual([ID(2)]);
   });
 
   it("dress/set/ao_dai keep their own category; no primary photo or no drive id -> not shown; none left -> garments []", () => {
@@ -114,18 +137,22 @@ describe("planGarments", () => {
     expect(planGarments([row(1, "dress"), row(2, "bikini")])).toBeNull();
   });
 
-  it("no valid outfit gives more than 4 garments (all category combinations)", () => {
+  it("no valid outfit gives more than MAX_GARMENTS garments; some outfit gives exactly 5; any 6 items -> null", () => {
     const cats = ["top", "bottom", "dress", "set", "ao_dai", "shoes", "outer", "accessory"];
     let valid = 0;
+    let max = 0;
     const walk = (picked: string[], from: number) => {
       if (picked.length >= 1) {
         const p = planGarments(picked.map((c, i) => row(i + 1, c)));
         if (p) {
           valid++;
-          expect(p.garments.length).toBeLessThanOrEqual(4);
+          max = Math.max(max, p.garments.length);
+          expect(p.garments.length).toBeLessThanOrEqual(MAX_GARMENTS);
+        } else if (picked.length === 6) {
+          expect(p).toBeNull();
         }
       }
-      if (picked.length === 5) return;
+      if (picked.length === 6) return;
       for (let i = from; i < cats.length; i++) {
         walk([...picked, cats[i]], i);
         // The same category twice is allowed through `from = i`.
@@ -133,6 +160,7 @@ describe("planGarments", () => {
     };
     walk([], 0);
     expect(valid).toBeGreaterThan(10);
+    expect(max).toBe(5);
   });
 });
 
@@ -202,15 +230,15 @@ describe("isStaleRender", () => {
   });
 });
 
-describe("BUG-019 style version", () => {
-  it("a render drawn under style 1 is stale and keyed differently", () => {
-    expect(RENDER_STYLE_VERSION).toBe(2);
+describe("T-040 style version", () => {
+  it("RENDER_STYLE_VERSION is 3; a render drawn under style 2 is stale and keyed differently", () => {
+    expect(RENDER_STYLE_VERSION).toBe(3);
     const cur = { characterRef: "nu-v1", styleVersion: RENDER_STYLE_VERSION, model: "m" };
-    const r = { character_ref_id: "nu-v1", style_version: 1, model: "m" };
+    const r = { character_ref_id: "nu-v1", style_version: 2, model: "m" };
     expect(isStaleRender(r, cur)).toBe(true);
     const k = { photoIds: [ID(1)], characterRef: "nu-v1", model: "m" };
     expect(renderCacheKey({ ...k, styleVersion: RENDER_STYLE_VERSION })).not.toBe(
-      renderCacheKey({ ...k, styleVersion: 1 }),
+      renderCacheKey({ ...k, styleVersion: 2 }),
     );
   });
 });

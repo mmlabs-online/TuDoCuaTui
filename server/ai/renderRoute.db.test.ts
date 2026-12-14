@@ -573,17 +573,49 @@ describe.skipIf(!dbAvailable)(
       }
     });
 
-    it("top+bottom with photos, shoes without, accessory with photo -> 2 garments sent, notShown = [shoes, accessory] in request order", async () => {
+    it("top+bottom with photos, shoes without, accessory with photo -> 3 garments sent, notShown = [shoes]", async () => {
       const base = await start();
       const s = await seed(OWNER_A, ["top", "bottom", { cat: "shoes", photo: false }, "accessory"]);
       const res = await post(base, tap(base, s.itemIds));
-      expect(await res.json()).toMatchObject({
-        cached: false,
-        notShown: [s.itemIds[2], s.itemIds[3]],
-      });
-      expect(fetches[0].form.getAll("image[]")).toHaveLength(3);
+      expect(await res.json()).toMatchObject({ cached: false, notShown: [s.itemIds[2]] });
+      expect(fetches[0].form.getAll("image[]")).toHaveLength(4);
       const row = (await rows("select photo_ids from tryon_renders"))[0];
-      expect(row.photo_ids.sort()).toEqual([s.photoIds[0], s.photoIds[1]].sort());
+      expect(row.photo_ids.sort()).toEqual([...s.photoIds].sort());
+    });
+
+    it("accessory without photo -> notShown = [accessory]", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["top", "bottom", { cat: "accessory", photo: false }]);
+      const res = await post(base, tap(base, s.itemIds));
+      expect(await res.json()).toMatchObject({ cached: false, notShown: [s.itemIds[2]] });
+      expect(fetches[0].form.getAll("image[]")).toHaveLength(3);
+    });
+
+    it("T-040: top+bottom+shoes+accessory -> 5 image[] (reference + 4), notShown [], prompt = buildRenderPrompt([top,bottom,shoes,accessory])", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["top", "bottom", "shoes", "accessory"]);
+      const res = await post(base, tap(base, s.itemIds));
+      expect(await res.json()).toMatchObject({ cached: false, notShown: [] });
+      expect(fetches[0].form.getAll("image[]")).toHaveLength(5);
+      expect(fetches[0].form.get("prompt")).toBe(
+        buildRenderPrompt(["top", "bottom", "shoes", "accessory"]),
+      );
+    });
+
+    it("T-040: 5-garment outfit -> 6 image[], notShown [], row ready with 5 photo_ids, 13 credits", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["top", "bottom", "outer", "shoes", "accessory"]);
+      const before = await balance(OWNER_A);
+      const res = await post(base, tap(base, s.itemIds));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ cached: false, notShown: [] });
+      expect(fetches[0].form.getAll("image[]")).toHaveLength(6);
+      expect(before - (await balance(OWNER_A))).toBe(13);
+      const r = await rows("select state, photo_ids from tryon_renders");
+      expect(r).toHaveLength(1);
+      expect(r[0].state).toBe("ready");
+      expect(r[0].photo_ids.sort()).toEqual([...s.photoIds].sort());
+      expect(r[0].photo_ids).toHaveLength(5);
     });
 
     it("5 item ids that do not form a valid outfit -> 400, 0 fetches; a missing id -> 404; a bad body -> 400", async () => {

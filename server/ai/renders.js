@@ -14,6 +14,8 @@ import { RENDER_MAX_BYTES, RENDER_MIME_TYPES, RenderFileError } from "./renderFi
 
 /** A pending claim blocks its key this long (a live request takes seconds; a crashed one frees the key after). */
 export const RENDER_LEASE_MS = 5 * 60_000;
+/** Mirrors the photo_ids check in db/migrations/20261214140000_tryon_renders_five_photos.sql. */
+export const RENDER_MAX_PHOTOS = 5;
 /** Mirrors the bytes check in db/migrations/20261212120000_tryon_renders.sql. */
 export const RENDER_DB_MAX_BYTES = 1048576;
 
@@ -28,7 +30,7 @@ export function checkRenderMeta(m) {
     /^[0-9a-f]{64}$/.test(m.cacheKey) &&
     Array.isArray(m.photoIds) &&
     m.photoIds.length >= 1 &&
-    m.photoIds.length <= 4 &&
+    m.photoIds.length <= RENDER_MAX_PHOTOS &&
     m.photoIds.every(isUuid) &&
     new Set(m.photoIds).size === m.photoIds.length &&
     typeof m.characterRefId === "string" &&

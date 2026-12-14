@@ -291,13 +291,14 @@ describe.skipIf(!dbAvailable)("tryon renders store (real Postgres, owner role)",
     expect(await sqlState(rawInsert({ ...ready, bytes: RENDER_DB_MAX_BYTES }))).toBeNull();
   });
 
-  it("DB check rejects ready without drive_file_id, pending with drive_file_id, 0 or 5 photo ids, a null element in photo_ids (23514)", async () => {
+  it("DB check rejects ready without drive_file_id, pending with drive_file_id, 0 or 6 photo ids, a null element in photo_ids (23514)", async () => {
     expect(
       await sqlState(rawInsert({ state: "ready", mime: "image/webp", bytes: 10, ready: "x" })),
     ).toBe("23514");
     expect(await sqlState(rawInsert({ file: "driveFile0000009" }))).toBe("23514");
     expect(await sqlState(rawInsert({ photos: [] }))).toBe("23514");
-    expect(await sqlState(rawInsert({ photos: [1, 2, 3, 4, 5].map(ID) }))).toBe("23514");
+    expect(await sqlState(rawInsert({ photos: [1, 2, 3, 4, 5, 6].map(ID) }))).toBe("23514");
+    expect(await sqlState(rawInsert({ photos: [1, 2, 3, 4, 5].map(ID) }))).toBeNull();
     const nul = admin.query(
       `insert into tryon_renders (user_id, cache_key, state, photo_ids, character_ref_id, style_version, model, claim_expires_at)
        values ($1, $2, 'pending', array[$3::uuid, null], 'char_1', 1, 'model-1', now() + interval '5 minutes')`,

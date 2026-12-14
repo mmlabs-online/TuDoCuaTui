@@ -252,7 +252,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     try {
       await runMigrations({ connectionString: other.url, dir: realDir, ownerSub: OWNER });
       for (const url of [db.url, other.url]) {
-        expect((await query(url, "select version from schema_migrations")).length).toBe(26);
+        expect((await query(url, "select version from schema_migrations")).length).toBe(27);
         expect(
           (
             await query(
@@ -621,6 +621,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     const SUGGEST_CACHE = "20261201120000_suggest_cache.sql";
     const PURGE_BYOK = "20261207120000_ai_settings_purge_byok.sql";
     const TRYON = "20261212120000_tryon_renders.sql";
+    const RENDER_FIVE = "20261214140000_tryon_renders_five_photos.sql";
     const RENDER_KIND = "20261212130000_outfit_render_kind.sql";
     const CHARACTER_REFS = "20261212140000_character_refs.sql";
     const CHARACTER_KIND = "20261212150000_character_ref_kind.sql";
@@ -649,6 +650,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await unlink(path.join(dir, SUGGEST_CACHE)).catch(() => {});
       await unlink(path.join(dir, PURGE_BYOK)).catch(() => {});
       await unlink(path.join(dir, TRYON)).catch(() => {});
+      await unlink(path.join(dir, RENDER_FIVE)).catch(() => {});
       await unlink(path.join(dir, RENDER_KIND)).catch(() => {});
       await unlink(path.join(dir, CHARACTER_REFS)).catch(() => {});
       await unlink(path.join(dir, CHARACTER_KIND)).catch(() => {});
@@ -820,6 +822,7 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
       await cp(path.join(realDir, SUGGEST_CACHE), path.join(dir, SUGGEST_CACHE));
       await cp(path.join(realDir, PURGE_BYOK), path.join(dir, PURGE_BYOK));
       await cp(path.join(realDir, TRYON), path.join(dir, TRYON));
+      await cp(path.join(realDir, RENDER_FIVE), path.join(dir, RENDER_FIVE));
       await cp(path.join(realDir, RENDER_KIND), path.join(dir, RENDER_KIND));
       await cp(path.join(realDir, CHARACTER_REFS), path.join(dir, CHARACTER_REFS));
       await cp(path.join(realDir, CHARACTER_KIND), path.join(dir, CHARACTER_KIND));

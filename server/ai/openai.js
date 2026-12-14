@@ -39,8 +39,8 @@ export async function checkOpenAiKey({ fetch, key, timeoutMs = 10_000 }) {
 
 export const OPENAI_EDITS_URL = "https://api.openai.com/v1/images/edits";
 export const OPENAI_EDITS_TIMEOUT_MS = 120_000;
-/** Part of the render cache key (D59(4)): bump it whenever the prompt or the output settings change. 2: BUG-019 per-category labels. */
-export const RENDER_STYLE_VERSION = 2;
+/** Part of the render cache key (D59(4)): bump it whenever the prompt or the output settings change. 2: BUG-019 per-category labels. 3: T-040 accessories. */
+export const RENDER_STYLE_VERSION = 3;
 /** Output requested from the provider; the format is unverified until Ming reads the live docs (F-711.2 A1, A8). */
 export const RENDER_OUTPUT = Object.freeze({
   format: "webp",
@@ -50,13 +50,13 @@ export const RENDER_OUTPUT = Object.freeze({
 export const RENDER_SIZE = Object.freeze({ width: 1024, height: 1536 });
 /** Equal to photos.js MAX_BYTES (a test asserts it); the stored garment photo is sent as it is (D59(8)). */
 export const GARMENT_MAX_BYTES = 2 * 1024 * 1024;
-export const MAX_GARMENTS = 4;
+export const MAX_GARMENTS = 5;
 /** Base64 of RENDER_MAX_BYTES plus the JSON envelope, with headroom. */
 export const MAX_IMAGE_RESPONSE_BYTES = 640 * 1024;
 const MAX_ERROR_BYTES = 8 * 1024;
 
 export const GARMENT_CATEGORIES = Object.freeze(
-  /** @type {const} */ (["top", "bottom", "dress", "set", "ao_dai", "outer", "shoes"]),
+  /** @type {const} */ (["top", "bottom", "dress", "set", "ao_dai", "outer", "shoes", "accessory"]),
 );
 /** @typedef {(typeof GARMENT_CATEGORIES)[number]} GarmentCategory */
 /** @type {Readonly<Record<GarmentCategory, Readonly<{ shows: string, piece: string }>>>} */
@@ -74,13 +74,17 @@ export const GARMENT_LABELS = Object.freeze({
   }),
   outer: Object.freeze({ shows: "an outer layer (jacket, coat or similar)", piece: "outer layer" }),
   shoes: Object.freeze({ shows: "a pair of shoes", piece: "shoes" }),
+  accessory: Object.freeze({
+    shows: "an accessory such as a bag, scarf, hat or jewellery",
+    piece: "accessory",
+  }),
 });
 
 export const RENDER_PROMPT_BASE =
-  "Draw the character in image 1 wearing the garments shown in the other images, as one full-body picture " +
+  "Draw the character in image 1 wearing the pieces shown in the other images, as one full-body picture " +
   "on a plain light background, in the same illustrated style as image 1. Keep the character's face, hair, " +
-  "body shape and pose from image 1. Each garment image names one piece: take only that piece from it, and " +
-  "ignore any person, face, other clothing, bag, accessory, background and text in that photo. Do not add any " +
+  "body shape and pose from image 1. Each of the other images names one piece: take only that piece from it, and " +
+  "ignore any person, face, other clothing, other bag or accessory, background and text in that photo. Do not add any " +
   "garment, bag or accessory that is not in the images. Show every named piece.";
 
 /** @param {readonly GarmentCategory[]} categories */
@@ -98,7 +102,7 @@ export function buildRenderPrompt(categories) {
 const isJpeg = (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 /**
- * The input check of buildRenderForm, usable before any provider call (F-711.4): 1..4 garments, an allowed reference
+ * The input check of buildRenderForm, usable before any provider call (F-711.4): 1..5 garments, an allowed reference
  * and JPEG garments of at most GARMENT_MAX_BYTES with a known category.
  * @param {{ reference: { bytes: Uint8Array, mimeType: string }, garments: { bytes: Uint8Array, category: string }[] }} p
  * @returns {{ refExt: "webp" | "jpg" } | null} null when an input is not allowed
@@ -210,7 +214,7 @@ export function parseRenderResponse(body) {
 }
 
 /**
- * One images/edits call: the character reference plus 1..4 garment photos and the fixed prompt. Exactly one fetch,
+ * One images/edits call: the character reference plus 1..5 garment photos and the fixed prompt. Exactly one fetch,
  * no retry. Nothing is stored or logged; the caller stores the bytes. The key goes only into the Authorization header.
  * @param {{
  *   fetch: typeof globalThis.fetch, key: string, model: string,

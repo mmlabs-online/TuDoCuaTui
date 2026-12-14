@@ -277,11 +277,28 @@ describe.skipIf(!dbAvailable)(
       expect(l.cost).toBe(b0 - (await balance(OWNER_A)));
     });
 
-    it("accessory is listed in notShown and the rest is priced as POST prices it", async () => {
+    it("accessory with a photo is not in notShown; priced 13", async () => {
       const base = await start();
       const s = await seed(OWNER_A, ["top", "bottom", "accessory"]);
       const l = (await (await lookup(base, s.itemIds)).json()) as any;
+      expect(l).toMatchObject({ renderId: null, cost: 13, notShown: [] });
+    });
+
+    it("accessory without a photo is listed in notShown", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["top", "bottom", { cat: "accessory", photo: false }]);
+      const l = (await (await lookup(base, s.itemIds)).json()) as any;
       expect(l).toMatchObject({ renderId: null, cost: 13, notShown: [s.itemIds[2]] });
+    });
+
+    it("T-040: a ready render drawn under the previous style version -> lookup stale true, cost 0", async () => {
+      const base = await start();
+      const s = await seed(OWNER_A, ["top", "bottom"]);
+      const first = (await (await post(base, tap(base, s.itemIds))).json()) as any;
+      await tryonCount(1);
+      await admin.query("update tryon_renders set style_version = style_version - 1");
+      const l = (await (await lookup(base, s.itemIds)).json()) as any;
+      expect(l).toEqual({ renderId: first.renderId, stale: true, cost: 0, notShown: [] });
     });
 
     it("stale render (character bumped): lookup cost 0, stale true, renderId = old id; normal POST debits 0", async () => {
