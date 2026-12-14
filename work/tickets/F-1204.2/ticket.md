@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | REWORK |
 | Priority | P2 |
 | Size | S |
 | Areas | security, ui |
 | Gate | plan-approval |
 | Depends on | F-1204.1 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-13 |
 | Claimed by | claude@2026-12-14T03:05:00Z |
 | PR | — |
