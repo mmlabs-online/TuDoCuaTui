@@ -236,10 +236,13 @@ describe("buildSuggestPrompt", () => {
     );
   });
 
-  it("asks for variety across outfits and a bag or accessory when one suits", () => {
+  it("asks for variety; an accessory is optional and used at most once per round", () => {
     const { prompt } = buildSuggestPrompt([cand(1), cand(2)], ctx());
     expect(prompt).toContain("do not repeat a piece across outfits if another fits");
-    expect(prompt).toContain("add a bag or accessory when one suits");
+    expect(prompt).toContain(
+      "An accessory is optional: use each accessory in at most one outfit and leave it out rather than repeat it.",
+    );
+    expect(prompt).not.toContain("add a bag or accessory");
   });
 
   it("with an occasion adds one line naming it, before the Rules", () => {
@@ -407,6 +410,63 @@ describe("validateSuggestions", () => {
     validateSuggestions({ outfits }, aliases, categoryById, colorsById);
   const fail = { ok: false, code: "provider_bad_response" };
 
+  const itemIdsOf = (r: unknown) =>
+    (r as { outfits: { itemIds: string[] }[] }).outfits.map((o) => o.itemIds);
+
+  it("BUG-018: an accessory repeated across outfits is kept only in the first kept outfit", () => {
+    const r = run([
+      outfit(["top", "bottom", "accessory"], "a"),
+      outfit(["dress", "accessory"], "b"),
+      outfit(["set", "shoes", "accessory"], "c"),
+    ]);
+    expect(itemIdsOf(r)).toEqual([
+      [id("top"), id("bottom"), id("accessory")],
+      [id("dress")],
+      [id("set"), id("shoes")],
+    ]);
+    expect((r as { outfits: { reason: string }[] }).outfits.map((o) => o.reason)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("BUG-018: two different accessories are both kept", () => {
+    const r = run([outfit(["top", "bottom", "accessory"]), outfit(["dress", "accessory2"])]);
+    expect(itemIdsOf(r)).toEqual([
+      [id("top"), id("bottom"), id("accessory")],
+      [id("dress"), id("accessory2")],
+    ]);
+  });
+
+  it("BUG-018: an outfit that equals an earlier kept one after stripping is dropped", () => {
+    const r = run([
+      outfit(["top", "bottom", "accessory"], "a"),
+      outfit(["dress", "accessory"], "b"),
+      outfit(["dress"], "c"),
+    ]);
+    expect(itemIdsOf(r)).toEqual([[id("top"), id("bottom"), id("accessory")], [id("dress")]]);
+  });
+
+  it("BUG-018: an accessory from a dropped outfit is not reserved", () => {
+    setColors("top", ["hoatiet"]);
+    setColors("bottom", ["hoatiet"]);
+    const r = run([outfit(["top", "bottom", "accessory"]), outfit(["dress", "accessory"])]);
+    expect(itemIdsOf(r)).toEqual([[id("dress"), id("accessory")]]);
+    colorsById.clear();
+  });
+
+  it("BUG-018: shoes and outer repeated across outfits are not stripped", () => {
+    const r = run([
+      outfit(["top", "bottom", "outer", "shoes"]),
+      outfit(["dress", "outer", "shoes"]),
+    ]);
+    expect(itemIdsOf(r)).toEqual([
+      [id("top"), id("bottom"), id("outer"), id("shoes")],
+      [id("dress"), id("outer"), id("shoes")],
+    ]);
+  });
+
   it("style: drops outfits with 2 hoatiet items or 4 non-neutral colours, keeps the rest in order", () => {
     setColors("top", ["hoatiet"]);
     setColors("top2", ["hoatiet", "trang"]);
@@ -449,7 +509,7 @@ describe("validateSuggestions", () => {
     const r = run([
       outfit(["accessory", "shoes", "bottom", "outer", "top"], "  A\u0302o đẹp  "),
       outfit(["dress"]),
-      outfit(["accessory", "shoes", "outer", "ao_dai"]),
+      outfit(["accessory2", "shoes", "outer", "ao_dai"]),
     ]);
     expect(r).toEqual({
       ok: true,
@@ -459,7 +519,7 @@ describe("validateSuggestions", () => {
           reason: "\u00c2o đẹp",
         },
         { itemIds: [id("dress")], reason: "Hợp thời tiết" },
-        { itemIds: ["ao_dai", "outer", "shoes", "accessory"].map(id), reason: "Hợp thời tiết" },
+        { itemIds: ["ao_dai", "outer", "shoes", "accessory2"].map(id), reason: "Hợp thời tiết" },
       ],
     });
     expect(run([outfit(["bottom", "top"])])).toMatchObject({

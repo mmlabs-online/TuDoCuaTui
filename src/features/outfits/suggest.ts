@@ -254,18 +254,21 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
   const shoes = rank("shoes");
   const outer = outerWanted ? rank("outer") : [];
   const accessory = rank("accessory");
-  // Shoes / outer / accessory already given to an earlier outfit of this round: reused only when nothing else fits.
+  // Shoes / outer already given to an earlier outfit of this round: reused only when nothing else fits.
+  // An accessory is never reused in a round (BUG-018; the server strips repeats the same way).
   const usedExtras = new Set<string>();
   // Piece that keeps the outfit within the style rules, preferring one not used yet this round; on a rainy day one
   // that does not mind rain comes first even if it repeats. None fits: leave it out.
-  const pick = (list: Ranked[], k: number, base: Item[]) => {
+  const pick = (list: Ranked[], k: number, base: Item[], reuse: boolean) => {
     const order = list.map((_, n) => list[(k + n) % list.length]);
     const fits = order.filter((r) => fitsStyle([...base, r.item]));
-    const best =
-      fits.find((r) => !usedExtras.has(r.item.id) && r.rainPenalty === 0) ??
-      fits.find((r) => r.rainPenalty === 0) ??
-      fits.find((r) => !usedExtras.has(r.item.id)) ??
-      fits[0];
+    const fresh = fits.filter((r) => !usedExtras.has(r.item.id));
+    const best = reuse
+      ? (fresh.find((r) => r.rainPenalty === 0) ??
+        fits.find((r) => r.rainPenalty === 0) ??
+        fresh[0] ??
+        fits[0])
+      : (fresh.find((r) => r.rainPenalty === 0) ?? fresh[0]);
     if (!best) return [];
     usedExtras.add(best.item.id);
     return [best.item];
@@ -279,7 +282,13 @@ export function suggestOutfits(items: readonly Item[], opts: SuggestOptions): Su
     if (rain) reasons.push("rain");
     if (sel.size && main.some((i) => hit(i) === 0)) reasons.push("color");
     const pieces = [...main];
-    for (const list of [shoes, outer, accessory]) pieces.push(...pick(list, k, pieces));
+    for (const [list, reuse] of [
+      [shoes, true],
+      [outer, true],
+      [accessory, false],
+    ] as const) {
+      pieces.push(...pick(list, k, pieces, reuse));
+    }
     return { main, pieces, reasons };
   });
   const colorMiss =
@@ -358,6 +367,7 @@ export function cleanReason(s: string): string {
 export function toAiOutfits(result: AiSuggestResult, items: readonly Item[]): AiOutfit[] {
   const byId = new Map(items.filter((i) => ruleRole(i)).map((i) => [i.id, i]));
   const seen = new Set<string>();
+  const usedAcc = new Set<string>();
   const out: AiOutfit[] = [];
   for (const o of result.outfits) {
     if (out.length === 3) break;
@@ -367,10 +377,17 @@ export function toAiOutfits(result: AiSuggestResult, items: readonly Item[]): Ai
     if (!pieces.every((p): p is Item => !!p)) continue;
     const reason = cleanReason(o.reason);
     if (!reason) continue;
-    const key = [...o.itemIds].sort().join("|");
+    // An accessory already used by an earlier kept outfit is dropped (BUG-018; the server does the same).
+    const kept = pieces.filter((p) => ruleRole(p) !== "accessory" || !usedAcc.has(p.id));
+    if (kept.length === 0) continue;
+    const key = kept
+      .map((p) => p.id)
+      .sort()
+      .join("|");
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ pieces, reason });
+    for (const p of kept) if (ruleRole(p) === "accessory") usedAcc.add(p.id);
+    out.push({ pieces: kept, reason });
   }
   return out;
 }

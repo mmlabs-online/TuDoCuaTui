@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | BACKLOG |
+| State | DONE |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -13,10 +13,10 @@
 | Introduced in | AI path: suspected d04238a (#162, 2026-12-14) added "add a bag or accessory when one suits" to the prompt; the server never enforced variety. Rule path: unknown (reuse fallback predates F-712). |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-14 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/168 |
 
 ## Report
 Ming, 2026-12-14: "Phần AI suggest đang bị lặp đi lặp lại item quá nhiều lần. Ví dụ trên app tôi đang suggest khăn choàng voan trắng ở tất cả set đồ. Và app báo không vẽ được item khăn voan." No screenshot.
@@ -67,6 +67,20 @@ Ming, 2026-12-14: "Phần AI suggest đang bị lặp đi lặp lại item quá 
 - Test level: unit (Vitest). No live model call; the trigger part stays *suspected*.
 
 ## Notes / answers from Ming
+Waiting for Ming: plan approval (High tier) (M-80)
+- Plan approved (2026-12-14): Ming "duyệt plan BUG-018"; defaults A1–A7 accepted.
 
 ## Handoff
 - 2026-12-14 — claude — recorded; record PR https://github.com/mmlabs-online/TuDoCuaTui/pull/167
+
+### 2026-12-14 — claude — BLOCKED
+- Agent calls: 2 (frontend-developer×1 default 36k; planner×1 default 76k; in/out split not reported)
+- Done: frontend consult saved; plan.md written, Status READY (server + prompt + cache v3 + rule-path `pick` + client `toAiOutfits` dedupe; regression tests first).
+- In progress / next: Ming approves plan.md and confirms A1–A7 (M-80), then `/run BUG-018` resumes at IMPLEMENT.
+- Gotchas: spend ceiling test is exact (`toBe(needed)`), so the prompt change may move 26,000; `SUGGEST_CACHE_VERSION` also names a constant in `server/migrator.js` (do not touch); board on `main` not updated (session pushes only to its own branch).
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 3 (implementer×1 default 60k; reviewer×1 default 52k; security-ai-generated-code-auditor×1 default 50k; in/out split not reported)
+- Done: implemented per plan (server strip + prompt + cache v3 + ceiling 27,000 + rule `pick` + client `toAiOutfits`); review PASS attempt 1 (regressions fail on main, 3507/3507 with DB); security PASS; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/168.
+- In progress / next: Ming reviews and merges; after deploy, check the scarf appears in at most one outfit.
+- Gotchas: `TryOnPanel.test.tsx` "slow note" flakes in full runs; board on `main` not updated (session pushes only to its own branch).
