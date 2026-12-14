@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | REVIEW |
+| State | DONE |
 | Severity | S2 |
 | Priority | P1 |
 | Size | S |
@@ -13,7 +13,7 @@
 | Introduced in | dc08f23 (#133, F-711.1 + F-711.2: OpenAI image-edits adapter and render prompt) |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-14 |
 | Claimed by | claude@2026-12-14T07:39:26Z |
 | PR | — |
