@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-13 |
-| Claimed by | claude@2026-12-14T00:52:36Z |
-| PR | — |
+| Claimed by | |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/161 |
 
 ## Goal
 Show admins the account list and account detail, linked to the existing approve and add-credit actions.
@@ -48,3 +48,9 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 
 ## Handoff
 - 2026-12-13 — claude — BACKLOG; created from E12 after PR #143 merged.
+
+### 2026-12-14 — claude — DONE
+- Agent calls: 4 (planner×1 sonnet 59k, implementer×1 opus 105k, reviewer×1 opus 61k, security×1 66k).
+- Done: account list + detail screen and detail endpoint, PR #161. Reviewer PASS attempt 1; security no 🔴/🟡.
+- In progress / next: CI, then agent merge (D19).
+- Gotchas: T-034 renamed AdminModal → AdminPage; F-1204.2 mounts its panel at the marker in AccountDetail.tsx.
