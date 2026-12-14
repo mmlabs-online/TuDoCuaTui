@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | ui, ux |
@@ -62,3 +62,6 @@ Scope defaults confirmed by Ming 2026-12-13 (D60, D61).
 - Done: admin AI settings screen, PR #157. Reviewer PASS attempt 1.
 - In progress / next: CI, then agent merge (approved in batch 2026-12-13-2).
 - Gotchas: the test DB cluster can stop between runs; restart it (pg_ctlcluster) before DB tests.
+
+### 2026-12-13 — claude — MERGED
+- Merged #157 by agent (squash a6b2b7d) under the batch merge rule.
