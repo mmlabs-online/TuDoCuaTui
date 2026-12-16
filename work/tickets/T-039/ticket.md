@@ -11,8 +11,8 @@
 | Needs Ming | M-69 (sets the variable after the checks; not needed to build or merge) |
 | Attempts | 2 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T02:42:31Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/172 |
 
 ## Goal
 D62(8) requires the Claude key to be on a paid tier with no training on inputs, with a console spend cap and confirmed prices, before any suggestion goes to Claude. Today that relies only on Ming's checklist (M-69). Claude is the default provider and also the fallback, so storing the key too early sends user data to Claude. The server should refuse to use Claude for suggestions until Ming confirms readiness with an env var.
@@ -54,3 +54,11 @@ D63 (code gate for D62(8)), D62(3), (4) and (8), D54, D53. F-712 in `docs/featur
 - 2026-12-14: Ming chose a confirmation env var for D62(8) ("dùng biến môi trường xác nhận"); recorded as D63.
 
 ## Handoff
+
+### 2026-12-16 02:56 — claude (batch 2026-12-16-1)
+- Implement (attempt 1), review REWORK: the "ai_suggest log keys per path" test lost its Claude and fallback paths.
+- Rework (attempt 2): review PASS. Security audit PASS, no red or yellow findings.
+- Checks green: format, typecheck, 3535 tests with DB, build.
+- PR #172 opened. Tier high, so the agent does not merge it. Stopped: waiting for Ming to merge PR #172, then `/run-batch --resume` (next: T-036).
+- Agent calls: implementer x2, reviewer x2, security auditor x1. Tokens about 53k + 23k (implementer), 58k + 37k (reviewer), 44k (security).
+
