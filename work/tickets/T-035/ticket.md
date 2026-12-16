@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P3 |
 | Size | XS |
 | Areas | ui |
 | Gate | none |
 | Depends on | F-712.3 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-14 |
 | Claimed by | claude@2026-12-16T02:32:38Z |
 | PR | — |
