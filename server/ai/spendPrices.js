@@ -25,11 +25,11 @@ export const KIND_CEILINGS = Object.freeze({
   photo_fill: Object.freeze({ inputTokens: 16_000, outputTokens: 4_096 }),
   suggest: Object.freeze({ inputTokens: 27_000, outputTokens: 4_096 }),
   sticker: null,
-  // F-711.2: 1 reference + up to 4 garments, 2,000 tokens each (F-705 measured about 1,350 for the 1024x1536
-  // reference and 208..900 for smaller images), 1,000 text; output was a constant 1,132 (F-705 result.md:125-131).
+  // F-711.2: 1 reference + up to 5 garments, 2,000 tokens each (F-705 measured about 1,350 for the 1024x1536
+  // reference and 208..900 for smaller images), 1,500 text (longest prompt about 1,050 bytes, rounded up with margin); output was a constant 1,132 (F-705 result.md:125-131).
   outfit_render: Object.freeze({
-    imageInputTokens: 10_000,
-    textInputTokens: 1_000,
+    imageInputTokens: 12_000,
+    textInputTokens: 1_500,
     outputTokens: 1_600,
   }),
   // F-711.3: one text-only generation (fixed description, no input image); same output ceiling as a render.

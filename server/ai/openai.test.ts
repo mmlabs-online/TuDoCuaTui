@@ -13,6 +13,7 @@ import {
   GARMENT_MAX_BYTES,
   GARMENT_CATEGORIES,
   GARMENT_LABELS,
+  MAX_GARMENTS,
   MAX_IMAGE_RESPONSE_BYTES,
   OPENAI_EDITS_URL,
   OPENAI_MODELS_URL,
@@ -200,6 +201,20 @@ describe("openAiRenderCall request", () => {
     expect(form.get("prompt")).toBe(buildRenderPrompt(["top", "bottom", "shoes"]));
   });
 
+  it("multipart with 5 garments: 6 image[] named reference, garment-1..5", async () => {
+    const { fetchMock, p } = run(() => new Response(okBody()), input(5) as never);
+    await p;
+    const form = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData;
+    expect((form.getAll("image[]") as File[]).map((f) => f.name)).toEqual([
+      "reference.webp",
+      "garment-1.jpg",
+      "garment-2.jpg",
+      "garment-3.jpg",
+      "garment-4.jpg",
+      "garment-5.jpg",
+    ]);
+  });
+
   it("every possible prompt is built only from module constants and tells the model to ignore the person", () => {
     expect(Object.keys(GARMENT_LABELS).sort()).toEqual([...GARMENT_CATEGORIES].sort());
     expect(RENDER_PROMPT_BASE).toMatch(/ignore any person/);
@@ -218,18 +233,18 @@ describe("openAiRenderCall request", () => {
         });
         expect(lines).toHaveLength(2 + cats.length);
       }
-      if (cats.length < 4) for (const c of GARMENT_CATEGORIES) walk([...cats, c]);
+      if (cats.length < MAX_GARMENTS) for (const c of GARMENT_CATEGORIES) walk([...cats, c]);
     };
     walk([]);
-    expect(count).toBe(7 + 49 + 343 + 2401);
+    expect(count).toBe(8 + 64 + 512 + 4096 + 32768);
   });
 
   it("base prompt: take only the named piece, ignore everything else, add nothing", () => {
     expect(RENDER_PROMPT_BASE).toBe(
-      "Draw the character in image 1 wearing the garments shown in the other images, as one full-body picture " +
+      "Draw the character in image 1 wearing the pieces shown in the other images, as one full-body picture " +
         "on a plain light background, in the same illustrated style as image 1. Keep the character's face, hair, " +
-        "body shape and pose from image 1. Each garment image names one piece: take only that piece from it, and " +
-        "ignore any person, face, other clothing, bag, accessory, background and text in that photo. Do not add any " +
+        "body shape and pose from image 1. Each of the other images names one piece: take only that piece from it, and " +
+        "ignore any person, face, other clothing, other bag or accessory, background and text in that photo. Do not add any " +
         "garment, bag or accessory that is not in the images. Show every named piece.",
     );
     for (const re of [/ignore any person/, /other clothing/, /bag/, /accessory/]) {
@@ -240,9 +255,14 @@ describe("openAiRenderCall request", () => {
     );
   });
 
-  it("GARMENT_CATEGORIES are the outfit categories without accessory", () => {
-    expect([...GARMENT_CATEGORIES].sort()).toEqual(
-      [...SUGGEST_CATEGORIES].filter((c) => c !== "accessory").sort(),
+  it("GARMENT_CATEGORIES are exactly the outfit categories", () => {
+    expect([...GARMENT_CATEGORIES].sort()).toEqual([...SUGGEST_CATEGORIES].sort());
+  });
+
+  it("T-040: the accessory image is labelled by category", () => {
+    const lines = buildRenderPrompt(["top", "bottom", "outer", "shoes", "accessory"]).split("\n");
+    expect(lines[6]).toBe(
+      "Image 6 shows an accessory such as a bag, scarf, hat or jewellery: draw only the accessory from it.",
     );
   });
 
@@ -250,13 +270,14 @@ describe("openAiRenderCall request", () => {
     let max = 0;
     const walk = (cats: (typeof GARMENT_CATEGORIES)[number][]) => {
       if (cats.length >= 1) max = Math.max(max, Buffer.byteLength(buildRenderPrompt(cats), "utf8"));
-      if (cats.length < 4) for (const c of GARMENT_CATEGORIES) walk([...cats, c]);
+      if (cats.length < MAX_GARMENTS) for (const c of GARMENT_CATEGORIES) walk([...cats, c]);
     };
     walk([]);
+    console.info(`longest render prompt: ${max} bytes`);
     expect(max).toBeLessThanOrEqual(KIND_CEILINGS.outfit_render.textInputTokens);
   });
 
-  it("extra garment fields never reach the prompt; accessory and unknown categories are refused", async () => {
+  it("extra garment fields never reach the prompt; unknown categories are refused", async () => {
     const { fetchMock, p } = run(() => new Response(okBody()), {
       garments: [{ bytes: jpeg(), category: "bottom", name: "váy chữ A nâu" }],
     });
@@ -265,21 +286,24 @@ describe("openAiRenderCall request", () => {
     const prompt = form.get("prompt") as string;
     expect(prompt).toBe(buildRenderPrompt(["bottom"]));
     expect(prompt).not.toMatch(/váy|nâu/);
-    for (const g of [
-      { category: "accessory" },
-      { category: "hat" },
-      { category: undefined },
-      { slot: "main" },
-    ]) {
+    const acc = run(() => new Response(okBody()), {
+      garments: [{ bytes: jpeg(), category: "accessory", name: "Túi tote sọc xám" }],
+    });
+    await acc.p;
+    const accForm = (acc.fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+      .body as FormData;
+    expect(accForm.get("prompt")).toBe(buildRenderPrompt(["accessory"]));
+    expect(accForm.get("prompt")).not.toMatch(/Túi|tote|sọc/);
+    for (const g of [{ category: "hat" }, { category: undefined }, { slot: "main" }]) {
       const r = run(() => new Response(okBody()), { garments: [{ bytes: jpeg(), ...g }] });
       expect(await r.p).toEqual({ ok: false, code: "bad_request" });
       expect(r.fetchMock).not.toHaveBeenCalled();
     }
   });
 
-  it("the outgoing image size is capped: RENDER_MAX_BYTES + 4 x GARMENT_MAX_BYTES; GARMENT_MAX_BYTES equals photos.js MAX_BYTES", () => {
+  it("the outgoing image size is capped: RENDER_MAX_BYTES + MAX_GARMENTS x GARMENT_MAX_BYTES; GARMENT_MAX_BYTES equals photos.js MAX_BYTES", () => {
     expect(GARMENT_MAX_BYTES).toBe(MAX_BYTES);
-    expect(RENDER_MAX_BYTES + 4 * GARMENT_MAX_BYTES).toBe(400 * 1024 + 8 * 1024 * 1024);
+    expect(RENDER_MAX_BYTES + MAX_GARMENTS * GARMENT_MAX_BYTES).toBe(400 * 1024 + 10 * 1024 * 1024);
   });
 
   it("input checks -> bad_request with zero fetches", async () => {
@@ -287,7 +311,7 @@ describe("openAiRenderCall request", () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(30).fill(0)]);
     const cases: Record<string, Record<string, unknown>> = {
       "0 garments": { garments: [] },
-      "5 garments": input(5),
+      "6 garments": input(6),
       "non-JPEG garment": { garments: [{ bytes: png, category: "top" }] },
       "oversize garment": { garments: [{ bytes: big, category: "top" }] },
       "empty garment": { garments: [{ bytes: new Uint8Array(), category: "top" }] },
@@ -554,10 +578,10 @@ describe("checkRenderInputs and usage (F-711.4)", () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(30).fill(0)]);
     const cases: Record<string, [Record<string, unknown>, boolean]> = {
       "2 garments": [input(2), true],
-      "4 garments": [input(4), true],
+      "5 garments": [input(5), true],
       "JPEG reference": [{ reference: { bytes: jpeg(), mimeType: "image/jpeg" } }, true],
       "0 garments": [{ garments: [] }, false],
-      "5 garments": [input(5), false],
+      "6 garments": [input(6), false],
       "non-JPEG garment": [{ garments: [{ bytes: png, category: "top" }] }, false],
       "oversize garment": [
         { garments: [{ bytes: jpeg(GARMENT_MAX_BYTES + 1), category: "top" }] },
@@ -576,17 +600,19 @@ describe("checkRenderInputs and usage (F-711.4)", () => {
     expect(checkRenderInputs(input() as never)).toEqual({ refExt: "webp" });
   });
 
-  it("buildRenderForm with 4 x 2 MiB garments + 400 KiB reference: serialised size stays within the cap", async () => {
+  it("buildRenderForm with 5 x 2 MiB garments + 400 KiB reference: serialised size stays within the cap", async () => {
     const form = buildRenderForm({
       reference: { bytes: webp(1024, 1536, RENDER_MAX_BYTES), mimeType: "image/webp" },
-      garments: Array.from({ length: 4 }, () => ({
+      garments: Array.from({ length: MAX_GARMENTS }, () => ({
         bytes: jpeg(GARMENT_MAX_BYTES),
         category: "top",
       })),
     })!;
     const size = (await new Response(form).arrayBuffer()).byteLength;
-    expect(size).toBeLessThanOrEqual(4 * GARMENT_MAX_BYTES + RENDER_MAX_BYTES + 64 * 1024);
-    expect(size).toBeGreaterThan(4 * GARMENT_MAX_BYTES);
+    expect(size).toBeLessThanOrEqual(
+      MAX_GARMENTS * GARMENT_MAX_BYTES + RENDER_MAX_BYTES + 64 * 1024,
+    );
+    expect(size).toBeGreaterThan(MAX_GARMENTS * GARMENT_MAX_BYTES);
   });
 
   it("parseRenderResponse: usage counts become integers; anything else gives usage null and the image is still accepted", () => {

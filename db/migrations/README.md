@@ -42,3 +42,4 @@ Plain SQL applied by `node server/migrate.js` (the `migrate` one-shot service, D
 - In `do $$ ... $$` blocks close with `end $$;`, never a bare `end;` (the runner rejects transaction-control
   statements); `end if;` is fine.
 - Never store derived values (R5): `wear_count` and `last_worn` live in the view only.
+- `20261214140000_tryon_renders_five_photos` (T-040, D64) widens the `tryon_renders.photo_ids` check from 1..4 to 1..5 ids (a render can use main pieces, outer, shoes and an accessory). Expand-only; no rows touched; manual rollback in the file header.

@@ -83,7 +83,7 @@ export const renderCost = (r, opts, price) => (needsDraw(r, opts) ? price : 0);
 
 /**
  * Which garments of an outfit are sent. `rows` are the loaded items in request order; the outfit shape is checked
- * again here (the same rule as the suggestions), which also caps the garments at 4. Accessories and items with no
+ * again here (the same rule as the suggestions), which also caps the garments at 5. Items with no
  * primary photo are not shown. Null when the items do not form a valid outfit.
  * @param {{ itemId: string, category: string, photoId: string | null, driveFileId: string | null }[]} rows
  * @returns {{ garments: { itemId: string, photoId: string, driveFileId: string, category: import("./openai.js").GarmentCategory }[], notShown: string[] } | null}
