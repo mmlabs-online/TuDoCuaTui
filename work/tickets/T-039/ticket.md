@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P1 |
 | Size | S |
 | Areas | architecture, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | M-69 (sets the variable after the checks; not needed to build or merge) |
-| Attempts | 0 |
+| Attempts | 2 |
 | Created | 2026-12-14 |
 | Claimed by | claude@2026-12-16T02:42:31Z |
 | PR | — |
