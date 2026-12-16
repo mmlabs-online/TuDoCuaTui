@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T03:53:53Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/173 |
 
 ## Goal
 Two tickets can pick the same migration timestamp. The F-1201.1 plan reserves `20261213170000` for F-1201.4, and F-712.2 already shipped `20261213170000_ai_config_suggest_price.sql`. Today the migrator keeps only one of two files with the same version and silently skips the other. It must stop with a clear error instead, so a duplicate is caught in CI before it reaches production.
@@ -47,3 +47,11 @@ R2 (never edit an applied migration), `db/migrations/README.md`. This is a follo
 - Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
 
 ## Handoff
+
+### 2026-12-16 03:59 — claude (batch 2026-12-16-1)
+- Implement attempt 1 done. Reviewer: PASS. Security audit: PASS, with notes N1 and N2 that do not block.
+- Checks green: format, typecheck, 3541 tests including the database tests, build. The regression tests fail on the old code.
+- Opened PR #173. Its tier is high, so the agent does not merge it.
+- Stopped: Ming merges PR #173, then runs `/run-batch --resume`. Next ticket: T-037.
+- Agent calls: implementer x1 (33k), reviewer x1 (40k), security x1 (38k).
+
