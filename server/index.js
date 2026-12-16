@@ -49,12 +49,12 @@ try {
   process.exit(2);
 }
 
-/** @type {{ kek: import("./ai/crypto.js").AiKek, suggestProvider: "claude" | "gemini" } | null} */
+/** @type {{ kek: import("./ai/crypto.js").AiKek, suggestProvider: "claude" | "gemini", claudeSuggestReady: boolean } | null} */
 let ai = null;
 try {
   const r = await initAi(process.env, { importKek });
   ai = r.ai;
-  console.log(r.line);
+  for (const l of r.lines) console.log(l);
 } catch (err) {
   console.error(err instanceof AiConfigError ? `config error: ${err.message}` : "config error");
   process.exit(2);

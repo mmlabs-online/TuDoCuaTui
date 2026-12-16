@@ -217,6 +217,34 @@ describe("entry point", () => {
     }
   });
 
+  it("TUDO_CLAUDE_SUGGEST_READY invalid or empty -> exit 2, stderr names the variable, never the value (also with AI_KEK unset)", () => {
+    for (const v of ["yes-ready-x", "true", "", "1 "]) {
+      const r = run({ ...ISS, TUDO_CLAUDE_SUGGEST_READY: v });
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain("config error: TUDO_CLAUDE_SUGGEST_READY must be unset or 1");
+      if (v.trim() && v !== "1") expect(r.stderr + r.stdout).not.toContain(v);
+    }
+  });
+
+  it("valid AI_KEK, ready unset: logs the off line and not the KEK; with ready 1: no off line", async () => {
+    const kek = randomBytes(32).toString("base64");
+    const off = "claude suggestions off (TUDO_CLAUDE_SUGGEST_READY not set)";
+    const a = await start({ ...ISS, AI_KEK: kek });
+    try {
+      expect(a.output()).toContain(off);
+      expect(a.output()).not.toContain(kek);
+    } finally {
+      a.child.kill("SIGTERM");
+    }
+    const b = await start({ ...ISS, AI_KEK: kek, TUDO_CLAUDE_SUGGEST_READY: "1" });
+    try {
+      expect(b.output()).toContain("ai configured");
+      expect(b.output()).not.toContain(off);
+    } finally {
+      b.child.kill("SIGTERM");
+    }
+  });
+
   it("partial Google config exits 2 with 'config error: ...' and no values", () => {
     const r = run({
       ...ISS,

@@ -3,7 +3,8 @@
 // (F-706.4). The candidates are reloaded from the DB (own, active, outfit categories), so a foreign or unknown id
 // never reaches the provider. Text only: no photos. A paid call (suggest) unless fewer than 2 candidates remain,
 // which answers [] for free. Max 30 candidates (F-712.2), optional occasion (F-707.2) and 1-3 dominant colours (F-712.3, soft preference, part of the cache key).
-// The provider is Claude or Gemini by TUDO_SUGGEST_PROVIDER with one fallback to the other (F-712.2, D62); every
+// The provider is Claude or Gemini by TUDO_SUGGEST_PROVIDER with one fallback to the other (F-712.2, D62); Claude only when TUDO_CLAUDE_SUGGEST_READY=1, otherwise Gemini
+// only with no fallback (D63); every
 // ai_suggest line carries provider, fallback and primaryCode (fixed enums). The Idempotency-Key header is required.
 // Same-day cache (F-707.3): a repeat with the same wardrobe fingerprint, occasion and weather bucket is answered from
 // suggest_cache before the limiter and the paid call (0 credits, no provider call). A shuffle (non-empty avoidIds)

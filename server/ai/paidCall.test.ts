@@ -161,6 +161,7 @@ function setup(
     credits?: ReturnType<typeof fakeCredits>;
     spend?: ReturnType<typeof fakeSpend>;
     suggestProvider?: "claude" | "gemini";
+    claudeReady?: boolean;
     onAttempt?: (a: { provider: string; fallback: boolean; primaryCode: string | null }) => void;
     call?: (p: {
       provider: string;
@@ -194,7 +195,10 @@ function setup(
         spend,
         appKeys,
         aiConfig,
-        targets: kindTargets(o.suggestProvider ?? "claude"),
+        targets: kindTargets({
+          provider: o.suggestProvider ?? "claude",
+          claudeReady: o.claudeReady ?? true,
+        }),
       } as never,
       userId: "u1",
       opKey,
@@ -829,9 +833,26 @@ describe("suggest fallback chain (F-712.2, D62(4))", () => {
     }
   });
 
+  it("suggest, claude not ready: opens only the gemini key, no claude call on gemini failure", async () => {
+    const seen: string[] = [];
+    const t = setup({
+      kind: "suggest",
+      suggestProvider: "claude",
+      claudeReady: false,
+      call: async (c) => {
+        seen.push(c.provider);
+        return { ok: false, code: "provider_unavailable" };
+      },
+    });
+    await t.run();
+    expect(t.appKeys.calls).toEqual(["gemini"]);
+    expect(seen).toEqual(["gemini"]);
+    expect(t.spend.reserves.length).toBe(1);
+  });
+
   it("the suggest estimates for both targets exist (D53: unpriced models are refused)", () => {
     for (const p of ["claude", "gemini"] as const) {
-      for (const tg of kindTargets(p).suggest) {
+      for (const tg of kindTargets({ provider: p, claudeReady: true }).suggest) {
         expect(estimateMicroUsd(tg.provider, tg.model, "suggest")).not.toBeNull();
       }
     }
