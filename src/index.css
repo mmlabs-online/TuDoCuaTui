@@ -3127,6 +3127,11 @@ main {
   border: 1px solid var(--border);
   border-radius: 50%;
 }
+.dark .outfit-color-swatch,
+.dark .choice-chips i,
+.dark .dots i {
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+}
 .outfit-color-hint {
   flex-basis: 100%;
   margin: 4px 0 0;
