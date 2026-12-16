@@ -44,5 +44,6 @@ R2 (never edit an applied migration), `db/migrations/README.md`. This is a follo
 - DB: `migrate` against a throwaway Postgres with a duplicate in a temp directory → non-zero exit, no rows written to the migrations table.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
 
 ## Handoff

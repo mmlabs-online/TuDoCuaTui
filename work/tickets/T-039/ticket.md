@@ -50,6 +50,7 @@ D63 (code gate for D62(8)), D62(3), (4) and (8), D54, D53. F-712 in `docs/featur
 - Integration: suggest route with fake providers and a stored Claude key, variable unset → Claude fake never called.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
 - 2026-12-14: Ming chose a confirmation env var for D62(8) ("dùng biến môi trường xác nhận"); recorded as D63.
 
 ## Handoff

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P3 |
 | Size | XS |
 | Areas | ui |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T02:22:46Z |
+| Claimed by | claude@2026-12-16T02:32:38Z |
 | PR | — |
 
 ## Goal
@@ -41,5 +41,7 @@ F-712 in `docs/feature-list.md` (dominant colour picker); D62(7). R9 (works at 3
 - Manual: Playwright screenshots of the picker at 390px, light and dark, with "Đen" unchecked and checked.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
+- Merge approved (2026-12-16, batch 2026-12-16-1).
 
 ## Handoff
