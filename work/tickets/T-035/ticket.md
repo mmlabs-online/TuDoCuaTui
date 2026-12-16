@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T02:32:38Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/171 |
 
 ## Goal
 In dark mode the "Đen" swatch in the outfit colour picker almost disappears against the dark chip. The user should be able to see every colour they pick.
@@ -45,3 +45,9 @@ F-712 in `docs/feature-list.md` (dominant colour picker); D62(7). R9 (works at 3
 - Merge approved (2026-12-16, batch 2026-12-16-1).
 
 ## Handoff
+
+### 2026-12-16 — claude — DONE
+- Agent calls: 3 (planner×1 sonnet 25k; implementer×1 default 29k; reviewer×1 sonnet 24k; in/out split not reported)
+- Done: `.dark` outline for colour dots (+5 lines CSS); Playwright static-page check; review PASS attempt 1; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/171 (tier medium, merge approved in batch 2026-12-16-1).
+- In progress / next: wait for CI, then agent squash-merges under the batch merge rule.
+- Gotchas: Playwright evidence uses static pages (live picker needs the Node API, R1).
