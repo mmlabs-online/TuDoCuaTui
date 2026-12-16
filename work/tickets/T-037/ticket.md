@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P2 |
 | Size | S |
 | Areas | architecture, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-16T02:22:46Z |
 | PR | — |
 
 ## Goal
@@ -44,5 +44,7 @@ D62(4) (fallback only on provider-side failures; app-side errors never fall back
 - Unit: status → code table; `runPaidCall` with a fake primary returning 400 / 529.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
+- Q1 answered (2026-12-16, batch 2026-12-16-1): option A — a Claude 400 maps to `internal`, stops with no Gemini fallback, refunds. The plan (written for default A) stands as is.
 
 ## Handoff

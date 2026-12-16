@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P3 |
 | Size | XS |
 | Areas | ui |
 | Gate | none |
 | Depends on | F-712.3 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-14 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/171 |
 
 ## Goal
 In dark mode the "Đen" swatch in the outfit colour picker almost disappears against the dark chip. The user should be able to see every colour they pick.
@@ -41,5 +41,13 @@ F-712 in `docs/feature-list.md` (dominant colour picker); D62(7). R9 (works at 3
 - Manual: Playwright screenshots of the picker at 390px, light and dark, with "Đen" unchecked and checked.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
+- Merge approved (2026-12-16, batch 2026-12-16-1).
 
 ## Handoff
+
+### 2026-12-16 — claude — DONE
+- Agent calls: 3 (planner×1 sonnet 25k; implementer×1 default 29k; reviewer×1 sonnet 24k; in/out split not reported)
+- Done: `.dark` outline for colour dots (+5 lines CSS); Playwright static-page check; review PASS attempt 1; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/171 (tier medium, merge approved in batch 2026-12-16-1).
+- In progress / next: wait for CI, then agent squash-merges under the batch merge rule.
+- Gotchas: Playwright evidence uses static pages (live picker needs the Node API, R1).

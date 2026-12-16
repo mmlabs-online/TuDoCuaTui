@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P2 |
 | Size | S |
 | Areas | db, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-16T02:22:46Z |
 | PR | — |
 
 ## Goal
@@ -44,5 +44,6 @@ R2 (never edit an applied migration), `db/migrations/README.md`. This is a follo
 - DB: `migrate` against a throwaway Postgres with a duplicate in a temp directory → non-zero exit, no rows written to the migrations table.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
 
 ## Handoff

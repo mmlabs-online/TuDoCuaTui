@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P2 |
 | Size | S |
 | Areas | data, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-16T02:22:46Z |
 | PR | — |
 
 ## Goal
@@ -45,5 +45,6 @@ R6 (labels ↔ DB ids only through `src/data/mappers.ts` / `src/constants/`), `d
 - DB: item create/update through the API with a bad colour → 400 and no row change.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
 
 ## Handoff
