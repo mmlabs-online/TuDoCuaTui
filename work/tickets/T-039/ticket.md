@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | S |
 | Areas | architecture, security |
@@ -11,7 +11,7 @@
 | Needs Ming | M-69 (sets the variable after the checks; not needed to build or merge) |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T02:22:46Z |
+| Claimed by | claude@2026-12-16T02:42:31Z |
 | PR | — |
 
 ## Goal
