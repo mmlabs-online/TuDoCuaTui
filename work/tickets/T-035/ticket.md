@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P3 |
 | Size | XS |
 | Areas | ui |
@@ -51,3 +51,4 @@ F-712 in `docs/feature-list.md` (dominant colour picker); D62(7). R9 (works at 3
 - Done: `.dark` outline for colour dots (+5 lines CSS); Playwright static-page check; review PASS attempt 1; PR https://github.com/mmlabs-online/TuDoCuaTui/pull/171 (tier medium, merge approved in batch 2026-12-16-1).
 - In progress / next: wait for CI, then agent squash-merges under the batch merge rule.
 - Gotchas: Playwright evidence uses static pages (live picker needs the Node API, R1).
+- 2026-12-16 02:42 — claude — MERGED by agent (batch 2026-12-16-1 merge rule: medium, merge approved, CI green, label risk:medium); checks on updated main green (3010 passed, 515 skipped).

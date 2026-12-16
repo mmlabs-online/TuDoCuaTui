@@ -1,7 +1,7 @@
 // @ts-check
 // The provider and model every signed-in user's text AI call uses (F-706.4, D52 "Gemini for text by default").
 // Suggestions are the exception (F-712.2, D62): Claude or Gemini 3.8 Flash by TUDO_SUGGEST_PROVIDER, the other one
-// as the single fallback. Changing a model is a code change: it must be in the spend price table, else 503 (unpriced).
+// as the single fallback, and Claude only when TUDO_CLAUDE_SUGGEST_READY=1 (D63). Changing a model is a code change: it must be in the spend price table, else 503 (unpriced).
 import { defaultModelOf } from "./catalog.js";
 
 export const SHARED_TEXT = Object.freeze({
@@ -24,16 +24,23 @@ export const SUGGEST_MODELS = Object.freeze({
 /**
  * The ordered provider chain each paid kind calls: the first is tried first, the next one is the single fallback
  * (D62(4)). A kind not listed here is refused before any I/O.
- * @param {"claude" | "gemini"} suggestProvider
+ * Not claudeReady (D63): suggest is Gemini only, whatever the provider, with no fallback.
+ * @param {{ provider: "claude" | "gemini", claudeReady: boolean }} o
  */
-export function kindTargets(suggestProvider) {
-  const other = suggestProvider === "claude" ? "gemini" : "claude";
+export function kindTargets({ provider, claudeReady }) {
+  const other = provider === "claude" ? "gemini" : "claude";
+  const gemini = Object.freeze({
+    provider: /** @type {const} */ ("gemini"),
+    model: SUGGEST_MODELS.gemini,
+  });
   return Object.freeze({
     photo_fill: Object.freeze([SHARED_TEXT]),
-    suggest: Object.freeze([
-      Object.freeze({ provider: suggestProvider, model: SUGGEST_MODELS[suggestProvider] }),
-      Object.freeze({ provider: other, model: SUGGEST_MODELS[other] }),
-    ]),
+    suggest: claudeReady
+      ? Object.freeze([
+          Object.freeze({ provider, model: SUGGEST_MODELS[provider] }),
+          Object.freeze({ provider: other, model: SUGGEST_MODELS[other] }),
+        ])
+      : Object.freeze([gemini]),
     outfit_render: Object.freeze([SHARED_IMAGE]),
   });
 }

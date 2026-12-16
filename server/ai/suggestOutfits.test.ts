@@ -121,6 +121,7 @@ async function start(
     suggestProvider?: "claude" | "gemini";
     capOn?: number;
     omitProvider?: boolean;
+    claudeReady?: boolean;
   } = {},
 ) {
   const kek = await importKek(randomBytes(32).toString("base64"));
@@ -188,6 +189,7 @@ async function start(
               kek,
               // The default stays gemini so the Gemini-shaped fixtures below keep passing (F-712.2, A10).
               suggestProvider: opts.omitProvider ? undefined : (opts.suggestProvider ?? "gemini"),
+              claudeSuggestReady: opts.claudeReady,
               store,
               appKeys: appKeys as never,
               credits: credits as never,
@@ -977,7 +979,11 @@ describe("provider switch and fallback (F-712.2)", () => {
     s.logs.filter((l) => l.event === "ai_suggest").at(-1)!;
 
   it("provider claude: one fetch to CLAUDE_MESSAGES_URL, model claude-sonnet-5-5, max_tokens 2048, x-api-key only", async () => {
-    const s = await start({ suggestProvider: "claude", fetch: byUrl(okClaude, okGemini) });
+    const s = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(okClaude, okGemini),
+    });
     const res = await post(s.base);
     expect(res.status).toBe(200);
     expect(s.state.fetches).toHaveLength(1);
@@ -1004,15 +1010,54 @@ describe("provider switch and fallback (F-712.2)", () => {
     expect(lastLog(s)).toMatchObject({ provider: "gemini", fallback: false, primaryCode: null });
   });
 
-  it("ai without suggestProvider -> claude", async () => {
-    const s = await start({ omitProvider: true, fetch: byUrl(okClaude, okGemini) });
+  it("ai without suggestProvider and without claudeSuggestReady -> gemini only", async () => {
+    const s = await start({
+      omitProvider: true,
+      appKeys: { keys: {} },
+      fetch: byUrl(okClaude, okGemini),
+    });
     expect((await post(s.base)).status).toBe(200);
-    expect(s.state.fetches.map((f) => f.url)).toEqual([CLAUDE_MESSAGES_URL]);
+    expect(s.state.fetches.map((f) => f.url)).toEqual([
+      GEMINI_BASE + "gemini-3.8-flash:generateContent",
+    ]);
+  });
+
+  it("not ready, provider claude, both keys stored: one gemini fetch, appKeys never opens claude", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      appKeys: { keys: {} },
+      fetch: byUrl(okClaude, okGemini),
+    });
+    expect((await post(s.base)).status).toBe(200);
+    expect(s.state.fetches.map((f) => f.url)).toEqual([
+      GEMINI_BASE + "gemini-3.8-flash:generateContent",
+    ]);
+    expect(s.appKeys.calls).not.toContain("claude");
+    expect(lastLog(s)).toMatchObject({ provider: "gemini", fallback: false });
+  });
+
+  it("not ready, provider claude or gemini, gemini 503: error answer, one fetch, no Claude URL, balance unchanged", async () => {
+    for (const p of ["claude", "gemini"] as const) {
+      const s = await start({
+        suggestProvider: p,
+        appKeys: { keys: {} },
+        fetch: byUrl(okClaude, status(503)),
+      });
+      const res = await post(s.base);
+      expect(res.status).toBe(502);
+      expect(s.state.fetches.map((f) => f.url)).toEqual([
+        GEMINI_BASE + "gemini-3.8-flash:generateContent",
+      ]);
+      expect(s.appKeys.calls).not.toContain("claude");
+      expect(s.credits.state.balance).toBe(1000);
+      expect(lastLog(s)).toMatchObject({ provider: "gemini", fallback: false });
+    }
   });
 
   it("claude 503 -> gemini answers: 200, two fetches, one commit, balance 997, fallback logged", async () => {
     const s = await start({
       suggestProvider: "claude",
+      claudeReady: true,
       fetch: byUrl(status(503), okGemini),
     });
     const res = await post(s.base);
@@ -1037,6 +1082,7 @@ describe("provider switch and fallback (F-712.2)", () => {
   it("claude answer fails validateSuggestions -> gemini called once", async () => {
     const s = await start({
       suggestProvider: "claude",
+      claudeReady: true,
       fetch: byUrl(
         () => claudeAnswer({ outfits: [{ items: ["i1", "i9"], reason: "x" }] }),
         okGemini,
@@ -1050,6 +1096,7 @@ describe("provider switch and fallback (F-712.2)", () => {
   it("both fail: 502, balance unchanged, same-key replay answers the last code with no fetch", async () => {
     const s = await start({
       suggestProvider: "claude",
+      claudeReady: true,
       fetch: byUrl(status(503), status(429)),
     });
     const key = randomUUID();
@@ -1065,7 +1112,11 @@ describe("provider switch and fallback (F-712.2)", () => {
   });
 
   it("claude 401 (invalid_key) -> no gemini call, refund", async () => {
-    const s = await start({ suggestProvider: "claude", fetch: byUrl(status(401), okGemini) });
+    const s = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(401), okGemini),
+    });
     const res = await post(s.base);
     expect(await err(res)).toBe("invalid_key");
     expect(s.state.fetches).toHaveLength(1);
@@ -1075,6 +1126,7 @@ describe("provider switch and fallback (F-712.2)", () => {
   it("no claude key, gemini key -> one gemini fetch, fallback:true, primaryCode not_configured", async () => {
     const s = await start({
       suggestProvider: "claude",
+      claudeReady: true,
       appKeys: { keys: { claude: null } },
       fetch: byUrl(okClaude, okGemini),
     });
@@ -1090,7 +1142,11 @@ describe("provider switch and fallback (F-712.2)", () => {
   });
 
   it("replay of a committed fallback op returns the stored outfits, no fetch", async () => {
-    const s = await start({ suggestProvider: "claude", fetch: byUrl(status(503), okGemini) });
+    const s = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(503), okGemini),
+    });
     const key = randomUUID();
     const first = await post(s.base, BODY, {}, key);
     const body = await first.json();
@@ -1112,20 +1168,33 @@ describe("provider switch and fallback (F-712.2)", () => {
 
   it("ai_suggest log keys per path: exactly the fixed set; no key, names, reasons or result", async () => {
     // primary ok
-    const a = await start({ suggestProvider: "claude", fetch: byUrl(okClaude, okGemini) });
+    const a = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(okClaude, okGemini),
+    });
     await (await post(a.base)).text();
     // fallback ok, then a replay of the same key, then a cache hit
-    const b = await start({ suggestProvider: "claude", fetch: byUrl(status(503), okGemini) });
+    const b = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(503), okGemini),
+    });
     const key = randomUUID();
     await (await post(b.base, BODY, {}, key)).text();
     await (await post(b.base, BODY, {}, key)).text();
     await (await post(b.base)).text();
     // both fail
-    const c = await start({ suggestProvider: "claude", fetch: byUrl(status(503), status(503)) });
+    const c = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(503), status(503)),
+    });
     await (await post(c.base)).text();
     // missing primary key
     const d = await start({
       suggestProvider: "claude",
+      claudeReady: true,
       appKeys: { keys: { claude: null } },
       fetch: byUrl(okClaude, okGemini),
     });
@@ -1137,6 +1206,8 @@ describe("provider switch and fallback (F-712.2)", () => {
       expect(Object.keys(l).sort()).toEqual(expected);
     }
     expect(all.filter((l) => l.cache === "hit")).toHaveLength(2);
+    expect(all.some((l) => l.fallback === true)).toBe(true);
+    expect(all.some((l) => l.provider === "claude")).toBe(true);
     const text = JSON.stringify([a, b, c, d].flatMap((s) => s.logs));
     for (const secret of [SHARED_KEY, NAME_SENTINEL, REASON]) expect(text).not.toContain(secret);
   });

@@ -12,7 +12,8 @@ Start contract (T-015): `node server/index.js`, listens on `0.0.0.0:3000` (`PORT
 | `GOOGLE_CLIENT_SECRET` | OAuth client secret. Secret: runtime env only. |
 | `GOOGLE_REFRESH_TOKEN` | Long-lived refresh token (scope `drive.file`). Secret: runtime env only. |
 | `DRIVE_FOLDER_ID` | Id of the `TuDoCuaTui` Drive folder the connect script created |
-| `TUDO_SUGGEST_PROVIDER` | Optional (F-712.2, D62). `claude` (default) or `gemini`: the provider AI outfit suggestions try first; the other one is the single fallback. Exact lowercase; anything else, empty included, exits 2 (the value is never printed). |
+| `TUDO_SUGGEST_PROVIDER` | Optional (F-712.2, D62). `claude` (default) or `gemini`: the provider AI outfit suggestions try first; the other one is the single fallback. Claude is used, as primary or fallback, only when `TUDO_CLAUDE_SUGGEST_READY=1` (D63); without it a Gemini outage means a failed suggestion (no fallback). Exact lowercase; anything else, empty included, exits 2 (the value is never printed). |
+| `TUDO_CLAUDE_SUGGEST_READY` | Optional (T-039, D63). Unset: suggestions run on Gemini only, whatever `TUDO_SUGGEST_PROVIDER` says, and the server logs once at start that Claude suggestions are off. Exactly `1`: Claude is allowed (set as the last step of M-69). Any other value, empty included, exits 2 (the value is never printed). |
 | `AI_KEK` | Base64 of 32 random bytes (T-018). Secret: runtime env only. Unset: AI routes answer 503; malformed: exit 2. Removed from `process.env` after startup. |
 | `NODE_ENV` | With `production`, `MM_IDENTITY_ISSUER` must be the production issuer. |
 | `PORT` | Default 3000 |
