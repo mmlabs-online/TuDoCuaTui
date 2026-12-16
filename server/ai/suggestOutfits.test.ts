@@ -1044,7 +1044,7 @@ describe("provider switch and fallback (F-712.2)", () => {
         fetch: byUrl(okClaude, status(503)),
       });
       const res = await post(s.base);
-      expect(res.status).toBeGreaterThanOrEqual(500);
+      expect(res.status).toBe(502);
       expect(s.state.fetches.map((f) => f.url)).toEqual([
         GEMINI_BASE + "gemini-3.8-flash:generateContent",
       ]);
@@ -1168,20 +1168,33 @@ describe("provider switch and fallback (F-712.2)", () => {
 
   it("ai_suggest log keys per path: exactly the fixed set; no key, names, reasons or result", async () => {
     // primary ok
-    const a = await start({ suggestProvider: "claude", fetch: byUrl(okClaude, okGemini) });
+    const a = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(okClaude, okGemini),
+    });
     await (await post(a.base)).text();
     // fallback ok, then a replay of the same key, then a cache hit
-    const b = await start({ suggestProvider: "claude", fetch: byUrl(status(503), okGemini) });
+    const b = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(503), okGemini),
+    });
     const key = randomUUID();
     await (await post(b.base, BODY, {}, key)).text();
     await (await post(b.base, BODY, {}, key)).text();
     await (await post(b.base)).text();
     // both fail
-    const c = await start({ suggestProvider: "claude", fetch: byUrl(status(503), status(503)) });
+    const c = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(503), status(503)),
+    });
     await (await post(c.base)).text();
     // missing primary key
     const d = await start({
       suggestProvider: "claude",
+      claudeReady: true,
       appKeys: { keys: { claude: null } },
       fetch: byUrl(okClaude, okGemini),
     });
@@ -1193,6 +1206,8 @@ describe("provider switch and fallback (F-712.2)", () => {
       expect(Object.keys(l).sort()).toEqual(expected);
     }
     expect(all.filter((l) => l.cache === "hit")).toHaveLength(2);
+    expect(all.some((l) => l.fallback === true)).toBe(true);
+    expect(all.some((l) => l.provider === "claude")).toBe(true);
     const text = JSON.stringify([a, b, c, d].flatMap((s) => s.logs));
     for (const secret of [SHARED_KEY, NAME_SENTINEL, REASON]) expect(text).not.toContain(secret);
   });

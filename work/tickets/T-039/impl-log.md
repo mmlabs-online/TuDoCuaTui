@@ -16,3 +16,16 @@ Existing F-712.2 Claude-path tests in suggestOutfits.test.ts now pass `claudeRea
 Checks (with TEST_DATABASE_URL on a throwaway PG16): format:check ok; typecheck exit 0; test 235 files / 3535 tests passed; build ok.
 Out-of-plan files: none (`pnpm format` touched no other files). Follow-ups: none new (plan's follow-ups stand).
 Scope self-check: only plan files changed; not committed.
+
+## Attempt 2 (REWORK)
+
+Files touched
+- `server/ai/suggestOutfits.test.ts` — required because review blocker: test "ai_suggest log keys per path" now passes `claudeReady: true` on its four `start()` calls; after the field-check loop it asserts some log has `fallback === true` and some has `provider === "claude"`. Minor note: the loose `>= 500` status assert (not-ready/gemini 503 test) tightened to the exact `502`.
+
+Checks (TEST_DATABASE_URL against a throwaway Postgres 16, removed afterwards)
+- pnpm format:check: all files correct format
+- pnpm typecheck: exit 0
+- pnpm test: Test Files 235 passed, Tests 3535 passed (one earlier run had a flaky OutfitsModal try-on failure under load; passes in isolation and in the full re-run)
+- pnpm build: built OK
+
+Out-of-plan files: none. Follow-ups: none. Not committed.
