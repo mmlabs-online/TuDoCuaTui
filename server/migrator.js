@@ -23,6 +23,14 @@ export class MigrationError extends Error {
   }
 }
 
+/**
+ * @param {string} version
+ * @param {string} a
+ * @param {string} b
+ */
+const duplicateVersion = (version, a, b) =>
+  new MigrationError(`duplicate migration version ${version}: ${a} and ${b}`, 2);
+
 /** @param {string} filename */
 export function parseMigrationFilename(filename) {
   const m = FILENAME_RE.exec(filename);
@@ -45,6 +53,15 @@ export function planMigrations(local, applied) {
   const sortedLocal = [...local].sort((a, b) => a.version.localeCompare(b.version));
   const newestLocal = sortedLocal.length ? sortedLocal[sortedLocal.length - 1].version : "";
   const localByVersion = new Map(sortedLocal.map((m) => [m.version, m]));
+  if (localByVersion.size !== sortedLocal.length) {
+    const first = new Map();
+    for (const m of sortedLocal) {
+      const prev = first.get(m.version);
+      if (prev)
+        throw duplicateVersion(m.version, `${m.version}_${prev}.sql`, `${m.version}_${m.name}.sql`);
+      first.set(m.version, m.name);
+    }
+  }
   const appliedVersions = new Set(applied.map((a) => a.version));
 
   const ahead = [];
@@ -80,9 +97,14 @@ export async function readMigrationFiles(dir) {
     throw new MigrationError("migrations directory not found", 2);
   }
   const files = [];
+  /** @type {Map<string, string>} version -> first file name */
+  const seen = new Map();
   for (const f of entries.filter((e) => e.endsWith(".sql")).sort()) {
     const parsed = parseMigrationFilename(f);
     if (!parsed) throw new MigrationError(`invalid migration file name: ${f}`, 2);
+    const prev = seen.get(parsed.version);
+    if (prev) throw duplicateVersion(parsed.version, prev, f);
+    seen.set(parsed.version, f);
     const sql = await readFile(path.join(dir, f), "utf8");
     files.push({ ...parsed, sql, checksum: checksum(sql) });
   }
