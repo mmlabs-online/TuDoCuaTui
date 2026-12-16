@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P2 |
 | Size | S |
 | Areas | db, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T02:22:46Z |
+| Claimed by | claude@2026-12-16T03:53:53Z |
 | PR | — |
 
 ## Goal

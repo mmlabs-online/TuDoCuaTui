@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | S |
 | Areas | architecture, security |
@@ -62,3 +62,5 @@ D63 (code gate for D62(8)), D62(3), (4) and (8), D54, D53. F-712 in `docs/featur
 - PR #172 opened. Tier high, so the agent does not merge it. Stopped: waiting for Ming to merge PR #172, then `/run-batch --resume` (next: T-036).
 - Agent calls: implementer x2, reviewer x2, security auditor x1. Tokens about 53k + 23k (implementer), 58k + 37k (reviewer), 44k (security).
 
+### 2026-12-16 03:53 — claude (batch 2026-12-16-1)
+- Ming merged PR #172 (squash 15a409a). State: MERGED.
