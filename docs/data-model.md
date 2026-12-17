@@ -62,7 +62,7 @@ erDiagram
 - category: `top, bottom, dress, set, shoes, ao_dai, outer, bikini, accessory, other` (D29; `bag`, `sport`, `home` retired, kept in the enum)
 - status: `active, stored, laundry, lent, out`
 - season: `spring, summer, autumn, winter`
-- colors: `den, trang, xam, kem, be, nau, do, hong, cam, vang, xanhla, reu, xanhduong, navy, tim, hoatiet`
+- colors: `den, trang, xam, kem, be, nau, do, hong, cam, vang, xanhla, reu, xanhduong, navy, tim, hoatiet` (enforced by the API since T-038; no DB constraint, older rows may hold other values)
 
 ## Backlog (v2)
 - `outfits`, `outfit_items`; "mặc cả bộ" writes one wear_log per item.

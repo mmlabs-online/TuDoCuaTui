@@ -130,6 +130,37 @@ describe.skipIf(!dbAvailable)("/api with real Postgres", () => {
     expect((await pool.query("select count(*)::int as n from locations")).rows[0].n).toBe(1);
   });
 
+  it("colors: unknown id, label, wrong case -> 400 invalidValue, row unchanged", async () => {
+    const r0 = await put(uuid(9), { name: "x", colors: ["purple"] });
+    expect(r0.status).toBe(400);
+    expect(await list()).toHaveLength(0);
+    const first = (await (await put(uuid(1), { name: "x", colors: ["den"] })).json()).item;
+    for (const colors of [["Đen"], ["DEN"], ["den", "nope"]]) {
+      const r = await put(uuid(1), { name: "x", colors });
+      expect(r.status).toBe(400);
+      expect((await r.json()).error).toMatchObject({
+        code: "invalid_input",
+        field: "colors",
+        reason: "invalidValue",
+      });
+    }
+    const rows = await list();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].colors).toEqual(["den"]);
+    expect(rows[0].updated_at).toBe(first.updated_at);
+  });
+
+  it("stored unknown colours still load via GET /api/items; a save with known ids replaces them", async () => {
+    await pool.query(
+      `insert into items (id, user_id, name, colors) values ('${uuid(5)}', '${OWNER_A}', 'old', '{purple,Đỏ,den}')`,
+    );
+    const rows = await list();
+    expect(rows[0].colors).toEqual(["purple", "Đỏ", "den"]);
+    const r = await put(uuid(5), { name: "old", colors: ["do", "den"] });
+    expect(r.status).toBe(200);
+    expect((await list())[0].colors).toEqual(["do", "den"]);
+  });
+
   it("full round-trip of every field", async () => {
     const body = {
       name: "Áo dài 😀",
@@ -141,7 +172,7 @@ describe.skipIf(!dbAvailable)("/api with real Postgres", () => {
       price: 1250000,
       purchase_date: "2025-12-31",
       location_name: "Tủ phòng ngủ",
-      colors: ["đỏ", "vàng"],
+      colors: ["do", "vang"],
       seasons: ["spring", "winter"],
       tags: ["tết", "😀"],
       notes: "Giặt khô",

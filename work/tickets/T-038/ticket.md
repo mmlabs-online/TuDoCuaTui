@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | DONE |
 | Priority | P2 |
 | Size | S |
 | Areas | data, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-16T02:22:46Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/175 |
 
 ## Goal
 Item writes accept any string up to 50 characters in `colors`. Outfit suggestions, the colour picker and the style rules rely on the fixed colour id list, so an unknown value is silently ignored or lost. The API should reject unknown colour ids, as it already does for other fixed lists.
@@ -48,3 +48,11 @@ R6 (labels ↔ DB ids only through `src/data/mappers.ts` / `src/constants/`), `d
 - Plan approved (2026-12-16, batch 2026-12-16-1): Ming 2026-12-16: "duyệt hết; câu 1 A; câu 2 mặc định; cho merge T-035"; plan defaults accepted.
 
 ## Handoff
+
+### 2026-12-17 03:37 — claude (batch 2026-12-16-1)
+- Implement attempt 1. Review: PASS. Security audit: PASS.
+- Checks green: format, typecheck, 3554 tests with the DB, build. The 4 regression tests fail on the old code.
+- PR #175 opened. Tier is high, so the agent does not merge it.
+- Stopped: Ming should run the read-only colour query (plan.md), then merge PR #175, then run `/run-batch --resume` to close the batch.
+- Agent calls: implementer x1 (37k), reviewer x1 (42k), security x1 (37k).
+

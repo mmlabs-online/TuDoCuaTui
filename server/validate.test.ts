@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
+  COLOR_IDS,
   DEPRECATED_CATEGORIES,
   SEASONS,
   STATUSES,
@@ -119,14 +120,58 @@ describe("parseItemInput", () => {
     }
   });
 
-  it("colors/tags: arrays of strings; 50 ok, 51 -> tooMany; 51 code points -> tooLong; bad types -> invalidType", () => {
-    for (const f of ["colors", "tags"]) {
-      expect(good({ name: "a", [f]: Array(50).fill("x") })[f as "tags"]).toHaveLength(50);
-      expect(bad({ name: "a", [f]: Array(51).fill("x") })).toEqual({ field: f, reason: "tooMany" });
-      expect(bad({ name: "a", [f]: ["😀".repeat(51)] })).toEqual({ field: f, reason: "tooLong" });
-      expect(bad({ name: "a", [f]: "x" })).toEqual({ field: f, reason: "invalidType" });
-      expect(bad({ name: "a", [f]: [1] })).toEqual({ field: f, reason: "invalidType" });
+  it("tags: arrays of strings; 50 ok, 51 -> tooMany; 51 code points -> tooLong; bad types -> invalidType", () => {
+    expect(good({ name: "a", tags: Array(50).fill("x") }).tags).toHaveLength(50);
+    expect(bad({ name: "a", tags: Array(51).fill("x") })).toEqual({
+      field: "tags",
+      reason: "tooMany",
+    });
+    expect(bad({ name: "a", tags: ["😀".repeat(51)] })).toEqual({
+      field: "tags",
+      reason: "tooLong",
+    });
+    expect(bad({ name: "a", tags: "x" })).toEqual({ field: "tags", reason: "invalidType" });
+    expect(bad({ name: "a", tags: [1] })).toEqual({ field: "tags", reason: "invalidType" });
+  });
+
+  it("colors: structure errors keep their reasons", () => {
+    expect(good({ name: "a", colors: Array(50).fill("den") }).colors).toHaveLength(50);
+    expect(bad({ name: "a", colors: Array(51).fill("den") })).toEqual({
+      field: "colors",
+      reason: "tooMany",
+    });
+    expect(bad({ name: "a", colors: "x" })).toEqual({ field: "colors", reason: "invalidType" });
+    expect(bad({ name: "a", colors: [1] })).toEqual({ field: "colors", reason: "invalidType" });
+  });
+
+  it("colors: every COLOR_IDS value ok, all 16 together ok, [] and missing -> []", () => {
+    for (const c of COLOR_IDS) expect(good({ name: "a", colors: [c] }).colors).toEqual([c]);
+    expect(COLOR_IDS).toHaveLength(16);
+    expect(good({ name: "a", colors: [...COLOR_IDS] }).colors).toEqual(COLOR_IDS);
+    expect(good({ name: "a", colors: [] }).colors).toEqual([]);
+    expect(good({ name: "a" }).colors).toEqual([]);
+  });
+
+  it("colors: unknown id, label, wrong case, '' -> invalidValue", () => {
+    for (const c of [
+      ["purple"],
+      ["Đen"],
+      ["Đỏ"],
+      ["đen"],
+      ["DEN"],
+      ["Den"],
+      [" den"],
+      [""],
+      ["den", "x"],
+      ["Hoạ tiết"],
+      ["Đỏ".normalize("NFD")],
+    ]) {
+      expect(bad({ name: "a", colors: c })).toEqual({ field: "colors", reason: "invalidValue" });
     }
+  });
+
+  it("colors: duplicates of a known id are kept as sent", () => {
+    expect(good({ name: "a", colors: ["den", "den"] }).colors).toEqual(["den", "den"]);
   });
 
   it("seasons: subset ok; unknown or label -> invalidValue", () => {
@@ -294,6 +339,13 @@ describe("parseBackup", () => {
     if (r.ok) throw new Error("expected a failure");
     return { field: r.field, reason: r.reason };
   };
+
+  it("an item with an unknown colour -> items[0].colors invalidValue", () => {
+    expect(err(file({ items: [item(1, { colors: ["purple"] })] }))).toEqual({
+      field: "items[0].colors",
+      reason: "invalidValue",
+    });
+  });
 
   it("lower-cases every id; A and a in one list are a duplicate", () => {
     const up = (n: number) => u(n).replace(/0/g, "A");

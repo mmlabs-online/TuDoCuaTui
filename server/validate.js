@@ -156,7 +156,7 @@ export function parseItemInput(body) {
     locationName = t === "" ? null : t;
   }
 
-  const colors = stringArray(b.colors, "colors", 50, null);
+  const colors = stringArray(b.colors, "colors", 50, COLOR_IDS);
   if ("ok" in colors) return colors;
   const seasons = stringArray(b.seasons, "seasons", 50, SEASONS);
   if ("ok" in seasons) return seasons;
