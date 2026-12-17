@@ -49,7 +49,7 @@ JSON only. Without `DATABASE_URL` every endpoint validates its input, then answe
 | `GET /api/items` | 200 `{ items: ItemRow[] }`, newest first |
 | `GET /api/auth/me` | 200 `{ id, email, role }` from the verified token only (no DB access, `Cache-Control: no-store`): `id` is the token `sub`, `email` the token's email claim (`null` if absent), `role` is `"owner"` for `TUDO_OWNER_SUB`, else `"admin"` when the token `roles` claim contains exactly `tudocuatui:admin` (F-1200, D60), else `"user"`. Other methods 405 `Allow: GET` (T-028.4) |
 | `GET /api/locations` | 200 `{ locations: string[] }`, by `sort_order, name` |
-| `PUT /api/items/:id` | 200 `{ item: ItemRow }`; idempotent upsert, full replacement (omitted optional fields reset to defaults); body is `itemToRow` minus `id`/`location_id`, plus `location_name` (NFC, get-or-create); unknown keys ignored |
+| `PUT /api/items/:id` | 200 `{ item: ItemRow }`; idempotent upsert, full replacement (omitted optional fields reset to defaults); body is `itemToRow` minus `id`/`location_id`, plus `location_name` (NFC, get-or-create); unknown keys ignored; `colors` only ids from `COLOR_IDS` (else 400 `invalidValue`) |
 | `DELETE /api/items/:id` | 204, also when the item is already gone |
 | `PUT /api/items/:id/photo` (raw JPEG body, `Content-Type: image/jpeg`) | 200 `{ item: ItemRow }`; stores the file in Drive and replaces the item's single primary photo |
 | `DELETE /api/items/:id/photo?photo=<uuid>` | 204. `photo` is required (exactly one uuid, else 400 `invalid_input` field `photo`). Deletes only if that id is still the item's photo, under the item lock; a stale id (already replaced or removed), no photo or no item is a 204 no-op, never 409 |

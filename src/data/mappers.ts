@@ -192,7 +192,9 @@ export function itemToRow(it: Item, locationId: string | null): ItemInsert {
     price: it.price > 0 ? Math.round(it.price) : null,
     purchase_date: it.purchaseDate ? it.purchaseDate.slice(0, 10) : null,
     location_id: locationId,
-    colors: it.colors.map((c) => COLOR_TO_DB[c] ?? c),
+    colors: it.colors.flatMap((c) =>
+      own(COLOR_TO_DB, c) ? [COLOR_TO_DB[c]] : own(COLOR_FROM_DB, c) ? [c] : [],
+    ),
     seasons: it.seasons.map((s) => SEASON_TO_DB[s]).filter(Boolean),
     tags: it.tags,
     notes: it.notes.trim() || null,

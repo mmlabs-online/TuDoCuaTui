@@ -233,10 +233,17 @@ describe("rowToItem / itemToRow", () => {
     expect(row.status).toBe("active");
   });
 
-  test("itemToRow drops unknown seasons, keeps unknown colors", () => {
-    const row = itemToRow(makeItem({ seasons: ["Xuân", "Mưa"], colors: ["Đen", "Lạ"] }), null);
+  test("itemToRow drops unknown seasons", () => {
+    const row = itemToRow(makeItem({ seasons: ["Xuân", "Mưa"] }), null);
     expect(row.seasons).toEqual(["spring"]);
-    expect(row.colors).toEqual(["den", "Lạ"]);
+  });
+
+  test("itemToRow keeps known colours, maps legacy labels, drops unknown ones", () => {
+    const row = itemToRow(
+      makeItem({ colors: ["Đen", "Lạ", "mystery", "DEN", "do", "constructor"] }),
+      null,
+    );
+    expect(row.colors).toEqual(["den", "do"]);
   });
 
   test("itemToRow sets id only for UUIDs", () => {
