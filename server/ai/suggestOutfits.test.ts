@@ -1079,6 +1079,45 @@ describe("provider switch and fallback (F-712.2)", () => {
     });
   });
 
+  it("claude 400 -> no gemini call: 500 internal, refunded, spend charged, logged", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(400), okGemini),
+    });
+    const res = await post(s.base);
+    expect([res.status, await err(res)]).toEqual([500, "internal"]);
+    expect(s.state.fetches.map((f) => f.url)).toEqual([CLAUDE_MESSAGES_URL]);
+    expect(s.credits.log).toEqual(["reserve:suggest", "refund"]);
+    expect(s.credits.state.balance).toBe(1000);
+    expect(s.spend.settles.map((x) => x.outcome)).toEqual(["internal"]);
+    expect(lastLog(s)).toMatchObject({
+      code: "internal",
+      provider: "claude",
+      fallback: false,
+      primaryCode: null,
+    });
+  });
+
+  it("claude 529 -> gemini answers once: 200, two fetches, primaryCode provider_rate_limited", async () => {
+    const s = await start({
+      suggestProvider: "claude",
+      claudeReady: true,
+      fetch: byUrl(status(529), okGemini),
+    });
+    expect((await post(s.base)).status).toBe(200);
+    expect(s.state.fetches.map((f) => f.url)).toEqual([
+      CLAUDE_MESSAGES_URL,
+      GEMINI_BASE + "gemini-3.8-flash:generateContent",
+    ]);
+    expect(s.spend.settles.map((x) => x.outcome)).toEqual(["provider_rate_limited", "ok"]);
+    expect(lastLog(s)).toMatchObject({
+      provider: "gemini",
+      fallback: true,
+      primaryCode: "provider_rate_limited",
+    });
+  });
+
   it("claude answer fails validateSuggestions -> gemini called once", async () => {
     const s = await start({
       suggestProvider: "claude",

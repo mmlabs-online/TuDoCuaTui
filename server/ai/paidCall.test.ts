@@ -4,6 +4,7 @@ import { BODY_TIMEOUTS } from "../photos.js";
 import { failingAiConfig, fakeAiConfig } from "../test/aiConfig.js";
 import { fakeAppKeys, fakeCredits, fakeSpend, SHARED_KEY } from "../test/fake-ai.js";
 import { AI_ERROR_STATUS } from "./catalog.js";
+import { mapClaudeError } from "./providerErrors.js";
 import { CREDIT_PRICES, RESERVATION_TTL_MS } from "./creditMath.js";
 import { estimateMicroUsd } from "./spendPrices.js";
 import { OPENAI_EDITS_TIMEOUT_MS } from "./openai.js";
@@ -628,6 +629,7 @@ describe("suggest fallback chain (F-712.2, D62(4))", () => {
       ["key_forbidden", 1],
       ["model_unavailable", 1],
       ["bad_request", 1],
+      ["internal", 1],
     ];
     for (const [code, calls] of rows) {
       const s = scripted(fail(code));
@@ -665,6 +667,26 @@ describe("suggest fallback chain (F-712.2, D62(4))", () => {
       { provider: "claude", fallback: false, primaryCode: null },
       { provider: "gemini", fallback: true, primaryCode: "provider_rate_limited" },
     ]);
+  });
+
+  it("a Claude 400 (mapClaudeError) never falls back: one call, refunded with internal, answered 500, spend settled internal", async () => {
+    const s = scripted(fail(mapClaudeError(400)));
+    const t = setup({ kind: "suggest", call: s.call });
+    await t.run();
+    expect(s.providers).toEqual(["claude"]);
+    expect(t.spend.settles.map((x) => x.outcome)).toEqual(["internal"]);
+    expect(t.credits.log).toEqual(["reserve:suggest", "refund"]);
+    expect(t.credits.ops.get("u1:k1")).toMatchObject({ state: "refunded", errorCode: "internal" });
+    expect(t.answers).toEqual([["fail", 500, "internal"]]);
+  });
+
+  it("a Claude 529 (mapClaudeError) falls back exactly once: claude then gemini, settles [provider_rate_limited, ok], one commit", async () => {
+    const s = scripted(fail(mapClaudeError(529)));
+    const t = setup({ kind: "suggest", call: s.call });
+    await t.run();
+    expect(s.providers).toEqual(["claude", "gemini"]);
+    expect(t.spend.settles.map((x) => x.outcome)).toEqual(["provider_rate_limited", "ok"]);
+    expect(t.credits.log).toEqual(["reserve:suggest", "commit"]);
   });
 
   it("both fail: two settles, one refund with the last code, answered with the last code", async () => {
