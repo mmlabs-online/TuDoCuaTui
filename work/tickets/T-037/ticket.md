@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | S |
 | Areas | architecture, security |
@@ -57,3 +57,5 @@ D62(4) (fallback only on provider-side failures; app-side errors never fall back
 - Stopped: Ming merges PR #174, then runs `/run-batch --resume` (next: T-038).
 - Agent calls: implementer x1 (47k), reviewer x1 (46k), security x1 (47k).
 
+### 2026-12-17 03:30 — claude (batch 2026-12-16-1)
+- Ming merged PR #174 (squash 7c17077). State: MERGED.
