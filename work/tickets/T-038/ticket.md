@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | S |
 | Areas | data, security |
@@ -56,3 +56,5 @@ R6 (labels ↔ DB ids only through `src/data/mappers.ts` / `src/constants/`), `d
 - Stopped: Ming should run the read-only colour query (plan.md), then merge PR #175, then run `/run-batch --resume` to close the batch.
 - Agent calls: implementer x1 (37k), reviewer x1 (42k), security x1 (37k).
 
+### 2026-12-17 03:49 — claude (batch 2026-12-16-1)
+- Ming merged PR #175 (squash 36cc903). State: MERGED.
