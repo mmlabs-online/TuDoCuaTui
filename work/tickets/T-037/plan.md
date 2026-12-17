@@ -1,4 +1,4 @@
-Status: BLOCKED
+Status: READY (Q1 = A, Ming 2026-12-16)
 
 # Plan — T-037: Map Claude 400 and 529 to their own error codes
 

@@ -210,9 +210,9 @@ describe("tagPhotoWithClaude", () => {
       [403, "key_forbidden"],
       [404, "model_unavailable"],
       [429, "provider_rate_limited"],
-      [400, "provider_unavailable"],
+      [400, "internal"],
       [500, "provider_unavailable"],
-      [529, "provider_unavailable"],
+      [529, "provider_rate_limited"],
     ];
     for (const [status, code] of cases) {
       const g = guarded(status);
@@ -297,7 +297,10 @@ describe("suggestWithClaude", () => {
       [403, "key_forbidden"],
       [404, "model_unavailable"],
       [429, "provider_rate_limited"],
+      [400, "internal"],
+      [529, "provider_rate_limited"],
       [500, "provider_unavailable"],
+      [503, "provider_unavailable"],
     ];
     for (const [status, code] of cases) {
       expect(await run(fetchOf(async () => json({}, status)))).toEqual({ ok: false, code });

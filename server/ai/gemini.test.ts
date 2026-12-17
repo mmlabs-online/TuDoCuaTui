@@ -79,8 +79,8 @@ function oversizedError() {
 const ERROR_CASES: [() => Response, string][] = [
   [() => googleError(400, "API_KEY_INVALID"), "invalid_key"],
   [() => googleError(400, undefined, { status: "FAILED_PRECONDITION" }), "key_forbidden"],
-  [() => googleError(400), "provider_unavailable"],
-  [() => new Response("not json", { status: 400 }), "provider_unavailable"],
+  [() => googleError(400), "internal"],
+  [() => new Response("not json", { status: 400 }), "internal"],
   [() => googleError(401), "invalid_key"],
   [() => googleError(403, "SERVICE_DISABLED"), "key_forbidden"],
   [() => googleError(404), "model_unavailable"],
@@ -150,7 +150,7 @@ describe("checkGeminiKey", () => {
       key: SENTINEL,
       model: MODEL,
     });
-    expect(r).toEqual({ ok: false, code: "provider_unavailable" });
+    expect(r).toEqual({ ok: false, code: "internal" });
     expect(big.cancel).toHaveBeenCalled();
   });
 
@@ -399,7 +399,7 @@ describe("tagPhotoWithGemini", () => {
     const big = oversizedError();
     expect(await run(fetchOf(async () => big.res))).toEqual({
       ok: false,
-      code: "provider_unavailable",
+      code: "internal",
     });
     expect(big.cancel).toHaveBeenCalled();
   });

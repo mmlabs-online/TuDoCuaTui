@@ -1,7 +1,7 @@
 // @ts-check
 // Provider HTTP status (and, for Gemini, an allowlisted google.rpc reason) -> AiErrorCode.
 
-/** @param {number} status @returns {"invalid_key" | "key_forbidden" | "model_unavailable" | "provider_rate_limited" | "provider_unavailable"} */
+/** @param {number} status @returns {"invalid_key" | "key_forbidden" | "model_unavailable" | "provider_rate_limited" | "provider_unavailable" | "internal"} */
 export function mapClaudeError(status) {
   switch (status) {
     case 401:
@@ -11,6 +11,12 @@ export function mapClaudeError(status) {
     case 404:
       return "model_unavailable";
     case 429:
+      return "provider_rate_limited";
+    // 400: our request was wrong, an app-side code that never falls back (D62(4)).
+    case 400:
+      return "internal";
+    // 529: Anthropic overloaded and not billed; a fallback code that releases the spend estimate.
+    case 529:
       return "provider_rate_limited";
     default:
       return "provider_unavailable";
@@ -58,7 +64,7 @@ export function mapGeminiError(status, reason) {
       if (reason === "API_KEY_INVALID") return "invalid_key";
       return reason === "FAILED_PRECONDITION" || GEMINI_REASONS.has(reason)
         ? "key_forbidden"
-        : "provider_unavailable";
+        : "internal";
     case 401:
       return "invalid_key";
     case 403:
@@ -87,9 +93,14 @@ export function openAiErrorCodeOf(body) {
 /**
  * A 429 with insufficient_quota is a reached console cap or billing limit that only the owner can fix, so it is
  * key_forbidden, not a retryable rate limit (F-711.2 A6).
- * @param {number} status @param {string} code @returns {ReturnType<typeof mapClaudeError>}
+ * @param {number} status @param {string} code
+ * @returns {Exclude<ReturnType<typeof mapClaudeError>, "internal">}
  */
 export function mapOpenAiError(status, code) {
   if (status === 429 && code === "insufficient_quota") return "key_forbidden";
-  return mapClaudeError(status);
+  // OpenAI keeps its pre-T-037 mapping: 400 and 529 stay provider_unavailable.
+  if (status === 400 || status === 529) return "provider_unavailable";
+  return /** @type {Exclude<ReturnType<typeof mapClaudeError>, "internal">} */ (
+    mapClaudeError(status)
+  );
 }

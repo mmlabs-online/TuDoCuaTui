@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { AI_ERROR_STATUS } from "./catalog.js";
+import { FALLBACK_CODES } from "./paidCall.js";
 import {
   geminiReasonOf,
   mapClaudeError,
@@ -19,9 +20,13 @@ describe("mapClaudeError", () => {
       [500, "provider_unavailable"],
       [502, "provider_unavailable"],
       [503, "provider_unavailable"],
-      [529, "provider_unavailable"],
-      [400, "provider_unavailable"],
+      [504, "provider_unavailable"],
+      [599, "provider_unavailable"],
+      [529, "provider_rate_limited"],
+      [400, "internal"],
+      [402, "provider_unavailable"],
       [408, "provider_unavailable"],
+      [413, "provider_unavailable"],
       [418, "provider_unavailable"],
       [0, "provider_unavailable"],
     ];
@@ -29,6 +34,14 @@ describe("mapClaudeError", () => {
       expect(mapClaudeError(status)).toBe(code);
       expect(code in AI_ERROR_STATUS).toBe(true);
     }
+  });
+});
+
+describe("400 and 529 against the fallback set (D62(4))", () => {
+  it("400 is app-side and never falls back; 529 falls back", () => {
+    expect(FALLBACK_CODES.has(mapClaudeError(400))).toBe(false);
+    expect(FALLBACK_CODES.has(mapGeminiError(400, "other"))).toBe(false);
+    expect(FALLBACK_CODES.has(mapClaudeError(529))).toBe(true);
   });
 });
 
@@ -104,7 +117,7 @@ describe("mapGeminiError", () => {
       [400, "API_KEY_INVALID", "invalid_key"],
       [400, "FAILED_PRECONDITION", "key_forbidden"],
       [400, "API_KEY_SERVICE_BLOCKED", "key_forbidden"],
-      [400, "other", "provider_unavailable"],
+      [400, "other", "internal"],
       [401, "other", "invalid_key"],
       [401, "API_KEY_INVALID", "invalid_key"],
       [403, "other", "key_forbidden"],
@@ -140,6 +153,7 @@ describe("mapOpenAiError / openAiErrorCodeOf", () => {
       [400, "moderation_blocked", "provider_unavailable"],
       [500, "other", "provider_unavailable"],
       [503, "other", "provider_unavailable"],
+      [529, "other", "provider_unavailable"],
     ];
     for (const [status, code, expected] of table) {
       expect(mapOpenAiError(status, code), `${status} ${code}`).toBe(expected);
