@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-17T03:09:56Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/174 |
 
 ## Goal
 `mapClaudeError` maps every status it does not know (including 400 and 529) to `provider_unavailable`, and D62(4) falls back to Gemini on that code. A 400 means our request is wrong, so a fallback only spends a second call. A 529 means Anthropic is overloaded. Each should get the code that matches what happened, so fallback, logs and user messages are correct.
@@ -48,3 +48,12 @@ D62(4) (fallback only on provider-side failures; app-side errors never fall back
 - Q1 answered (2026-12-16, batch 2026-12-16-1): option A — a Claude 400 maps to `internal`, stops with no Gemini fallback, refunds. The plan (written for default A) stands as is.
 
 ## Handoff
+
+### 2026-12-17 03:19 — claude (batch 2026-12-16-1)
+- Plan was BLOCKED on Q1. Ming answered A on 2026-12-16. plan.md status is now READY.
+- Implement attempt 1. Reviewer: PASS. Security audit: PASS (no red or yellow findings).
+- Checks green: format, typecheck, 3546 tests with the DB, build. The 11 regression tests fail on the old mapper.
+- PR #174 opened. Tier is high, so the agent does not merge it.
+- Stopped: Ming merges PR #174, then runs `/run-batch --resume` (next: T-038).
+- Agent calls: implementer x1 (47k), reviewer x1 (46k), security x1 (47k).
+
