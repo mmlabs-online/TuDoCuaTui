@@ -109,6 +109,24 @@ describe.skipIf(!dbAvailable)("runMigrations (real Postgres)", () => {
     expect(await versions()).toEqual([]);
   });
 
+  it("duplicate version rejects and leaves the database untouched", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tudo-mig-"));
+    tmpDirs.push(dir);
+    await writeFile(path.join(dir, "20260101000000_a.sql"), "create table t_dup_a (id int);\n");
+    await writeFile(path.join(dir, "20260101000000_b.sql"), "create table t_dup_b (id int);\n");
+    const err = await run(dir).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(MigrationError);
+    expect((err as MigrationError).exitCode).toBe(2);
+    const rows = await query(
+      db.url,
+      "select to_regclass('schema_migrations') as s, to_regclass('t_dup_a') as a, to_regclass('t_dup_b') as b",
+    );
+    expect(rows[0]).toEqual({ s: null, a: null, b: null });
+  });
+
   it("checksum mismatch fails and applies nothing", async () => {
     const dir = await tempCopy("ok");
     tmpDirs.push(dir);

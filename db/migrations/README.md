@@ -3,6 +3,7 @@
 Plain SQL applied by `node server/migrate.js` (the `migrate` one-shot service, D24).
 
 - File name: `YYYYMMDDHHMMSS_snake_case.sql`. Any other `.sql` name is a configuration error.
+- Versions (the 14-digit prefix) must be unique; the migrator refuses to run (exit 2) if two files share one.
 - Forward-only. Never edit an applied migration (its checksum is recorded); add a new file.
 - Each file runs in its own transaction. Do not write `begin`/`commit`, `create index concurrently`,
   `create extension`, `grant` or `create role`.

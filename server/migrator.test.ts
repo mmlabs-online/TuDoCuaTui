@@ -1,13 +1,17 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   checksum,
   MigrationError,
   parseMigrationFilename,
   parseOwnerSub,
   planMigrations,
+  readMigrationFiles,
+  runMigrations,
 } from "./migrator.js";
 
 const ref = (version: string, sum = "x") => ({ version, name: "n", checksum: sum });
@@ -113,5 +117,84 @@ describe("real db/migrations files", () => {
       );
       expect(sql, f).not.toMatch(/create\s+extension|\bgrant\b|create\s+role/);
     }
+  });
+});
+
+describe("duplicate migration versions", () => {
+  const dirs: string[] = [];
+  afterEach(async () => {
+    await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
+  });
+  const makeDir = async (names: string[]) => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tudo-dup-"));
+    dirs.push(dir);
+    for (const n of names) await writeFile(path.join(dir, n), "select 'SECRET_SQL_MARKER';\n");
+    return dir;
+  };
+  const caught = async (p: Promise<unknown>) => {
+    try {
+      await p;
+    } catch (e) {
+      return e;
+    }
+    return undefined;
+  };
+  const DUP = ["20260101000000_a.sql", "20260101000000_b.sql"];
+
+  it("readMigrationFiles rejects two files with the same version", async () => {
+    const err = await caught(readMigrationFiles(await makeDir(DUP)));
+    expect(err).toBeInstanceOf(MigrationError);
+    const e = err as MigrationError;
+    expect(e.exitCode).toBe(2);
+    expect(e.message).toContain(DUP[0]);
+    expect(e.message).toContain(DUP[1]);
+    expect(e.message.indexOf(DUP[0])).toBeLessThan(e.message.indexOf(DUP[1]));
+    expect(e.message).not.toContain("SECRET_SQL_MARKER");
+  });
+
+  it("same name prefix but different versions is fine", async () => {
+    const files = await readMigrationFiles(
+      await makeDir(["20260101000000_a.sql", "20260101000100_a.sql"]),
+    );
+    expect(files).toHaveLength(2);
+  });
+
+  it("planMigrations: duplicate local version -> MigrationError exit 2", () => {
+    const dup = [ref("1"), { version: "1", name: "m", checksum: "y" }];
+    const err = (() => {
+      try {
+        planMigrations(dup, []);
+      } catch (e) {
+        return e as MigrationError;
+      }
+    })();
+    expect(err).toBeInstanceOf(MigrationError);
+    expect(err?.exitCode).toBe(2);
+    expect(err?.message).toContain("1_n.sql");
+    expect(err?.message).toContain("1_m.sql");
+    expect(planMigrations([ref("1"), ref("2")], []).pending.map((m) => m.version)).toEqual([
+      "1",
+      "2",
+    ]);
+  });
+
+  it("runMigrations fails before connecting", async () => {
+    const err = await caught(
+      runMigrations({
+        connectionString: "postgres://u:p@127.0.0.1:1/x",
+        dir: await makeDir(DUP),
+      }),
+    );
+    expect(err).toBeInstanceOf(MigrationError);
+    expect((err as MigrationError).exitCode).toBe(2);
+    expect((err as MigrationError).message).toMatch(/duplicate migration version/);
+  });
+
+  it("real db/migrations files have unique versions", async () => {
+    const dir = path.resolve(import.meta.dirname, "../db/migrations");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".sql"));
+    const versions = files.map((f) => parseMigrationFilename(f)?.version);
+    expect(new Set(versions).size).toBe(files.length);
+    await expect(readMigrationFiles(dir)).resolves.toBeDefined();
   });
 });
