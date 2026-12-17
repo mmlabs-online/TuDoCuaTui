@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | S |
 | Areas | db, security |
@@ -55,3 +55,5 @@ R2 (never edit an applied migration), `db/migrations/README.md`. This is a follo
 - Stopped: Ming merges PR #173, then runs `/run-batch --resume`. Next ticket: T-037.
 - Agent calls: implementer x1 (33k), reviewer x1 (40k), security x1 (38k).
 
+### 2026-12-17 03:09 — claude (batch 2026-12-16-1)
+- Ming merged PR #173 (squash 6b4c750). State: MERGED.
