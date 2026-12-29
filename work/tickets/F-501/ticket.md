@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P0 |
 | Size | S |
 | Areas | ui, data, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-29 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-29T03:49:43Z |
 | PR | — |
 
 ## Goal
@@ -57,7 +57,7 @@ Let the user record a wear for an earlier day, so a forgotten day still counts i
 
 ## Notes / answers from Ming
 
-Waiting for Ming: plan approval (High tier)
+- 2026-12-29: Plan approved (Ming: "Duyệt plan F-501"), with all six defaults, including that "−1" cannot undo a wrong earlier date for now.
 
 ## Handoff
 
