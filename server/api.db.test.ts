@@ -38,6 +38,12 @@ describe.skipIf(!dbAvailable)("/api with real Postgres", () => {
       headers: JSON_H,
       body: JSON.stringify({ delta, today }),
     });
+  const wearOn = (id: string, worn_on: string): Promise<Res> =>
+    fetch(`${base}/api/items/${id}/wear`, {
+      method: "POST",
+      headers: JSON_H,
+      body: JSON.stringify({ delta: 1, worn_on }),
+    });
   const list = async () =>
     ((await (await fetch(`${base}/api/items`)).json()) as { items: any[] }).items;
 
@@ -260,6 +266,41 @@ describe.skipIf(!dbAvailable)("/api with real Postgres", () => {
       last_worn: "2026-03-04",
       already: true,
     });
+  });
+
+  it("an earlier worn_on after a wear today: count 2, last_worn unchanged", async () => {
+    await put(uuid(1), { name: "a" });
+    await wear(uuid(1), 1);
+    expect(await (await wearOn(uuid(1), "2026-02-20")).json()).toEqual({
+      wear_count: 2,
+      last_worn: "2026-03-04",
+      already: false,
+    });
+  });
+
+  it("a worn_on later than the last wear moves last_worn", async () => {
+    await put(uuid(1), { name: "a" });
+    await wearOn(uuid(1), "2026-02-20");
+    expect(await (await wearOn(uuid(1), "2026-03-01")).json()).toEqual({
+      wear_count: 2,
+      last_worn: "2026-03-01",
+      already: false,
+    });
+  });
+
+  it("the same worn_on twice: already true, one row", async () => {
+    await put(uuid(1), { name: "a" });
+    await wearOn(uuid(1), "2026-02-20");
+    expect(await (await wearOn(uuid(1), "2026-02-20")).json()).toEqual({
+      wear_count: 1,
+      last_worn: "2026-02-20",
+      already: true,
+    });
+    expect((await pool.query("select count(*)::int as n from wear_logs")).rows[0].n).toBe(1);
+  });
+
+  it("worn_on on an unknown item id -> 404", async () => {
+    expect((await wearOn(uuid(9), "2026-02-20")).status).toBe(404);
   });
 
   it("wear -1 removes the latest day; to zero -> last_worn null; at zero -> unchanged", async () => {

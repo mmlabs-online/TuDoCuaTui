@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Item } from "@/types/item";
-import { PhotoSaveError } from "@/data/apiErrors";
+import { ApiError, PhotoSaveError } from "@/data/apiErrors";
 import { PhotoLoaderContext } from "@/data/usePhotoUrl";
 import { useWardrobe } from "@/data/useWardrobe";
 import { download, downloadBackup } from "@/features/import-export/download";
@@ -12,6 +12,7 @@ import { ImportModal } from "@/features/import-export/ImportModal";
 import { blankItem } from "@/features/items/blankItem";
 import { EDITOR_COPY } from "@/features/items/copy";
 import { Editor } from "@/features/items/Editor";
+import { formatDay } from "@/features/items/wearDay";
 import { FilterBar } from "@/features/items/FilterBar";
 import { ItemGrid } from "@/features/items/ItemGrid";
 import { StatsRow, type MissingField } from "@/features/items/StatsRow";
@@ -311,6 +312,30 @@ function App({
                 );
               } catch (e) {
                 notify(wardrobe.message(e));
+              }
+            }}
+            onWornOn={async (day) => {
+              try {
+                const res = await wardrobe.wearOn(editor, day);
+                setEditor((p) =>
+                  p && p.id === editor.id
+                    ? { ...p, wearCount: res.wearCount, lastWorn: res.lastWorn }
+                    : p,
+                );
+                notify(
+                  res.already
+                    ? EDITOR_COPY.wear.alreadyWornOn
+                    : EDITOR_COPY.wear.wornOn(formatDay(day)),
+                );
+                return !res.already;
+              } catch (e) {
+                // The server's date reasons would otherwise read as purchase-date errors.
+                notify(
+                  e instanceof ApiError && e.code === "invalid_input"
+                    ? EDITOR_COPY.wear.dayRejected
+                    : wardrobe.message(e),
+                );
+                return false;
               }
             }}
           />

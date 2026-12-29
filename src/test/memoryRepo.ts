@@ -8,6 +8,7 @@ export function createMemoryRepo(starter: Item[], defaultLocations: string[]): W
   let items = starter.map((i) => ({ ...i }));
   let backup: Backup = { version: 1, exportedAt: "", locations: [], items: [], wearLogs: [] };
   const prevWorn = new Map<string, string>(); // lastWorn before today's wear, for undo
+  const backDated = new Map<string, Set<string>>(); // days added through wearOn
 
   return {
     async list() {
@@ -44,6 +45,22 @@ export function createMemoryRepo(starter: Item[], defaultLocations: string[]): W
         prevWorn.delete(item.id);
       }
       const res: WearResult = { wearCount, lastWorn };
+      items = items.map((i) => (i.id === item.id ? { ...i, ...res } : i));
+      return { ...res, already: false };
+    },
+    async wearOn(item, day) {
+      const cur = items.find((i) => i.id === item.id) ?? item;
+      const last = toLocalDate(cur.lastWorn);
+      const days = backDated.get(item.id) ?? new Set<string>();
+      if (days.has(day) || last === day) {
+        return { wearCount: cur.wearCount, lastWorn: cur.lastWorn, already: true };
+      }
+      backDated.set(item.id, days.add(day));
+      if (day === localToday()) prevWorn.set(item.id, cur.lastWorn);
+      const res: WearResult = {
+        wearCount: cur.wearCount + 1,
+        lastWorn: day > last ? day : cur.lastWorn,
+      };
       items = items.map((i) => (i.id === item.id ? { ...i, ...res } : i));
       return { ...res, already: false };
     },

@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P0 |
 | Size | S |
 | Areas | ui, data, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-29 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/179 |
 
 ## Goal
 Let the user record a wear for an earlier day, so a forgotten day still counts in the wear history.
@@ -31,13 +31,13 @@ Let the user record a wear for an earlier day, so a forgotten day still counts i
 - Removing a wear on a chosen day, unless Ming asks for it (see Open questions).
 
 ## Acceptance criteria
-- [ ] "Mặc hôm nay" and "−1" keep their current behaviour and messages.
-- [ ] "Chọn ngày" records a wear on the chosen earlier day; the wear count goes up by 1, and "Lần cuối" changes only when that day is later than the current last wear.
-- [ ] Future dates cannot be picked, and the server refuses them too.
-- [ ] Picking a day that already has a wear adds nothing and shows "Đã ghi nhận ngày này rồi".
-- [ ] "Today" follows the Vietnam calendar date, also between 00:00 and 07:00 (UTC+7).
-- [ ] Works at 390px and in dark mode (R9); Vietnamese copy stays in one place (R6).
-- [ ] All checks pass.
+- [x] "Mặc hôm nay" and "−1" keep their current behaviour and messages.
+- [x] "Chọn ngày" records a wear on the chosen earlier day; the wear count goes up by 1, and "Lần cuối" changes only when that day is later than the current last wear.
+- [x] Future dates cannot be picked, and the server refuses them too.
+- [x] Picking a day that already has a wear adds nothing and shows "Đã ghi nhận ngày này rồi".
+- [x] "Today" follows the Vietnam calendar date, also between 00:00 and 07:00 (UTC+7).
+- [x] Works at 390px and in dark mode (R9); Vietnamese copy stays in one place (R6).
+- [x] All checks pass.
 
 ## Technical notes
 - Files: `src/features/items/Editor.tsx` (wear bar), `src/features/items/copy.ts`, `src/App.tsx` (`onWorn`), `src/data/repo.ts`, `src/data/repo.http.ts`, `src/data/useWardrobe.ts`, `src/test/memoryRepo.ts`, `server/validate.js` (`parseWearInput`), `server/api.js`, `server/items.js` (`wearItem`).
@@ -57,4 +57,18 @@ Let the user record a wear for an earlier day, so a forgotten day still counts i
 
 ## Notes / answers from Ming
 
+- 2026-12-29: Plan approved (Ming: "Duyệt plan F-501"), with all six defaults, including that "−1" cannot undo a wrong earlier date for now.
+
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 2 (frontend-developer 77k tokens; planner usage not reported)
+- Done: consult and plan READY.
+- In progress / next: Ming approves the plan (M-85), then implement, review and PR.
+- Gotchas: the full test run needs a local Postgres with password auth.
+
+### 2026-12-29 — claude — DONE
+- Agent calls: 3 since approval (implementer 114k tokens, security auditor 104k, reviewer not reported); the planner used 140k before approval
+- Done: "Chọn ngày" in the item editor, `worn_on` on the wear endpoint; review PASS on attempt 1; no security blockers.
+- In progress / next: Ming merges the PR, then tries the date picker on a real phone after release.
+- Gotchas: worked on the session's designated branch, not `ticket/F-501`. Two try-on UI tests are load-sensitive; see the PR follow-ups.

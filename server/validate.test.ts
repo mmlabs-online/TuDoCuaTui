@@ -277,7 +277,7 @@ describe("parseWearInput", () => {
   it("delta 1/-1 ok; 0, 2, '1', 1.0001 -> invalidValue", () => {
     expect(parseWearInput({ delta: 1, today: "2026-03-04" }, now)).toEqual({
       ok: true,
-      value: { delta: 1, today: "2026-03-04" },
+      value: { delta: 1, day: "2026-03-04" },
     });
     expect(parseWearInput({ delta: -1, today: "2026-03-04" }, now).ok).toBe(true);
     for (const delta of [0, 2, "1", 1.0001]) {
@@ -303,6 +303,42 @@ describe("parseWearInput", () => {
     const after = Date.parse("2026-03-04T17:00:00Z");
     expect(parseWearInput({ delta: 1, today: "2026-03-06" }, before).ok).toBe(false);
     expect(parseWearInput({ delta: 1, today: "2026-03-06" }, after).ok).toBe(true);
+  });
+
+  it("worn_on: today, yesterday and a day years back are ok", () => {
+    for (const worn_on of ["2026-03-04", "2026-03-03", "2019-12-31"]) {
+      expect(parseWearInput({ delta: 1, worn_on }, now)).toEqual({
+        ok: true,
+        value: { delta: 1, day: worn_on },
+      });
+    }
+  });
+
+  it("worn_on: tomorrow -> dateFuture; impossible, empty, null -> dateInvalid", () => {
+    expect(fail({ delta: 1, worn_on: "2026-03-05" })).toEqual({
+      field: "worn_on",
+      reason: "dateFuture",
+    });
+    for (const worn_on of ["2026-02-30", "", null]) {
+      expect(fail({ delta: 1, worn_on })).toEqual({ field: "worn_on", reason: "dateInvalid" });
+    }
+  });
+
+  it("worn_on with delta -1 -> delta; together with today -> today", () => {
+    expect(fail({ delta: -1, worn_on: "2026-03-01" })).toEqual({
+      field: "delta",
+      reason: "invalidValue",
+    });
+    expect(fail({ delta: 1, worn_on: "2026-03-01", today: "2026-03-04" })).toEqual({
+      field: "today",
+      reason: "invalidValue",
+    });
+  });
+
+  it("worn_on follows the Vietnam date at 17:00Z", () => {
+    const body = { delta: 1, worn_on: "2026-03-05" };
+    expect(parseWearInput(body, Date.parse("2026-03-04T16:59:59Z")).ok).toBe(false);
+    expect(parseWearInput(body, Date.parse("2026-03-04T17:00:00Z")).ok).toBe(true);
   });
 });
 

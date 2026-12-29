@@ -13,7 +13,7 @@ import type { GetToken } from "./authFetch";
 import { makeThumb } from "./photoThumb";
 import { createPhotoLoader, type PhotoLoader } from "./photoUrls";
 import { createHttpRepo } from "./repo.http";
-import type { SaveOptions } from "./repo";
+import type { SaveOptions, WearOutcome } from "./repo";
 
 export type ImportResult =
   | { index: number; ok: true; item: Item }
@@ -96,13 +96,19 @@ export function useWardrobe({
     [repo],
   );
 
+  const mergeWear = (id: string, out: WearOutcome) => {
+    const stats = { wearCount: out.wearCount, lastWorn: out.lastWorn };
+    setItems((p) => p.map((i) => (i.id === id ? { ...i, ...stats } : i)));
+    return out;
+  };
+
   const wear = useCallback(
-    async (item: Item, delta: 1 | -1) => {
-      const out = await repo.wear(item, delta);
-      const stats = { wearCount: out.wearCount, lastWorn: out.lastWorn };
-      setItems((p) => p.map((i) => (i.id === item.id ? { ...i, ...stats } : i)));
-      return out;
-    },
+    async (item: Item, delta: 1 | -1) => mergeWear(item.id, await repo.wear(item, delta)),
+    [repo],
+  );
+
+  const wearOn = useCallback(
+    async (item: Item, day: string) => mergeWear(item.id, await repo.wearOn(item, day)),
     [repo],
   );
 
@@ -158,6 +164,7 @@ export function useWardrobe({
     save,
     remove,
     wear,
+    wearOn,
     importMany,
     importPhotos,
     exportBackup,
