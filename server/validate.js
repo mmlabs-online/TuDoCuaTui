@@ -190,6 +190,17 @@ export function parseWearInput(body, now) {
   if (!isObject(body)) return fail(null, "notObject");
   const b = /** @type {Record<string, unknown>} */ (body);
   if (b.delta !== 1 && b.delta !== -1) return fail("delta", "invalidValue");
+  // Back-dated wear (F-501). `today` must be absent so that an old server rejects the request instead of recording today.
+  if (b.worn_on !== undefined) {
+    if (b.delta !== 1) return fail("delta", "invalidValue");
+    if (b.today !== undefined) return fail("today", "invalidValue");
+    if (!isCalendarDate(b.worn_on)) return fail("worn_on", "dateInvalid");
+    if (/** @type {string} */ (b.worn_on) > vnToday(now)) return fail("worn_on", "dateFuture");
+    return {
+      ok: /** @type {const} */ (true),
+      value: { delta: /** @type {1 | -1} */ (b.delta), day: /** @type {string} */ (b.worn_on) },
+    };
+  }
   if (!isCalendarDate(b.today)) return fail("today", "dateInvalid");
   const diff = Math.abs(
     Date.parse(`${b.today}T00:00:00Z`) - Date.parse(`${vnToday(now)}T00:00:00Z`),
@@ -197,7 +208,7 @@ export function parseWearInput(body, now) {
   if (diff > DAY_MS) return fail("today", "todayOutOfRange");
   return {
     ok: /** @type {const} */ (true),
-    value: { delta: /** @type {1 | -1} */ (b.delta), today: /** @type {string} */ (b.today) },
+    value: { delta: /** @type {1 | -1} */ (b.delta), day: /** @type {string} */ (b.today) },
   };
 }
 

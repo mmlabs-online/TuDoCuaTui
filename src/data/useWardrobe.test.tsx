@@ -145,6 +145,16 @@ describe("useWardrobe", () => {
       expect(result.current.items[1]).toEqual(starter[1]);
     });
 
+    test("wearOn updates only the matching item and does not store already", async () => {
+      const { result } = await setup();
+      await act(async () => {
+        await result.current.wearOn(starter[0], "2026-03-01");
+      });
+      expect(result.current.items[0]).toMatchObject({ wearCount: 1, lastWorn: "2026-03-01" });
+      expect(result.current.items[0]).not.toHaveProperty("already");
+      expect(result.current.items[1]).toEqual(starter[1]);
+    });
+
     test("wear passes the already flag through and does not store it on the item", async () => {
       const { result } = await setup();
       let first: unknown;

@@ -171,10 +171,10 @@ export function removeItem(pool, userId, id) {
 }
 
 /**
- * @param {Pool} pool @param {UserId} userId @param {string} id @param {1 | -1} delta @param {string} today
+ * @param {Pool} pool @param {UserId} userId @param {string} id @param {1 | -1} delta @param {string} day
  * @returns {Promise<{ wear_count: number, last_worn: string | null, already: boolean } | null>}
  */
-export function wearItem(pool, userId, id, delta, today) {
+export function wearItem(pool, userId, id, delta, day) {
   return withUser(pool, userId, async (c) => {
     let already = false;
     if (delta === 1) {
@@ -182,7 +182,7 @@ export function wearItem(pool, userId, id, delta, today) {
         `insert into wear_logs (user_id, item_id, worn_on)
          select $1::uuid, i.id, $3::date from items i where i.id = $2 and i.user_id = $1
          on conflict (item_id, worn_on) do nothing returning id`,
-        [userId, id, today],
+        [userId, id, day],
       );
       already = r.rowCount === 0;
     } else {

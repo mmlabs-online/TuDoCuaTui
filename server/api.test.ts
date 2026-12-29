@@ -280,6 +280,21 @@ describe("body handling", () => {
       reason: "todayOutOfRange",
     });
   });
+
+  it("worn_on tomorrow -> 400 field worn_on reason dateFuture", async () => {
+    const base = await start(null);
+    const res = await fetch(`${base}/api/items/${ID}/wear`, {
+      method: "POST",
+      headers: JSON_H,
+      // Far enough ahead to be in the future whatever the server clock says.
+      body: JSON.stringify({ delta: 1, worn_on: "9999-01-01" }),
+    });
+    expect(await err(res)).toEqual({
+      code: "invalid_input",
+      field: "worn_on",
+      reason: "dateFuture",
+    });
+  });
 });
 
 describe("no DB and DB errors", () => {

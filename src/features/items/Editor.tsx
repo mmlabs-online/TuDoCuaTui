@@ -18,6 +18,7 @@ import { EDITOR_COPY, lastWornLabel } from "./copy";
 import { isDirty } from "./dirty";
 import { ageInDays } from "./filters";
 import { useAiFill, type EditorAi } from "./useAiFill";
+import { WearDayForm } from "./WearDayForm";
 import { hasErrors, NAME_MAX, validateItem, type ItemErrorCode } from "./validate";
 
 export function Editor({
@@ -31,6 +32,7 @@ export function Editor({
   onDelete,
   onDuplicate,
   onWorn,
+  onWornOn,
   ai,
   focusField,
 }: {
@@ -46,6 +48,8 @@ export function Editor({
   onDelete: () => void;
   onDuplicate: () => void;
   onWorn: (n: number) => void;
+  /** Resolves to true when a new wear was recorded. */
+  onWornOn: (day: string) => Promise<boolean>;
   /** Without it the editor has no AI block. */
   ai?: EditorAi;
 }) {
@@ -54,6 +58,12 @@ export function Editor({
   const [initial] = useState(item);
   const [showErrors, setShowErrors] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [dayOpen, setDayOpen] = useState(false);
+  const dayToggle = useRef<HTMLButtonElement>(null);
+  const closeDay = () => {
+    setDayOpen(false);
+    dayToggle.current?.focus();
+  };
   const today = toDateOnly(new Date().toISOString());
   const errors = validateItem(item, today);
   const msg = (code?: ItemErrorCode) => {
@@ -302,14 +312,35 @@ export function Editor({
                     </small>
                   </div>
                 </div>
-                <div>
+                <div className="wear-actions">
                   <Btn disabled={item.wearCount <= 0} onClick={() => onWorn(-1)}>
                     −1
                   </Btn>
+                  <button
+                    ref={dayToggle}
+                    type="button"
+                    className="btn btn-secondary"
+                    aria-expanded={dayOpen}
+                    aria-controls="wear-day-form"
+                    onClick={() => setDayOpen((v) => !v)}
+                  >
+                    {EDITOR_COPY.wear.pickDay}
+                  </button>
                   <Btn kind="primary" onClick={() => onWorn(1)}>
                     <Icon name="shirt" /> Mặc hôm nay
                   </Btn>
                 </div>
+                {dayOpen && (
+                  <WearDayForm
+                    id="wear-day-form"
+                    onClose={closeDay}
+                    onSubmit={async (day) => {
+                      const added = await onWornOn(day);
+                      if (added) closeDay();
+                      return added;
+                    }}
+                  />
+                )}
               </div>
             )}
             <h3 className="form-section-title">

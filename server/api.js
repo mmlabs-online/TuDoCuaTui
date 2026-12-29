@@ -428,8 +428,8 @@ export async function handleApi(
       const item = await saveItem(pool, userId, itemId, /** @type {Record<string, any>} */ (input));
       return item ? sendJson(res, 200, { item }) : sendError(res, 404, "not_found");
     }
-    const w = /** @type {{ delta: 1 | -1, today: string }} */ (input);
-    const stats = await wearItem(pool, userId, itemId, w.delta, w.today);
+    const w = /** @type {{ delta: 1 | -1, day: string }} */ (input);
+    const stats = await wearItem(pool, userId, itemId, w.delta, w.day);
     return stats ? sendJson(res, 200, stats) : sendError(res, 404, "not_found");
   } catch (err) {
     const mapped = mapDbError(err);

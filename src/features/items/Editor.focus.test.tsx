@@ -23,6 +23,7 @@ const renderEditor = (item: Item, isNew: boolean, focusField?: "price" | "locati
       onDelete={vi.fn()}
       onDuplicate={vi.fn()}
       onWorn={vi.fn()}
+      onWornOn={vi.fn()}
     />,
   );
 

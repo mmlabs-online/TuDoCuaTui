@@ -69,6 +69,15 @@ export function createHttpRepo(
     return json as T;
   };
 
+  const postWear = async (id: string, body: object): Promise<WearOutcome> => {
+    const r = await call<{ wear_count?: number; last_worn?: string | null; already?: boolean }>(
+      "POST",
+      `/items/${id}/wear`,
+      body,
+    );
+    return { wearCount: r!.wear_count ?? 0, lastWorn: r!.last_worn ?? "", already: !!r!.already };
+  };
+
   return {
     async list() {
       const r = await call<{ items: ApiItemRow[] }>("GET", "/items");
@@ -110,17 +119,12 @@ export function createHttpRepo(
     async remove(item) {
       await call("DELETE", `/items/${item.id}`);
     },
-    async wear(item, delta): Promise<WearOutcome> {
-      const r = await call<{ wear_count?: number; last_worn?: string | null; already?: boolean }>(
-        "POST",
-        `/items/${item.id}/wear`,
-        { delta, today: localToday() },
-      );
-      return {
-        wearCount: r!.wear_count ?? 0,
-        lastWorn: r!.last_worn ?? "",
-        already: !!r!.already,
-      };
+    wear(item, delta) {
+      return postWear(item.id, { delta, today: localToday() });
+    },
+    wearOn(item, day) {
+      // No `today`: see parseWearInput in server/validate.js.
+      return postWear(item.id, { delta: 1, worn_on: day });
     },
     async exportAll() {
       return (await call<Backup>("GET", "/backup"))!;

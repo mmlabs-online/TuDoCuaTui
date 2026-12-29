@@ -741,6 +741,33 @@ main {
   padding: 0 10px;
   font-size: 9px;
 }
+.wear-bar {
+  flex-wrap: wrap;
+}
+.wear-day {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.wear-day label,
+.wear-day p {
+  flex: 1 0 100%;
+  font-size: 11px;
+}
+.wear-day input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff8eb;
+  color: #1a1a1a;
+  color-scheme: light;
+}
 .modal-footer {
   min-height: 72px;
   padding: 14px 24px;
@@ -1307,7 +1334,7 @@ main {
     align-items: flex-start;
     gap: 10px;
   }
-  .wear-bar > div:last-child {
+  .wear-bar > .wear-actions {
     flex-direction: column;
   }
   .wear-bar .btn {
@@ -2808,7 +2835,7 @@ main {
     gap: 10px;
     padding: 12px;
   }
-  .wear-bar > div:last-child {
+  .wear-bar > .wear-actions {
     flex-direction: row;
     gap: 8px;
   }
@@ -2820,6 +2847,16 @@ main {
   }
   .wear-bar .btn-primary {
     flex: 1 1 auto;
+  }
+  .wear-bar {
+    flex-wrap: nowrap;
+  }
+  .wear-day {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+  .wear-day .btn-primary {
+    flex: 0 0 auto;
   }
   .form-section-title {
     font-size: 20px;

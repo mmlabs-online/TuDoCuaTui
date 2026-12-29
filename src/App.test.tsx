@@ -5,6 +5,7 @@ import App from "@/App";
 import { categoryNames } from "@/constants/wardrobe";
 import { ADMIN_COPY } from "@/features/admin/copy";
 import { API_ERROR_COPY, ApiError } from "@/data/apiErrors";
+import { EDITOR_COPY } from "@/features/items/copy";
 import type { WardrobeRepo } from "@/data/repo";
 import { CSV_TEMPLATE } from "@/features/import-export/csv/template";
 import { fixtureBackup, fixtureItems as starter, fixtureLocations } from "@/test/fixtures";
@@ -365,6 +366,58 @@ describe("App (UI)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mặc hôm nay" }));
     await screen.findByText("Đã ghi nhận hôm nay rồi");
     expect(worn()).toBe(n + 1);
+  });
+
+  const openDayRow = async () => {
+    await renderApp();
+    fireEvent.click(cards()[0]);
+    fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.wear.pickDay }));
+    return screen.getByLabelText(EDITOR_COPY.wear.dayLabel);
+  };
+  const confirmDay = () =>
+    fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.wear.confirmDay }));
+  const wornCount = () => Number(screen.getByText(/Đã mặc \d+ lần/).textContent!.match(/\d+/)![0]);
+
+  it("Chọn ngày records an earlier day, then refuses the same day again", async () => {
+    const input = await openDayRow();
+    fireEvent.click(screen.getByRole("button", { name: "Mặc hôm nay" }));
+    await screen.findByText("Đã ghi nhận mặc hôm nay");
+    const n = wornCount();
+    const lastWorn = screen.getByText(/^Lần cuối/).textContent;
+    fireEvent.change(input, { target: { value: "2020-01-15" } });
+    confirmDay();
+    await screen.findByText(EDITOR_COPY.wear.wornOn("15/01/2020"));
+    expect(wornCount()).toBe(n + 1);
+    expect(screen.getByText(/^Lần cuối/).textContent).toBe(lastWorn);
+
+    fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.wear.pickDay }));
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.wear.dayLabel), {
+      target: { value: "2020-01-15" },
+    });
+    confirmDay();
+    await screen.findByText("Đã ghi nhận ngày này rồi");
+    expect(wornCount()).toBe(n + 1);
+  });
+
+  it.each([
+    [
+      "invalid_input shows the wear message",
+      new ApiError(400, "invalid_input", "worn_on", "dateInvalid"),
+      EDITOR_COPY.wear.dayRejected,
+    ],
+    ["a network error shows its own text", new ApiError(0, "network"), API_ERROR_COPY.network],
+  ])("Chọn ngày failure: %s, the row stays open", async (_name, error, text) => {
+    repoSwitch.memory = () => ({
+      ...createMemoryRepo(starter, fixtureLocations),
+      wearOn: async () => {
+        throw error;
+      },
+    });
+    await openDayRow();
+    confirmDay();
+    await screen.findByText(text);
+    expect(screen.queryByText(EDITOR_COPY.errors.dateInvalid)).toBeNull();
+    expect(screen.getByLabelText(EDITOR_COPY.wear.dayLabel)).toBeTruthy();
   });
 
   it("duplicate resets wear count and last worn", async () => {

@@ -57,6 +57,7 @@ const props = (item: Item, saving = false, update = vi.fn()) => ({
   onDelete: vi.fn(),
   onDuplicate: vi.fn(),
   onWorn: vi.fn(),
+  onWornOn: vi.fn(async (_d: string) => true),
 });
 
 const renderEditor = (update = vi.fn(), item: Item = blankItem(), isNew = true) => {
@@ -347,6 +348,7 @@ describe("photo loader", () => {
           onDelete={vi.fn()}
           onDuplicate={vi.fn()}
           onWorn={vi.fn()}
+          onWornOn={vi.fn()}
         />
       </PhotoLoaderContext.Provider>,
     );
@@ -398,6 +400,7 @@ describe("header", () => {
         onDelete={vi.fn()}
         onDuplicate={vi.fn()}
         onWorn={vi.fn()}
+        onWornOn={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.close }));
@@ -420,6 +423,7 @@ describe("footer", () => {
         onDelete={vi.fn()}
         onDuplicate={onDuplicate}
         onWorn={vi.fn()}
+        onWornOn={vi.fn()}
       />,
     );
   };
@@ -506,6 +510,7 @@ describe("AI fill", () => {
         onDelete={vi.fn()}
         onDuplicate={vi.fn()}
         onWorn={vi.fn()}
+        onWornOn={vi.fn()}
         ai={ai}
       />
     );
@@ -856,5 +861,57 @@ describe("wear bar", () => {
     expect(btn.disabled).toBe(false);
     fireEvent.click(btn);
     expect(onWorn).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("Chọn ngày", () => {
+  const worn: Item = { ...blankItem(), id: "i1", name: "Áo", wearCount: 1 };
+  const toggle = () => screen.getByRole("button", { name: EDITOR_COPY.wear.pickDay });
+  const dayInput = () => screen.queryByLabelText(EDITOR_COPY.wear.dayLabel);
+  const confirm = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: EDITOR_COPY.wear.confirmDay }));
+    });
+
+  test("toggles the date row", () => {
+    render(<Editor {...props(worn)} isNew={false} />);
+    expect(dayInput()).toBeNull();
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(dayInput()).toBeTruthy();
+    fireEvent.click(toggle());
+    expect(dayInput()).toBeNull();
+  });
+
+  test("Escape in the row closes only the row and returns focus to the toggle", () => {
+    const p = props(worn);
+    render(<Editor {...p} isNew={false} />);
+    fireEvent.click(toggle());
+    fireEvent.keyDown(dayInput()!, { key: "Escape" });
+    expect(dayInput()).toBeNull();
+    expect(p.onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  test("a recorded day closes the row", async () => {
+    const onWornOn = vi.fn(async (_d: string) => true);
+    render(<Editor {...props(worn)} isNew={false} onWornOn={onWornOn} />);
+    fireEvent.click(toggle());
+    await confirm();
+    expect(onWornOn).toHaveBeenCalledTimes(1);
+    expect(dayInput()).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  test("false keeps the row open", async () => {
+    render(<Editor {...props(worn)} isNew={false} onWornOn={vi.fn(async () => false)} />);
+    fireEvent.click(toggle());
+    await confirm();
+    expect(dayInput()).toBeTruthy();
+  });
+
+  test("a new item has no toggle", () => {
+    render(<Editor {...props(blankItem())} />);
+    expect(screen.queryByRole("button", { name: EDITOR_COPY.wear.pickDay })).toBeNull();
   });
 });

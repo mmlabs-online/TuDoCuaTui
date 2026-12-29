@@ -90,6 +90,21 @@ describe("createHttpRepo", () => {
     });
   });
 
+  test("wearOn sends exactly delta 1 and worn_on, and maps the result", async () => {
+    const { repo, fetchFn } = setup(() =>
+      json({ wear_count: 3, last_worn: "2026-03-04", already: true }),
+    );
+    expect(await repo.wearOn(item(), "2026-03-01")).toEqual({
+      wearCount: 3,
+      lastWorn: "2026-03-04",
+      already: true,
+    });
+    const c = call(fetchFn);
+    expect(c.url).toBe(`/api/items/${ID}/wear`);
+    expect(c.init.method).toBe("POST");
+    expect(JSON.parse(c.init.body as string)).toEqual({ delta: 1, worn_on: "2026-03-01" });
+  });
+
   test("locations GETs /api/locations", async () => {
     const { repo, fetchFn } = setup(() => json({ locations: ["a", "b"] }));
     expect(await repo.locations()).toEqual(["a", "b"]);
