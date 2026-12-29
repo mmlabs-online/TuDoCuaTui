@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REWORK |
+| State | REVIEW |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, ui, security |
