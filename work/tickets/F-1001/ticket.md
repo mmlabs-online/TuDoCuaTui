@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, ui, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T09:33:30Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -78,4 +78,12 @@ Open questions (defaults for the plan; Ming confirms at plan approval):
 
 ## Notes / answers from Ming
 
+Waiting for Ming: plan approval (High tier)
+
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 3 (software-architect 70k tokens, frontend-developer 133k, planner usage not reported)
+- Done: two consults and the plan (READY).
+- In progress / next: Ming approves the plan (M-86), then implement, review and PR.
+- Gotchas: new PNGs would go to Git LFS without an exemption; the first PWA release cannot be undone by an image rollback alone.
