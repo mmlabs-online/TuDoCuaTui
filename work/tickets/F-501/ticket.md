@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T03:49:43Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/179 |
 
 ## Goal
 Let the user record a wear for an earlier day, so a forgotten day still counts in the wear history.
@@ -66,3 +66,9 @@ Let the user record a wear for an earlier day, so a forgotten day still counts i
 - Done: consult and plan READY.
 - In progress / next: Ming approves the plan (M-85), then implement, review and PR.
 - Gotchas: the full test run needs a local Postgres with password auth.
+
+### 2026-12-29 — claude — DONE
+- Agent calls: 3 since approval (implementer 114k tokens, security auditor 104k, reviewer not reported); the planner used 140k before approval
+- Done: "Chọn ngày" in the item editor, `worn_on` on the wear endpoint; review PASS on attempt 1; no security blockers.
+- In progress / next: Ming merges the PR, then tries the date picker on a real phone after release.
+- Gotchas: worked on the session's designated branch, not `ticket/F-501`. Two try-on UI tests are load-sensitive; see the PR follow-ups.
