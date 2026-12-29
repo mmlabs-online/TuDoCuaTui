@@ -164,6 +164,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | T-038 | Accept only known colour ids when saving an item | MERGED | P2 | S | data, security | — | plan-approval | 1 | 2026-12-17 |
 | BUG-018 | Outfit suggestions put the same accessory in every outfit | MERGED | P1 | S | data, ui, security | — | plan-approval | 1 | 2026-12-14 |
 | BUG-019 | Try-on render draws clothes from the wrong photo and adds pieces that are not in the outfit | MERGED | P1 | S | data, security | — | plan-approval | 1 | 2026-12-14 |
+| BUG-020 | Render route DB tests fail intermittently on CI | DONE | P1 | S | architecture | — | plan-approval | 1 | 2026-12-29 |
 | T-040 | Draw accessories in try-on renders | MERGED | P2 | S | data, security, ui | BUG-019 | plan-approval | 1 | 2026-12-16 |
 | F-1200 | Admin role from mmlabs Identity | MERGED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 | F-1202 | Admin audit log | MERGED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
