@@ -15,8 +15,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T02:23:40Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/178 |
 
 ## Report
 The `ci` job fails at random in `server/ai/renderRoute.db.test.ts`, each time in a different test. Ming, 2026-12-29: "Tạo bug & sửa race". P1 rather than the S3 default P2, because it turns `main` and unrelated PRs red.
@@ -72,3 +72,9 @@ Open for the plan: a client that taps again immediately after a response can get
 - Done: race reproduced and recorded; plan READY (test-only, `server/ai/renderRoute.db.test.ts`).
 - In progress / next: Ming approves the plan (M-84), then implement, review and PR.
 - Gotchas: wait per request, not for all requests; three tests hold one request open on purpose.
+
+### 2026-12-29 — claude — DONE
+- Agent calls: 3 since approval (implementer 49k tokens, security auditor 55k, reviewer not reported)
+- Done: `post()` waits for its request's handler; one assertion added; review PASS on attempt 1; no security findings.
+- In progress / next: Ming merges the PR.
+- Gotchas: a local cluster needs password auth, or `server/migrate.cli.test.ts` fails. Watch `OutfitsModal.test.tsx:1220`: it failed once under load.
