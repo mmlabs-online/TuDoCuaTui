@@ -97,6 +97,8 @@ describe.skipIf(!dbAvailable)(
     let logs: Record<string, unknown>[];
     let fetches: { url: string; form: FormData }[];
     let respond: () => Promise<Response> | Response;
+    /** Handler promise of each request, by X-Request-Id: it settles after the route's cleanup, not at the response. */
+    const ended = new Map<string, Promise<unknown>>();
 
     const okResponse = () =>
       new Response(JSON.stringify({ data: [{ b64_json: GOOD }], usage: USAGE }));
@@ -111,16 +113,18 @@ describe.skipIf(!dbAvailable)(
 
     async function start(over: { appPool?: ReturnType<typeof createPool> } = {}) {
       const appPool = over.appPool ?? pool;
-      const server = http.createServer(
-        createApp({
-          pool: appPool,
-          ai: { kek, fetch: fetchFn },
-          drive: sd.drive as never,
-          distDir: "/nonexistent",
-          auth: headerAuth(),
-          log: (e) => logs.push(e),
-        }),
-      );
+      const app = createApp({
+        pool: appPool,
+        ai: { kek, fetch: fetchFn },
+        drive: sd.drive as never,
+        distDir: "/nonexistent",
+        auth: headerAuth(),
+        log: (e) => logs.push(e),
+      });
+      const server = http.createServer((req, res) => {
+        const handled = app(req, res);
+        ended.set(String(res.getHeader("X-Request-Id")), handled); // the app sets the header synchronously
+      });
       await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
       servers.push(server);
       return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -157,12 +161,12 @@ describe.skipIf(!dbAvailable)(
     }
 
     const balance = async (user: string) => (await createCreditLedger(pool).balance(user)).total;
-    const post = (
+    const post = async (
       base: string,
       body: unknown,
       { key = randomUUID(), user = "a" }: { key?: string | null; user?: string } = {},
-    ) =>
-      fetch(base + URL_, {
+    ) => {
+      const res = await fetch(base + URL_, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -171,12 +175,18 @@ describe.skipIf(!dbAvailable)(
         },
         body: typeof body === "string" ? body : JSON.stringify(body),
       });
+      // Wait for this request only: some tests hold another one open on purpose.
+      const handled = ended.get(res.headers.get("x-request-id") ?? "");
+      if (!handled) throw new Error("post(): no handler recorded for this response");
+      await handled;
+      return res;
+    };
     const tap = (base: string, itemIds: string[], extra: Record<string, unknown> = {}) => ({
       itemIds,
       characterId: "nu",
       ...extra,
     });
-    /** The route answers before it frees the claim or deletes what a redraw replaced, so cleanup is polled. */
+    /** `post()` already waits for the route's cleanup; this stays as an extra poll on the row count. */
     const tryonCount = async (n: number) => {
       for (let i = 0; i < 200; i++) {
         if ((await rows("select 1 from tryon_renders")).length === n) return n;
@@ -220,6 +230,7 @@ describe.skipIf(!dbAvailable)(
       );
       sd = stubDrive();
       logs = [];
+      ended.clear();
       fetches = [];
       respond = okResponse;
       await admin.query(
@@ -765,6 +776,11 @@ describe.skipIf(!dbAvailable)(
       await post(base, tap(base, s.itemIds));
       sd.st.createFails = true;
       await post(base, tap(base, (await seed(OWNER_A, ["dress"])).itemIds));
+      expect(logs).toContainEqual({
+        event: "render_store_failed",
+        id: expect.any(String),
+        code: "drive_unavailable",
+      });
       const text = JSON.stringify(logs);
       const [row] = await rows("select cache_key, drive_file_id from tryon_renders where id = $1", [
         first.renderId,
