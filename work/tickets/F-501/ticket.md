@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P0 |
 | Size | S |
 | Areas | ui, data, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T03:38:58Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -57,4 +57,12 @@ Let the user record a wear for an earlier day, so a forgotten day still counts i
 
 ## Notes / answers from Ming
 
+Waiting for Ming: plan approval (High tier)
+
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 2 (frontend-developer 77k tokens; planner usage not reported)
+- Done: consult and plan READY.
+- In progress / next: Ming approves the plan (M-85), then implement, review and PR.
+- Gotchas: the full test run needs a local Postgres with password auth.
