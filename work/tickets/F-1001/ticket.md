@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, ui, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-29 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-29T09:42:13Z |
 | PR | — |
 
 ## Goal
@@ -78,7 +78,7 @@ Open questions (defaults for the plan; Ming confirms at plan approval):
 
 ## Notes / answers from Ming
 
-Waiting for Ming: plan approval (High tier)
+- 2026-12-29: Plan approved (Ming: "Duyệt plan F-1001"), with all five defaults: orange shirt icon, "Có bản mới" notice, plain iOS launch screen, light Android splash, roll-forward recovery.
 
 ## Handoff
 
