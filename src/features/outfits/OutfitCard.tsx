@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { ItemPhoto } from "@/components/ItemPhoto";
 import { categoryIcons } from "@/constants/wardrobe";
 import { OUTFITS_COPY as COPY } from "@/features/outfits/copy";
+import { OutfitCollage } from "@/features/outfits/OutfitCollage";
 import { errorText, undoOutfitWear, wearOutfit, type WearFn } from "@/features/outfits/wearOutfit";
 import type { Item } from "@/types/item";
 
@@ -70,6 +71,7 @@ export function OutfitCard({
   renderPanel?: () => ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useState<"list" | "collage">("list");
   const [w, setW] = useState<WearState>({ kind: "idle" });
   const live = useRef(true);
   useEffect(
@@ -132,11 +134,29 @@ export function OutfitCard({
       {reason && <p className="outfit-reason">{reason}</p>}
       {expanded ? (
         <div className="outfit-split">
-          <ul className="outfit-piece-list">
-            {pieces.map((item) => (
-              <PieceRow key={item.id} item={item} onOpenItem={onOpenItem} />
-            ))}
-          </ul>
+          <div className="outfit-split-main">
+            <div className="outfit-view-switch" role="group" aria-label={COPY.collage.switchLabel}>
+              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
+                {COPY.collage.list}
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "collage"}
+                onClick={() => setView("collage")}
+              >
+                {COPY.collage.view}
+              </button>
+            </div>
+            {view === "collage" ? (
+              <OutfitCollage pieces={pieces} />
+            ) : (
+              <ul className="outfit-piece-list">
+                {pieces.map((item) => (
+                  <PieceRow key={item.id} item={item} onOpenItem={onOpenItem} />
+                ))}
+              </ul>
+            )}
+          </div>
           {renderPanel && <div className="outfit-split-render">{renderPanel()}</div>}
         </div>
       ) : (

@@ -3682,6 +3682,113 @@ main {
   gap: 10px;
   min-width: 0;
 }
+.outfit-split-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.outfit-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.outfit-view-switch button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.outfit-view-switch button[aria-pressed="true"] {
+  color: var(--green-ink);
+  border-color: var(--green-ink);
+  font-weight: 600;
+}
+.outfit-view-switch button:focus-visible {
+  outline: 2px solid var(--green-ink);
+  outline-offset: 2px;
+}
+.outfit-collage {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 3 / 4;
+  min-height: 0;
+  margin-inline: auto;
+}
+.outfit-collage-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.outfit-collage-column:only-child {
+  grid-column: 1 / -1;
+}
+.outfit-collage-tile {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+/* A third of the board each (less the two gaps), shrinking when there are more than three. */
+.outfit-collage-column--extras:not(:only-child) .outfit-collage-tile {
+  flex: 0 1 calc((100% - 16px) / 3);
+}
+.outfit-collage-tile:has(.outfit-collage-placeholder) {
+  border-style: dashed;
+}
+.outfit-collage-tile img,
+.outfit-collage-tile .photo-pending {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.outfit-collage-tile img {
+  object-fit: contain;
+}
+.outfit-collage-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 6px;
+  color: var(--muted);
+  text-align: center;
+}
+.outfit-collage-glyph {
+  font-size: 28px;
+  line-height: 1;
+}
+.outfit-collage-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.outfit-collage-placeholder small {
+  font-size: 11px;
+}
 .outfit-footer {
   flex-wrap: wrap;
   justify-content: flex-end;

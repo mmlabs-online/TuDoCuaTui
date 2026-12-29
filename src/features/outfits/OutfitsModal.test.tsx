@@ -1563,3 +1563,47 @@ test("city select and AI toggle use the shared pill / chip styles", async () => 
   expect(screen.getByRole("combobox").closest(".filter-select")).toBeTruthy();
   expect(sw().closest(".outfit-occasion-chip")).toBeTruthy();
 });
+
+// ---- F-710: collage ----
+const viewButton = (name: string) => screen.getByRole("button", { name });
+const pressed = (name: string) => viewButton(name).getAttribute("aria-pressed");
+const board = () => screen.queryByRole("group", { name: OUTFITS_COPY.collage.boardLabel });
+
+test("collage: the switch swaps the list and the board on an expanded card", () => {
+  render(<OutfitsModal items={dresses(1)} onClose={vi.fn()} onOpenItem={vi.fn()} />);
+  const { list, view } = OUTFITS_COPY.collage;
+  expect(screen.queryByRole("button", { name: view })).toBeNull();
+  fireEvent.click(toggles()[0]);
+  expect(pressed(list)).toBe("true");
+  expect(pressed(view)).toBe("false");
+  expect(board()).toBeNull();
+  fireEvent.click(viewButton(view));
+  expect(pressed(view)).toBe("true");
+  expect(pressed(list)).toBe("false");
+  expect(board()).toBeTruthy();
+  expect(document.querySelector(".outfit-piece-list")).toBeNull();
+  fireEvent.click(viewButton(list));
+  expect(board()).toBeNull();
+  expect(document.querySelector(".outfit-piece-list")).toBeTruthy();
+});
+
+test("collage: switching views makes no AI call and keeps the try-on panel", async () => {
+  const r = fakeRender();
+  const ai = withRender(r);
+  renderAi(aiItems(), ai);
+  await settle();
+  fireEvent.click(toggles()[0]);
+  await settle();
+  const panel = panels()[0];
+  fireEvent.click(viewButton(OUTFITS_COPY.collage.view));
+  await settle();
+  expect(board()).toBeTruthy();
+  expect(panels()[0]).toBe(panel);
+  fireEvent.click(viewButton(OUTFITS_COPY.collage.list));
+  await settle();
+  expect(panels()[0]).toBe(panel);
+  expect(ai.outfits.suggest).not.toHaveBeenCalled();
+  expect(r.render).not.toHaveBeenCalled();
+  expect(r.image).not.toHaveBeenCalled();
+  expect(r.lookup).toHaveBeenCalledTimes(1);
+});
