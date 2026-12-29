@@ -258,7 +258,7 @@ Set up the real Supabase project and verify PR #1.
 
 Locked by Ming on 2026-11-21; open questions answered on 2026-11-22 and recorded as D52 (shared key, amends D33), D53 (credits and cap) and D54 (sticker data handling) in `work/decisions.md`. D58 (2026-12-11) switched the spike to Gemini + Claude SVG.
 
-**Direction change (Ming, 2026-12-11):** Ming closed F-705 without blind scoring ("Chốt luôn, không chấm") and chose **full-body stylised 3D character try-on renders, generated per outfit with OpenAI `gpt-image-2.6-flare` (`/v1/images/edits`)**, passing a shared character reference render plus the outfit's garment photos, instead of Claude SVG stickers on a layered avatar compositor. Evidence: `work/tickets/F-705/result.md` (3 try-on renders, about $0.036–$0.050 each at unverified 2026-12-08 rates) and `work/tickets/F-705/security-review.md`. This reverses D58's provider choice. **Recorded as D59 (2026-12-12)**, which replaces D58. The sticker features F-708 and F-709 are retired; F-710 is deferred.
+**Direction change (Ming, 2026-12-11):** Ming closed F-705 without blind scoring ("Chốt luôn, không chấm") and chose **full-body stylised 3D character try-on renders, generated per outfit with OpenAI `gpt-image-2.6-flare` (`/v1/images/edits`)**, passing a shared character reference render plus the outfit's garment photos, instead of Claude SVG stickers on a layered avatar compositor. Evidence: `work/tickets/F-705/result.md` (3 try-on renders, about $0.036–$0.050 each at unverified 2026-12-08 rates) and `work/tickets/F-705/security-review.md`. This reverses D58's provider choice. **Recorded as D59 (2026-12-12)**, which replaces D58. The sticker features F-708 and F-709 are retired; F-710 is deferred (activated later, D65).
 
 **Flow:** the user picks an occasion (fixed enum, no free text) → rules prefilter the wardrobe → a cheap text model picks 3 outfits from metadata only → the outfits are shown immediately → the user taps "Xem trên nhân vật" on one outfit → if a render for the same garment photos, character, style version and model exists it is shown at 0 credits; otherwise one image call sends the character reference plus the outfit's garment photos to OpenAI and returns one full-body render.
 
@@ -345,10 +345,9 @@ The admin can adjust the grant numbers and add credits manually.
 #### F-709 · Avatar and chibi viewing screen · RETIRED (2026-12-11)
 - Retired by the same direction. F-709.1 (avatar presets), F-709.2 (layered compositor) and F-709.3 ("Xem trên chibi") are not built. The F-705 composite showed that per-garment stickers on a layered avatar break on sets, sheer fabric, scale and layer seams. The viewing screen is re-specified as F-711.6.
 
-#### F-710 · Real-photo outfit collage · P2 · M4 · M · DEFERRED
+#### F-710 · Real-photo outfit collage · P2 · M4 · M · activated 2026-12-29 (D65)
 - Shows a suggested outfit as a collage of the user's existing item photos. No provider call, 0 credits.
-- It was the fallback if F-705 failed. The spike was closed without a gate result, so F-710 is neither activated nor cancelled. It stays deferred and unscheduled.
-- **Revisit when:** F-711 is blocked for long (for example, the OpenAI terms are not acceptable or the face-handling decision stalls), or after launch, data shows that many users hit "out of credits" or "AI off" on the try-on button and need a free view.
+- It was the fallback if F-705 failed and was deferred by D59. Ming activated it on 2026-12-29 (D65) as a free view beside the F-711 try-on, which stays unchanged.
 - **AC (unchanged):** uses the existing authenticated photo path; an item with no photo shows a placeholder; works at 390px and in dark mode.
 
 #### F-711 · Outfit try-on render (stylised 3D character) · P1 · M4 · L (split) · High · depends on the decision replacing D58 (M-57), F-706.4, F-707.4
@@ -605,7 +604,7 @@ F-801 → F-802 → F-803
 D52, D53 → F-706.1, F-706.2, F-706.3 → F-706.4 + F-706.7 (same release) → F-706.8 (Ming confirms)
 F-706.1 → F-706.5 → F-706.6; F-706.3 → F-706.6
 BUG-012, BUG-013 → F-707.1 → F-707.2 → F-707.3 → F-707.4 (F-707 can run in parallel with F-706)
-F-705 (DONE 2026-12-11) → F-708, F-709 retired; F-710 deferred
+F-705 (DONE 2026-12-11) → F-708, F-709 retired; F-710 deferred, then activated (D65)
 Decision replacing D58 (M-57) + F-706.4 + F-707.4 → F-711.1, F-711.2, F-711.3 → F-711.4 → F-711.5 → F-711.6
 OQ-18 = crop/blur → F-711.7 → F-711.6
 D62 → F-712.1 → F-712.2 → F-712.3 (Ming M-69 before the Claude release)

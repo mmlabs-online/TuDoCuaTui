@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P2 |
 | Size | M |
 | Milestone | M4 |
@@ -13,11 +13,11 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-22 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-29T01:23:15Z |
 | PR | — |
 
 ## Goal
-Show a suggested outfit as a collage of the user's own item photos in the same layer order, at no AI cost, if the sticker spike fails.
+Show a suggested outfit as a collage of the user's own item photos in the same layer order, at no AI cost.
 
 ## Scope reference
 `docs/feature-list.md` E7 → F-710 ("Real-photo outfit collage (fallback)"); dependency line "F-705 fail → F-710 (F-708 and F-709 cancelled)". D34 (photos behind the Identity bearer). Architecture consult: `docs/ai-stylist-notes.md` (refs as of commit `41ee069`) (advice, not decisions).
@@ -37,7 +37,7 @@ Show a suggested outfit as a collage of the user's own item photos in the same l
 - [ ] All checks pass (format, typecheck, test, build).
 
 ## Technical notes
-- **Runnable only if F-705 fails** (board `Depends on` lists F-705; the condition is **F-705 fail**). If F-705 passes, this ticket is cancelled.
+- Activated by D65 (2026-12-29). The old condition "runnable only if F-705 fails" no longer applies.
 - P2. Hotspot: `OutfitsModal.tsx`.
 
 ## Test plan
@@ -45,5 +45,6 @@ Show a suggested outfit as a collage of the user's own item photos in the same l
 - Manual: one-off Playwright check at 390px/dark.
 
 ## Notes / answers from Ming
+- 2026-12-29: Ming chose "Chỉ F-710" when asked about group 11 (stickers, chibi, collage): activate F-710 (D65). F-708 and F-709 stay retired (D59). The collage sits beside the merged F-711 try-on ("Xem trên nhân vật") and must not change it.
 
 ## Handoff
