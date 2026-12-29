@@ -80,6 +80,13 @@ export const OUTFITS_COPY = {
     summary: (parts: string[]) => parts.join(" · "),
   },
   details: { open: "Xem chi tiết", close: "Thu gọn" },
+  collage: {
+    switchLabel: "Cách xem",
+    list: "Danh sách",
+    view: "Ảnh ghép",
+    boardLabel: "Ảnh ghép bộ đồ",
+    noPhoto: "Chưa có ảnh",
+  },
   wear: {
     action: "Mặc bộ này hôm nay",
     saving: "Đang ghi nhận…",
