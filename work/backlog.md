@@ -114,18 +114,18 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-707.4 | Occasion picker; AI runs only on an explicit tap | MERGED | P1 | M | ui, ux, data | F-707.3 | none | 1 | 2026-12-03 |
 | F-706.9 | GET /api/ai/credits (user balance, costs and AI state) | MERGED | P1 | S | security, architecture, data | F-706.4 | plan-approval | 1 | 2026-12-01 |
 | F-706.7 | User credit UI and retire the BYOK form | MERGED | P1 | M | ui, ux, data | F-706.1, F-706.2, F-706.3, F-706.4, F-706.9 | none | 2 | 2026-12-07 |
-| F-708.1 | Sticker table and Drive storage | BACKLOG | P1 | M | db, security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
-| F-708.2 | Image provider adapter with input and output downscaling | BACKLOG | P1 | M | security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-11-22 |
-| F-708.3 | Sticker generate route with cache, credits and idempotency | BACKLOG | P1 | M | security, architecture, data | F-708.1, F-708.2 | plan-approval | 0 | 2026-11-22 |
-| F-708.4 | Serve stickers and clean them up with their item or photo | BACKLOG | P1 | M | security, architecture | F-708.3 | plan-approval | 0 | 2026-11-22 |
-| F-709.1 | Avatar presets: hair, skin and body picker | BACKLOG | P1 | M | ui, ux | F-705 | none | 0 | 2026-11-22 |
-| F-709.2 | Sticker compositor with fixed layer order | BACKLOG | P1 | S | ui | F-705 | none | 0 | 2026-11-22 |
-| F-709.3 | "Xem trên chibi" from a suggested outfit | BACKLOG | P1 | M | ui, ux, data | F-708.4, F-709.1, F-709.2 | none | 0 | 2026-11-22 |
+| F-708.1 | Sticker table and Drive storage | SUPERSEDED | P1 | M | db, security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-12-29 |
+| F-708.2 | Image provider adapter with input and output downscaling | SUPERSEDED | P1 | M | security, architecture | F-705, F-706.4 | plan-approval | 0 | 2026-12-29 |
+| F-708.3 | Sticker generate route with cache, credits and idempotency | SUPERSEDED | P1 | M | security, architecture, data | F-708.1, F-708.2 | plan-approval | 0 | 2026-12-29 |
+| F-708.4 | Serve stickers and clean them up with their item or photo | SUPERSEDED | P1 | M | security, architecture | F-708.3 | plan-approval | 0 | 2026-12-29 |
+| F-709.1 | Avatar presets: hair, skin and body picker | SUPERSEDED | P1 | M | ui, ux | F-705 | none | 0 | 2026-12-29 |
+| F-709.2 | Sticker compositor with fixed layer order | SUPERSEDED | P1 | S | ui | F-705 | none | 0 | 2026-12-29 |
+| F-709.3 | "Xem trên chibi" from a suggested outfit | SUPERSEDED | P1 | M | ui, ux, data | F-708.4, F-709.1, F-709.2 | none | 0 | 2026-12-29 |
 | F-706.8 | Delete legacy BYOK ciphertext | MERGED | P1 | S | db, security | F-706.4, F-706.7 | plan-approval | 1 | 2026-12-07 |
 | F-706.10 | Drop the legacy BYOK columns and retire the BYOK key endpoint | BACKLOG | P2 | S | db, security | F-706.8; Ming M-53 | plan-approval | 0 | 2026-12-08 |
 | F-706.11 | Remove leftover BYOK code from tests and shared validation | MERGED | P3 | XS | data | F-706.8 | plan-approval | 1 | 2026-12-11 |
-| F-708.5 | Server batch job to prepare the whole wardrobe | BACKLOG | P2 | M | security, architecture, data | F-708.3 | plan-approval | 0 | 2026-11-22 |
-| F-708.6 | Batch UI: cost preview, confirmation and progress | BACKLOG | P2 | S | ui, ux, data | F-708.5 | none | 0 | 2026-11-22 |
+| F-708.5 | Server batch job to prepare the whole wardrobe | SUPERSEDED | P2 | M | security, architecture, data | F-708.3 | plan-approval | 0 | 2026-12-29 |
+| F-708.6 | Batch UI: cost preview, confirmation and progress | SUPERSEDED | P2 | S | ui, ux, data | F-708.5 | none | 0 | 2026-12-29 |
 | F-710 | Real-photo outfit collage (fallback) | BACKLOG | P2 | M | ui, ux, data | F-705 | none | 0 | 2026-11-22 |
 | T-029 | Finish cross-tab sign-out (broadcast on lost sessions, fallback, retry sign-out) | MERGED | P2 | M | security, architecture | BUG-007 | plan-approval | 1 | 2026-11-23 |
 | T-030 | Decide whether a 403 from the API signs the user out | MERGED | P2 | XS | security | — | none | 1 | 2026-11-23 |
@@ -154,17 +154,17 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-711.6 | "Xem trên nhân vật" try-on screen | MERGED | P1 | M | ui, ux, data | F-711.5, F-711.5.1; Ming M-57 | none | 0 | 2026-12-12 |
 | F-711.6.2 | Try-on logic (no UI) | MERGED | P1 | M | ui, data | F-711.6; Ming M-57 | none | 0 | 2026-12-13 |
 | F-711.6.3 | "Xem trên nhân vật" try-on UI | MERGED | P1 | M | ui, ux, data | F-711.6.2; Ming M-57 | none | 0 | 2026-12-13 |
-| F-712.1 | Style-first outfit suggestions (drop wear signals, styling rules, rule check) | BACKLOG | P1 | M | data, security | — | plan-approval | 0 | 2026-12-13 |
-| F-712.2 | Suggestion provider switch (Claude Sonnet 5.5 / Gemini 3.8 Flash) with fallback | BACKLOG | P1 | M | architecture, security, data | F-712.1 | plan-approval | 0 | 2026-12-13 |
-| F-712.3 | Dominant colour picker for outfit suggestions | BACKLOG | P1 | M | ui, ux, data, security | F-712.2 | plan-approval | 0 | 2026-12-13 |
-| T-039 | Gate Claude outfit suggestions behind a readiness env var | BACKLOG | P1 | S | architecture, security | — | plan-approval | 0 | 2026-12-14 |
-| T-035 | Make the black colour swatch visible in dark mode | BACKLOG | P3 | XS | ui | F-712.3 | none | 0 | 2026-12-14 |
-| T-036 | Migrator rejects two migration files with the same version | BACKLOG | P2 | S | db, security | — | plan-approval | 0 | 2026-12-14 |
-| T-037 | Map Claude 400 and 529 to their own error codes | BACKLOG | P2 | S | architecture, security | — | plan-approval | 0 | 2026-12-14 |
-| T-038 | Accept only known colour ids when saving an item | BACKLOG | P2 | S | data, security | — | plan-approval | 0 | 2026-12-14 |
-| BUG-018 | Outfit suggestions put the same accessory in every outfit | BACKLOG | P1 | S | data, ui, security | — | plan-approval | 0 | 2026-12-14 |
-| BUG-019 | Try-on render draws clothes from the wrong photo and adds pieces that are not in the outfit | BACKLOG | P1 | S | data, security | — | plan-approval | 0 | 2026-12-14 |
-| T-040 | Draw accessories in try-on renders | BACKLOG | P2 | S | data, security, ui | BUG-019 | plan-approval | 0 | 2026-12-14 |
+| F-712.1 | Style-first outfit suggestions (drop wear signals, styling rules, rule check) | MERGED | P1 | M | data, security | — | plan-approval | 1 | 2026-12-13 |
+| F-712.2 | Suggestion provider switch (Claude Sonnet 5.5 / Gemini 3.8 Flash) with fallback | MERGED | P1 | M | architecture, security, data | F-712.1 | plan-approval | 2 | 2026-12-13 |
+| F-712.3 | Dominant colour picker for outfit suggestions | MERGED | P1 | M | ui, ux, data, security | F-712.2 | plan-approval | 1 | 2026-12-13 |
+| T-039 | Gate Claude outfit suggestions behind a readiness env var | MERGED | P1 | S | architecture, security | — | plan-approval | 2 | 2026-12-16 |
+| T-035 | Make the black colour swatch visible in dark mode | MERGED | P3 | XS | ui | F-712.3 | none | 1 | 2026-12-16 |
+| T-036 | Migrator rejects two migration files with the same version | MERGED | P2 | S | db, security | — | plan-approval | 1 | 2026-12-17 |
+| T-037 | Map Claude 400 and 529 to their own error codes | MERGED | P2 | S | architecture, security | — | plan-approval | 1 | 2026-12-17 |
+| T-038 | Accept only known colour ids when saving an item | MERGED | P2 | S | data, security | — | plan-approval | 1 | 2026-12-17 |
+| BUG-018 | Outfit suggestions put the same accessory in every outfit | MERGED | P1 | S | data, ui, security | — | plan-approval | 1 | 2026-12-14 |
+| BUG-019 | Try-on render draws clothes from the wrong photo and adds pieces that are not in the outfit | MERGED | P1 | S | data, security | — | plan-approval | 1 | 2026-12-14 |
+| T-040 | Draw accessories in try-on renders | MERGED | P2 | S | data, security, ui | BUG-019 | plan-approval | 1 | 2026-12-16 |
 | F-1200 | Admin role from mmlabs Identity | MERGED | P1 | S | security, architecture | — | plan-approval | 0 | 2026-12-13 |
 | F-1202 | Admin audit log | MERGED | P1 | S | security, db | F-1200 | plan-approval | 0 | 2026-12-13 |
 | F-1202.2 | Admin audit screen | MERGED | P1 | S | ui, ux | F-1202 | none | 0 | 2026-12-13 |
@@ -173,6 +173,7 @@ This board is changed only on `main` (D16); each ticket's `ticket.md` is the sou
 | F-1201.5 | Try-on screen off state | MERGED | P1 | S | ui, data | F-1201.1 | none | 0 | 2026-12-13 |
 | F-1201.2 | AI settings screen | MERGED | P1 | S | ui, ux | F-1201.4 | none | 0 | 2026-12-13 |
 | F-1201.3 | Characters admin screen | MERGED | P1 | S | ui, ux | F-1200 | none | 0 | 2026-12-13 |
+| T-034 | Give the admin console its own /admin page | MERGED | P2 | S | ui, ux | F-1201.2 | none | 0 | 2026-12-14 |
 | F-1203.1 | Admin user list API | MERGED | P1 | M | security, db, architecture, data | F-1202 | plan-approval | 0 | 2026-12-14 |
 | F-1203.2 | Admin user list screen | MERGED | P1 | S | ui, ux | F-1203.1 | plan-approval | 0 | 2026-12-14 |
 | F-1204.1 | Account deletion engine | MERGED | P2 | M | security, db, architecture | F-1202, F-1203.1 | plan-approval | 2 | 2026-12-14 |
