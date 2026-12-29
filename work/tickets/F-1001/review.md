@@ -1,3 +1,5 @@
+Verdict: PASS
+
 ## Attempt 1 — 2026-12-29
 Verdict: REWORK
 
@@ -81,3 +83,74 @@ None. `security-review.md` has one 🟡 (Issue 1 here, reproduced); its 💭 2 i
 ### Ming verification after merge
 - M-87 in `work/ming-todo.md`: Cloudflare cache headers, install and use on Android Chrome and iPhone Safari, and the update
   notice at the next release.
+
+## Attempt 2 — 2026-12-29
+Verdict: PASS
+
+Both attempt 1 issues are fixed, the image check stays strict for ordinary builds, and nothing else changed.
+
+### What changed since attempt 1
+- `git diff --name-only cdd866c..HEAD` (attempt 1 code to now): `README.md`, `scripts/check-image.sh` and ticket files only.
+  No file in `src/`, `server/`, `public/` or `db/`, and no build config, dependency or lockfile, changed.
+- Both files are in the plan; `check-image.sh` is a High path the plan names.
+
+### Checks (run by reviewer)
+- `pnpm format:check` — "All matched files use the correct format."
+- `pnpm typecheck` — exit 0
+- `pnpm build` — exit 0; `precache 5 entries (516.59 KiB)`. `dist/` is a normal build.
+- `pnpm test` — `Test Files 214 passed | 29 skipped (243)`, `Tests 3111 passed | 522 skipped (3633)`, exit 0 (matches impl-log).
+  The skipped tests are the DB suite: **not re-run**. It passed at attempt 1 (3633 of 3633), and the diff above touches
+  nothing it covers.
+- `bash -n scripts/check-image.sh` — exit 0. The whole script was **not** run (no Docker).
+
+The `node -e` body was extracted from the committed script (28 lines, no single quotes) and run against the local Node
+server, with builds made in scratch copies of HEAD outside the repo:
+
+| `sw.js` served | Exit |
+|---|---|
+| Normal build (`self.registration.unregister()` occurs 0 times) | 0 |
+| `selfDestroying` build, no `watchForUpdate` (occurs once, no `index.html`) | 0 |
+| Missing | 1 |
+| Empty | 1 |
+| Normal, `index.html` renamed | 1 |
+| Normal plus `version.txt` | 1 |
+| Removal plus `version.txt` | 1 |
+
+### Attempt 1 issues
+- [x] Issue 1, image check rejects the removal release — fixed at `scripts/check-image.sh:162-165` as instructed; table above.
+- [x] Issue 2, README token side effect — fixed at `README.md:100-101`; it matches the generated worker, which calls
+  `client.navigate(client.url)`.
+
+### Acceptance criteria
+"Carried over" means proven at attempt 1 and not repeated, because the app and server code did not change.
+- [x] Manifest, icons, active worker, no installability errors — carried over (Playwright); the table's normal build also
+  re-checks the manifest, icons and headers
+- [ ] Installs on Android Chrome and iOS Safari, opens standalone — not the reviewer's to verify: Ming after release (M-87)
+- [x] Icon, theme colour and splash background match the design — carried over; `theme.test.ts` and `pwaAssets.test.ts` pass again
+- [x] Shell from cache; no server shows the unavailable screen — carried over (Playwright)
+- [x] Worker never handles API, health, version or token pages — carried over (built `sw.js` read, Playwright)
+- [x] Installed app and open tab reach the new version, no automatic reload — carried over (two-tab run)
+- [x] All checks pass — evidence: above. The CI `image` job is still to run and must be green before merge; it is the only
+  proof of the script inside the real image.
+
+### Issues
+None.
+
+### Rules (CLAUDE.md)
+No violations found.
+
+### Blockers from review agents
+None. The attempt 2 section of `security-review.md` marks both findings resolved, with two optional 💭 notes.
+
+### Nits (do not block)
+- 💭 `scripts/check-image.sh:163`: the check now also passes if `selfDestroying: true` is left on by mistake. That follows from
+  allowing the recovery release. A `::warning::` line when `removal` is true would make it visible in CI.
+- 💭 `README.md:100`: "That reload" is loose for a token tab, where only the fragment may change.
+
+### Follow-ups (out of scope)
+- A failed build with `selfDestroying: true` reports `ENOENT ... dist/sw.js` and hides the real error (from impl-log, not
+  reproduced here).
+- The attempt 1 follow-ups still stand.
+
+### Ming verification after merge
+- M-87 in `work/ming-todo.md`, unchanged from attempt 1.

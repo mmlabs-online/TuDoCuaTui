@@ -93,3 +93,38 @@ This was a static review with Read/Grep/Glob only. I ran no tests, browser, Dock
 
 ## Follow-ups (out of scope)
 - After another tab applies an update, an old tab may fail to load a chunk it had not loaded yet, such as the photo worker. Already in impl-log; this affects availability, not security.
+
+## Attempt 2
+
+# Security re-check: F-1001, attempt 2
+
+**No 🔴 blockers and no new 🟡.** Findings 1 and 2 are both resolved. There are two optional 💭 notes.
+
+This was a static check with Read/Grep only. I did not run the script, a browser or Docker, and I had no `git diff`, so I did not confirm that only the two named files changed. The run results cited below come from impl-log and review.md.
+
+## Finding 1 (🟡, recovery release failed the image check): resolved
+`/home/user/TuDoCuaTui/scripts/check-image.sh:162-165`
+- The condition is the one I asked for. The plugin's removal worker (`node_modules/vite-plugin-pwa/dist/index.js:173-197`) contains `self.registration.unregister()` and not `version.txt`, so it passes.
+- impl-log records the extracted `node -e` body exiting 0 on both a normal and a `selfDestroying` build.
+- The new lines contain no single quotes, so the shell quoting is intact. The whole script in a real image is still unproven until the CI `image` job runs.
+
+## Does the relaxed condition let a bad ordinary worker through?
+**No, not for workers this build generates.**
+- An ordinary worker could skip the `index.html` rule only by containing the exact text `self.registration.unregister()`. I searched the current `dist/sw.js`: it has no such text, and it does contain `index.html`.
+- An ordinary worker without `index.html` still fails, and so does a missing `sw.js`. impl-log shows exit 1 for both.
+- The `version.txt` ban, status, content type and `no-cache` checks still apply to both kinds of worker.
+- **Limit:** this is a text match, not a behaviour test. A hand-written worker containing that text would pass, but the project has none.
+
+## Finding 2 (💭, recovery worker and open token pages): resolved
+`/home/user/TuDoCuaTui/README.md:98-101`
+- The README now warns that the token can return to the address bar and says what to do. review.md reproduced this on `/reset-password`.
+
+## Is the README text accurate?
+**Yes in substance.** The plugin code confirms that the worker unregisters itself, navigates the tabs it controls to `client.url`, and deletes the caches. The advice to close the tab and reopen the email link is sound.
+
+## Notes (optional, do not block)
+- 💭 **"That reload" is slightly loose for a token tab** (`README.md:100`). When only the `#token=…` part differs, the browser normally changes the address without reloading the page. This fits review.md, where the token was still showing about 4 seconds later. Closing the tab also does not remove the URL from browser history. The token is not sent to the server through the fragment. Optional rewording: "The worker sends each tab to its original URL, so an open verify or reset page can get its one-time token back in the address bar (and browser history)."
+- 💭 **A removal release passes silently** (`check-image.sh:163`). If `selfDestroying: true` were left on by mistake, CI would stay green and the PWA would be removed. That follows from allowing recovery releases and exposes no data. Optional fix, after line 163: `if (removal) console.log("::warning::pwa: /sw.js is the self-destroying removal worker");`
+
+## Follow-ups
+None new.

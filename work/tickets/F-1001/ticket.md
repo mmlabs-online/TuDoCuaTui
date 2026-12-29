@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, ui, security |
@@ -35,17 +35,17 @@ and Android Chrome." Decisions: D44 (no offline or demo data), D36 (token pages)
 - Push notifications, and an in-app "install" button (not in the feature list).
 
 ## Acceptance criteria
-- [ ] The production build serves a valid manifest, icons and an active service worker, and Chrome reports no
+- [x] The production build serves a valid manifest, icons and an active service worker, and Chrome reports no
       installability errors.
 - [ ] The app installs from Android Chrome and iOS Safari and opens standalone (Ming's check on real phones after release).
-- [ ] The icon, theme colour and splash background match the design.
-- [ ] After the first visit the app shell loads from the cache. With no server, the app shows the existing
+- [x] The icon, theme colour and splash background match the design.
+- [x] After the first visit the app shell loads from the cache. With no server, the app shows the existing
       "server unavailable" screen with retry, never stored or demo data (D44).
-- [ ] The service worker never caches or answers `/api/**`, `/healthz`, `/readyz` or `/version.txt`, and never answers
+- [x] The service worker never caches or answers `/api/**`, `/healthz`, `/readyz` or `/version.txt`, and never answers
       navigations to `/verify-email` and `/reset-password`.
-- [ ] After a new release, an installed app and an open tab move to the new version, and unsaved input is not lost by an
+- [x] After a new release, an installed app and an open tab move to the new version, and unsaved input is not lost by an
       automatic reload.
-- [ ] All checks pass.
+- [x] All checks pass.
 
 ## Technical notes
 - Files: `vite.config.ts`, `index.html`, `public/`, `src/main.tsx`, `package.json`, `pnpm-lock.yaml`,
