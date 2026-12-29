@@ -298,7 +298,7 @@ The admin can adjust the grant numbers and add credits manually.
 #### F-705 · Sticker spike on 10 hard items · P1 · M4 · M · DONE
 - Original scope: the same 10 hard items with Gemini and OpenAI, then (D58) Gemini and Claude SVG. Spike code stays out of `server/` and production.
 - **Outcome (Ming, 2026-12-11):** closed **without blind scoring**; the 8/10 gate was **not applied**. Gemini was not run (free tier, 429 "limit 0" on image models). Claude SVG stickers (v0, v1) were produced but not scored; the composite test showed that sets, sheer fabric, scale and layering break on a layered avatar. Three OpenAI `gpt-image-2.6-flare` try-on renders achieved the requested stylised 3D look, the same character across outfits when the first render is passed back as a reference, and faithful garments. Misses: footwear was ignored (heels instead of the requested sneakers) and a leaf print was simplified. Total spike spend about $1.75.
-- **Consequence:** Ming chose the OpenAI 3D character try-on direction. F-708 and F-709 are retired, F-710 is deferred and F-711 replaces them, pending the decision that replaces D58 (M-57). Details: `work/tickets/F-705/result.md`.
+- **Consequence:** Ming chose the OpenAI 3D character try-on direction. F-708 and F-709 are retired, F-710 is deferred (activated later, D65) and F-711 replaces them, pending the decision that replaces D58 (M-57). Details: `work/tickets/F-705/result.md`.
 
 #### F-706 · Shared AI key, credit ledger and spend cap · P1 · M4 · L (split) · High · depends on D52, D53
 - **F-706.1 Ledger:** Postgres ledger with reserve, commit and refund; welcome and monthly grants applied lazily on first AI use (there is no users table, D50).

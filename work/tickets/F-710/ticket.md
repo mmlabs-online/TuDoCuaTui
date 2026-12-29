@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P2 |
 | Size | M |
 | Milestone | M4 |
@@ -30,11 +30,11 @@ Show a suggested outfit as a collage of the user's own item photos in the same l
 - Any provider call or credit charge; stickers and avatars (F-708, F-709).
 
 ## Acceptance criteria
-- [ ] The collage uses the existing authenticated photo path and makes no provider call (0 credits).
-- [ ] Items appear in the layer order main → outer → shoes → accessory.
-- [ ] An item with no photo shows a placeholder.
-- [ ] Works at 390px and in dark mode (R9; one-off Playwright check, D42); Vietnamese copy stays in one place per feature (R6).
-- [ ] All checks pass (format, typecheck, test, build).
+- [x] The collage uses the existing authenticated photo path and makes no provider call (0 credits).
+- [x] Items appear in the layer order main → outer → shoes → accessory.
+- [x] An item with no photo shows a placeholder.
+- [x] Works at 390px and in dark mode (R9; one-off Playwright check, D42); Vietnamese copy stays in one place per feature (R6).
+- [x] All checks pass (format, typecheck, test, build).
 
 ## Technical notes
 - Activated by D65 (2026-12-29). The old condition "runnable only if F-705 fails" no longer applies.
