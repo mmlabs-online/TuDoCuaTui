@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P0 |
 | Size | S |
 | Areas | ui, data, security |
@@ -31,13 +31,13 @@ Let the user record a wear for an earlier day, so a forgotten day still counts i
 - Removing a wear on a chosen day, unless Ming asks for it (see Open questions).
 
 ## Acceptance criteria
-- [ ] "Mặc hôm nay" and "−1" keep their current behaviour and messages.
-- [ ] "Chọn ngày" records a wear on the chosen earlier day; the wear count goes up by 1, and "Lần cuối" changes only when that day is later than the current last wear.
-- [ ] Future dates cannot be picked, and the server refuses them too.
-- [ ] Picking a day that already has a wear adds nothing and shows "Đã ghi nhận ngày này rồi".
-- [ ] "Today" follows the Vietnam calendar date, also between 00:00 and 07:00 (UTC+7).
-- [ ] Works at 390px and in dark mode (R9); Vietnamese copy stays in one place (R6).
-- [ ] All checks pass.
+- [x] "Mặc hôm nay" and "−1" keep their current behaviour and messages.
+- [x] "Chọn ngày" records a wear on the chosen earlier day; the wear count goes up by 1, and "Lần cuối" changes only when that day is later than the current last wear.
+- [x] Future dates cannot be picked, and the server refuses them too.
+- [x] Picking a day that already has a wear adds nothing and shows "Đã ghi nhận ngày này rồi".
+- [x] "Today" follows the Vietnam calendar date, also between 00:00 and 07:00 (UTC+7).
+- [x] Works at 390px and in dark mode (R9); Vietnamese copy stays in one place (R6).
+- [x] All checks pass.
 
 ## Technical notes
 - Files: `src/features/items/Editor.tsx` (wear bar), `src/features/items/copy.ts`, `src/App.tsx` (`onWorn`), `src/data/repo.ts`, `src/data/repo.http.ts`, `src/data/useWardrobe.ts`, `src/test/memoryRepo.ts`, `server/validate.js` (`parseWearInput`), `server/api.js`, `server/items.js` (`wearItem`).
