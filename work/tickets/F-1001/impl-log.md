@@ -86,3 +86,53 @@ None.
 ### Scope self-check
 - Could the diff be smaller? no
 - Diff size (without lockfile and work/tickets): 29 files changed, 617 insertions(+), 10 deletions(-); about half are tests
+
+## Attempt 2 — 2026-12-29 (rework)
+
+### Files touched
+| File | Required because |
+|---|---|
+| `scripts/check-image.sh` | Review Issue 1: the "pwa" section accepts the `selfDestroying` removal worker; an ordinary `sw.js` must still precache `index.html`, and neither may name `version.txt` |
+| `README.md` | Review Issue 2: the removal release can put a one-time token back in the address bar of an open verify or reset page |
+
+### Tests added / changed
+- None. The change is a shell check and documentation; proven by the runs below. No app code changed.
+
+### Image check body against the local Node server
+Scratch copies of the tracked files outside the repo (`node_modules` linked, no `dist/` before building). The removal copy
+has `selfDestroying: true` and no `watchForUpdate` block in `main.tsx`, as README says. The `node -e` body was extracted
+from the committed script (28 lines, no single quotes) and run against each copy's `server/index.js` on port 3000.
+
+```
+== normal
+exit=0
+== sd                      (selfDestroying build, sw.js 608 bytes)
+exit=0
+== nosw                    (normal build, dist/sw.js removed)
+::error::pwa: /sw.js is 404 text/plain; charset=utf-8 null
+exit=1
+== neither                 (normal sw.js with index.html renamed to x.html)
+::error::pwa: /sw.js must precache index.html (or remove itself) and not version.txt
+exit=1
+```
+
+- `self.registration.unregister()` occurs 0 times in the normal `sw.js` and once in the removal one.
+- Docker is not available here: the script as a whole was not run; the CI `image` job proves that.
+
+### Checks (actual output summary)
+- format:check: "All matched files use the correct format." (522 files)
+- typecheck: exit 0
+- build: `precache 5 entries (516.59 KiB)`, `files generated dist/sw.js`; `dist/` is a normal build
+- `bash -n scripts/check-image.sh`: exit 0
+- test: `Test Files  214 passed | 29 skipped (243)`, `Tests  3111 passed | 522 skipped (3633)`. No `TEST_DATABASE_URL`, so
+  the DB suite was skipped; not needed, as no app or server code changed.
+
+### Out-of-plan files
+None.
+
+### Follow-ups (noticed, not done)
+- A build that fails while `selfDestroying: true` is set reports `ENOENT ... dist/sw.js` from the plugin's close hook and
+  hides the real error.
+
+### Scope self-check
+- Could the diff be smaller? no. `vite.config.ts` is unchanged. The review's optional notes were left alone.

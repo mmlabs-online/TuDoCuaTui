@@ -97,6 +97,8 @@ release PR by hand. To go back later, release a new version; do not reuse a tag,
   `watchForUpdate` call in `main.tsx`. Without the second change, every page load would register the worker again.
 - That worker unregisters itself, reloads the open tabs it controls and deletes the caches. The reload is automatic, so
   unsaved input in those tabs is lost.
+- That reload reuses the tab's original URL, so an open verify or reset page can get its one-time token back in the
+  address bar. Close that tab and open the email link again.
 - Keep that release live until the phones have opened the app once. Never rename or delete `/sw.js` before then.
 
 **Run the image locally** (needs Docker): `docker build -t tudo . && docker run --rm -p 3000:3000 tudo`, then open

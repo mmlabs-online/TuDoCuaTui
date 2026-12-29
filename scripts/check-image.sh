@@ -159,8 +159,10 @@ const get = async (p) => {
   const sw = await get("/sw.js");
   if (sw.status !== 200 || !sw.type.startsWith("text/javascript") || sw.cache !== "no-cache")
     fail("/sw.js is " + sw.status + " " + sw.type + " " + sw.cache);
-  if (!sw.body.includes("index.html") || sw.body.includes("version.txt"))
-    fail("/sw.js must precache index.html and not version.txt");
+  // The removal release (README, "Rollback and the service worker") ships a self-destroying worker.
+  const removal = sw.body.includes("self.registration.unregister()");
+  if ((!removal && !sw.body.includes("index.html")) || sw.body.includes("version.txt"))
+    fail("/sw.js must precache index.html (or remove itself) and not version.txt");
   const m = await get("/manifest.webmanifest");
   if (m.status !== 200 || m.type !== "application/manifest+json" || m.cache !== "no-cache")
     fail("/manifest.webmanifest is " + m.status + " " + m.type + " " + m.cache);
