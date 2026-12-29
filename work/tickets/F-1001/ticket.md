@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 2 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T09:42:13Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/180 |
 
 ## Goal
 Ming can install the app on the phone's home screen, where it opens full screen with its own icon and starts fast
@@ -87,3 +87,9 @@ Open questions (defaults for the plan; Ming confirms at plan approval):
 - Done: two consults and the plan (READY).
 - In progress / next: Ming approves the plan (M-86), then implement, review and PR.
 - Gotchas: new PNGs would go to Git LFS without an exemption; the first PWA release cannot be undone by an image rollback alone.
+
+### 2026-12-29 — claude — DONE
+- Agent calls: 6 since approval (implementer ×2 126k + 46k tokens, reviewer ×2 107k + not reported, security auditor ×2 90k + 42k); the planner used 129k before approval
+- Done: manifest, icons, app-shell service worker, update notice, server cache headers, image check; review PASS on attempt 2.
+- In progress / next: Ming merges the PR once CI is green, releases, then does M-87 (Cloudflare headers, both phones).
+- Gotchas: worked on the session's designated branch, not `ticket/F-1001`. An image rollback alone does not remove the service worker (README).
