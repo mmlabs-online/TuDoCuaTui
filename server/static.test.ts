@@ -20,6 +20,8 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(dir, "version.txt"), "1.2.3");
   fs.writeFileSync(path.join(dir, "robots.txt"), "User-agent: *");
   fs.writeFileSync(path.join(dir, "assets", "x.js"), "console.log(1)");
+  fs.writeFileSync(path.join(dir, "sw.js"), "self.skipWaiting()");
+  fs.writeFileSync(path.join(dir, "manifest.webmanifest"), "{}");
   fs.writeFileSync(path.join(dir, ".env"), "SECRET=1");
   fs.mkdirSync(path.join(dir, ".git"));
   fs.writeFileSync(path.join(dir, ".git", "config"), "SECRET=2");
@@ -74,6 +76,34 @@ describe("static serving", () => {
     const res = await fetch(base + "/robots.txt");
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBeNull();
+  });
+
+  it.each([
+    ["/sw.js", "text/javascript; charset=utf-8"],
+    ["/manifest.webmanifest", "application/manifest+json"],
+  ])("`%s` -> `%s`, `no-cache`", async (p, type) => {
+    const res = await fetch(base + p);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe(type);
+    expect(res.headers.get("cache-control")).toBe("no-cache");
+  });
+
+  it("missing `/sw.js`, manifest and icon -> 404, never index.html", async () => {
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), "tudo-bare-"));
+    fs.writeFileSync(path.join(bare, "index.html"), "<html>INDEX</html>");
+    const s = http.createServer((req, res) => void serveStatic(req, res, bare, req.url ?? "/"));
+    try {
+      await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+      const origin = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+      for (const p of ["/sw.js", "/manifest.webmanifest", "/icons/x.png"]) {
+        const res = await fetch(origin + p);
+        expect(res.status, p).toBe(404);
+        expect(await res.text()).not.toContain("INDEX");
+      }
+    } finally {
+      await new Promise((r) => s.close(r));
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
   });
 
   it("`/assets/x.js` found -> immutable, `text/javascript; charset=utf-8`", async () => {

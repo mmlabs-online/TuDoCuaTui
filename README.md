@@ -39,7 +39,7 @@ pnpm dev
   stored AI key and production then answers `key_unreadable`); with the production Google credentials, photo deletes
   are real.
 - If the Node server is not running, the app shows "Không kết nối được máy chủ" with a retry, never demo data.
-- `pnpm preview` has no proxy and no token.
+- `pnpm preview` serves on port 8444 (`TUDO_DEV_PORT` + 1) and has no proxy and no token.
 
 The production build is served by the Node server (`node server/index.js`): the app detects it through `/healthz` at
 startup, then signs in with mmlabs Identity.
@@ -88,6 +88,18 @@ the first Node release PR on the deployment repo, merged together with `release.
 the revert. If deployment `main` blocks that push the run ends `restore-unpushed`: the server is fine, revert the
 release PR by hand. To go back later, release a new version; do not reuse a tag, or revert both files in
 `apps/tudocuatui/` of the deployment repo in a non-`release/` PR (migrations stay).
+
+**Rollback and the service worker** (F-1001): phones and browsers keep the app shell through `/sw.js`.
+- Between two PWA releases, an image rollback works: the older `sw.js` differs and arrives as a normal update.
+- Going back to a release from **before** the PWA does not remove the worker. The automatic restore after a failed first
+  deploy has the same limit for anyone who opened the app in that window.
+- To remove the PWA, release a **new** version with `selfDestroying: true` in `VitePWA(...)` and without the
+  `watchForUpdate` call in `main.tsx`. Without the second change, every page load would register the worker again.
+- That worker unregisters itself, reloads the open tabs it controls and deletes the caches. The reload is automatic, so
+  unsaved input in those tabs is lost.
+- That reload reuses the tab's original URL, so an open verify or reset page can get its one-time token back in the
+  address bar. Close that tab and open the email link again.
+- Keep that release live until the phones have opened the app once. Never rename or delete `/sw.js` before then.
 
 **Run the image locally** (needs Docker): `docker build -t tudo . && docker run --rm -p 3000:3000 tudo`, then open
 `http://localhost:3000`. The server needs the identity config, so add

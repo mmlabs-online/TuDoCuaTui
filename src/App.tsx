@@ -37,7 +37,7 @@ import { createHttpWeather } from "@/data/weather";
 import type { GetToken } from "@/data/authFetch";
 import { useAppPath } from "@/lib/useAppPath";
 import { ADMIN_PATH, isAdminPath } from "@/shared/appPaths";
-import { THEME_KEY } from "@/lib/theme";
+import { applyTheme, THEME_KEY } from "@/lib/theme";
 import { APP_VERSION } from "@/lib/version";
 
 function App({
@@ -113,7 +113,7 @@ function App({
   const { toast, notify } = useToast();
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
+    applyTheme(dark);
     localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
   }, [dark]);
 

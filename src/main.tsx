@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { probeServer } from "./data/serverProbe";
 import { ServerUnavailable } from "./features/layout/ServerUnavailable";
+import { UpdateNotice } from "./features/layout/UpdateNotice";
+import { watchForUpdate } from "./lib/appUpdate";
 import { takeTokenHash } from "./lib/boot";
 import { clearLegacyAuthKeys } from "./lib/legacySession";
 import { startup, type View } from "./lib/startup";
@@ -45,3 +47,12 @@ async function show(v: View) {
 }
 
 void startup({ probe: () => probeServer(), dev: import.meta.env.DEV, show });
+
+// Not on a token link: that page came from the network, and a reload would lose the one-time token.
+if (import.meta.env.PROD && !link) {
+  const updates = ReactDOM.createRoot(document.getElementById("update")!);
+  watchForUpdate({
+    onReady: (apply) =>
+      updates.render(<UpdateNotice onReload={apply} onLater={() => updates.render(null)} />),
+  });
+}

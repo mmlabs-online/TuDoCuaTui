@@ -145,6 +145,40 @@ served=$(probe "$NAME" /version.txt | tail -n +2 | tr -d '\n')
 if [ "$served" != "$EXPECTED_VERSION" ]; then
   echo "::error::smoke failed: served /version.txt is '$served', expected '$EXPECTED_VERSION'"; exit 1
 fi
+echo "== pwa"
+# Catches Git LFS pointers and missing files in the real image (F-1001). No single quotes inside the script.
+if ! docker exec "$NAME" node -e '
+const fail = (m) => { console.log("::error::pwa: " + m); process.exit(1); };
+const get = async (p) => {
+  const r = await fetch("http://127.0.0.1:3000" + p);
+  const type = r.headers.get("content-type") ?? "";
+  const cache = r.headers.get("cache-control");
+  return { status: r.status, type, cache, body: Buffer.from(await r.arrayBuffer()) };
+};
+(async () => {
+  const sw = await get("/sw.js");
+  if (sw.status !== 200 || !sw.type.startsWith("text/javascript") || sw.cache !== "no-cache")
+    fail("/sw.js is " + sw.status + " " + sw.type + " " + sw.cache);
+  // The removal release (README, "Rollback and the service worker") ships a self-destroying worker.
+  const removal = sw.body.includes("self.registration.unregister()");
+  if ((!removal && !sw.body.includes("index.html")) || sw.body.includes("version.txt"))
+    fail("/sw.js must precache index.html (or remove itself) and not version.txt");
+  const m = await get("/manifest.webmanifest");
+  if (m.status !== 200 || m.type !== "application/manifest+json" || m.cache !== "no-cache")
+    fail("/manifest.webmanifest is " + m.status + " " + m.type + " " + m.cache);
+  const icons = JSON.parse(m.body.toString("utf8")).icons.map((i) => i.src);
+  if (icons.length === 0) fail("the manifest lists no icons");
+  for (const p of [...icons, "/icons/apple-touch-icon.png"]) {
+    const icon = await get(p);
+    if (icon.status !== 200 || icon.type !== "image/png" || icon.body.toString("hex", 0, 8) !== "89504e470d0a1a0a")
+      fail(p + " is not a PNG: " + icon.status + " " + icon.type);
+  }
+  const missing = await get("/icons/missing.png");
+  if (missing.status !== 404) fail("/icons/missing.png is " + missing.status + ", expected 404");
+})().catch((e) => fail(e.message));
+'; then
+  echo "::error::smoke failed: PWA files are wrong"; exit 1
+fi
 got=$(status "$NAME" /api/items)
 if [ "$got" != 401 ]; then echo "::error::smoke failed: /api/items without a bearer is $got, expected 401"; exit 1; fi
 got=$(docker exec "$NAME" node -e 'fetch("http://127.0.0.1:3000/api/items",{headers:{authorization:"Bearer x.y.z"}}).then(r=>console.log(r.status),()=>console.log("000"))' 2>/dev/null)

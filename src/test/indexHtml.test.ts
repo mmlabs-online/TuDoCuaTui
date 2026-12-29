@@ -24,9 +24,15 @@ describe("index.html", () => {
       `meta name="description" content="${DESCRIPTION}"`,
       'meta name="robots" content="noindex, nofollow"',
       'link rel="icon" href="/favicon.png"',
+      'link rel="manifest" href="/manifest.webmanifest"',
+      'link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"',
+      'meta name="theme-color" content="#f6f1e7"',
+      'meta name="apple-mobile-web-app-capable" content="yes"',
+      'meta name="apple-mobile-web-app-title" content="Tủ đồ"',
       'meta property="og:title" content="Tủ đồ của tôi"',
       `meta property="og:description" content="${DESCRIPTION}"`,
     ]);
+    expect(html).toContain('<div id="update" role="status"></div>');
     expect(html).not.toContain("<!--");
     expect(html).not.toMatch(/<style\b/i);
     // CSP forbids inline code: the only <script> is the module entry, with a src.

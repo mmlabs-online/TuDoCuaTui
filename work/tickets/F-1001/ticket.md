@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | DONE |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, ui, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 2 |
 | Created | 2026-12-29 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/TuDoCuaTui/pull/180 |
 
 ## Goal
 Ming can install the app on the phone's home screen, where it opens full screen with its own icon and starts fast
@@ -35,17 +35,17 @@ and Android Chrome." Decisions: D44 (no offline or demo data), D36 (token pages)
 - Push notifications, and an in-app "install" button (not in the feature list).
 
 ## Acceptance criteria
-- [ ] The production build serves a valid manifest, icons and an active service worker, and Chrome reports no
+- [x] The production build serves a valid manifest, icons and an active service worker, and Chrome reports no
       installability errors.
 - [ ] The app installs from Android Chrome and iOS Safari and opens standalone (Ming's check on real phones after release).
-- [ ] The icon, theme colour and splash background match the design.
-- [ ] After the first visit the app shell loads from the cache. With no server, the app shows the existing
+- [x] The icon, theme colour and splash background match the design.
+- [x] After the first visit the app shell loads from the cache. With no server, the app shows the existing
       "server unavailable" screen with retry, never stored or demo data (D44).
-- [ ] The service worker never caches or answers `/api/**`, `/healthz`, `/readyz` or `/version.txt`, and never answers
+- [x] The service worker never caches or answers `/api/**`, `/healthz`, `/readyz` or `/version.txt`, and never answers
       navigations to `/verify-email` and `/reset-password`.
-- [ ] After a new release, an installed app and an open tab move to the new version, and unsaved input is not lost by an
+- [x] After a new release, an installed app and an open tab move to the new version, and unsaved input is not lost by an
       automatic reload.
-- [ ] All checks pass.
+- [x] All checks pass.
 
 ## Technical notes
 - Files: `vite.config.ts`, `index.html`, `public/`, `src/main.tsx`, `package.json`, `pnpm-lock.yaml`,
@@ -78,4 +78,18 @@ Open questions (defaults for the plan; Ming confirms at plan approval):
 
 ## Notes / answers from Ming
 
+- 2026-12-29: Plan approved (Ming: "Duyệt plan F-1001"), with all five defaults: orange shirt icon, "Có bản mới" notice, plain iOS launch screen, light Android splash, roll-forward recovery.
+
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 3 (software-architect 70k tokens, frontend-developer 133k, planner usage not reported)
+- Done: two consults and the plan (READY).
+- In progress / next: Ming approves the plan (M-86), then implement, review and PR.
+- Gotchas: new PNGs would go to Git LFS without an exemption; the first PWA release cannot be undone by an image rollback alone.
+
+### 2026-12-29 — claude — DONE
+- Agent calls: 6 since approval (implementer ×2 126k + 46k tokens, reviewer ×2 107k + not reported, security auditor ×2 90k + 42k); the planner used 129k before approval
+- Done: manifest, icons, app-shell service worker, update notice, server cache headers, image check; review PASS on attempt 2.
+- In progress / next: Ming merges the PR once CI is green, releases, then does M-87 (Cloudflare headers, both phones).
+- Gotchas: worked on the session's designated branch, not `ticket/F-1001`. An image rollback alone does not remove the service worker (README).

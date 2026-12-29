@@ -282,6 +282,23 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       Expect `{"suggestion":{...}}` with a Vietnamese `name`. This is the only check against the real Anthropic API
       (model ids and the tool-use response shape are taken on trust). T-019.3 clears the saved key later; enter it again then.
 
+### F-1001 — Installable PWA
+- [ ] **M-87 — After F-1001 is deployed:** check Cloudflare and both phones.
+      Cloudflare, for `tudocuatui.mmlabs.online`: Browser Cache TTL is "Respect Existing Headers", and no Cache Rule or
+      Page Rule caches everything or overrides the origin's cache headers. Then
+      `curl -sI https://tudocuatui.mmlabs.online/sw.js` shows `content-type: text/javascript` and
+      `cache-control: no-cache`, and `cf-cache-status` is not a `HIT` with a growing `age`; repeat for
+      `/manifest.webmanifest` (`application/manifest+json`, `no-cache`).
+      Android Chrome and iPhone Safari:
+      1. Install to the home screen. Check the shirt icon and the name, and that the app opens without browser bars.
+      2. Sign in inside the installed app. iOS may need a separate sign-in from Safari.
+      3. Take a photo and pick one from the library.
+      4. Export CSV and JSON on the iPhone. The installed app may handle downloads differently from Safari.
+      5. Check the top and bottom edges on a notched phone, including AI settings and the admin page, light and dark.
+      6. Open a verify or reset email link. It is expected to open in the browser, not in the installed app.
+      7. At the **next** release, bring the installed app back from the background: "Có bản mới" appears, and "Tải lại"
+         moves the "Phiên bản" line to the new version.
+
 ## Plan approvals and escalations
 <!-- /run appends items here, e.g. "- [ ] Approve plan for F-101: work/tickets/F-101/plan.md" -->
 - [x] (2026-11-15, approved in session) Approve plan for T-019.7 (branch `claude/magical-cori-2ssw8l`): work/tickets/T-019.7/plan.md — SPA sign-in/sign-up/verify wired to Identity; confirm A1–A16 (A3 gate only for `auth: identity`, A6 distinct `no_access` notice, A9 sign-up does not sign in, A11 positional args kept); one ticket (~1,600 lines incl. tests)
@@ -376,6 +393,7 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
 - [ ] **M-83 — After T-040 merges, before deploying it (D64):** (1) confirm the OpenAI images/edits endpoint for `gpt-image-2.6-flare` accepts 6 input images and a ~10.4 MiB request body; (2) apply migration `20261214140000_tryon_renders_five_photos` with the usual `migrate` step before the new image serves renders; (3) after deploy, redraw the BUG-019 outfit and check the grey striped tote appears; (4) check the render's console cost is at most $0.1515 (else raise the per-image spend figure).
 - [x] (2026-12-29) **M-84 — Approve plan for BUG-020** (render route DB tests fail at random on CI): work/tickets/BUG-020/plan.md (touches server/**, test file only). Default built unless overridden: a short, uncharged `ai_busy` right after a render stays accepted product behaviour.
 - [x] (2026-12-29) **M-85 — Approve plan for F-501** (back-dated wear): work/tickets/F-501/plan.md (touches server/**). Defaults built unless overridden: 1 "−1" still removes the latest wear, so it cannot undo a wrong earlier date (fix later, with F-204); 2 "Mặc hôm nay" keeps the device date, "Chọn ngày" uses the Vietnam date; 3 the server keeps its ±1 day tolerance for "Mặc hôm nay"; 4 no limit in the past, days before the purchase date allowed; 5 success message "Đã ghi nhận mặc ngày dd/mm/yyyy"; 6 today can be picked in "Chọn ngày".
+- [x] (2026-12-29) **M-86 — Approve plan for F-1001** (installable PWA): work/tickets/F-1001/plan.md (touches server/static.js and scripts/check-image.sh). Defaults built unless overridden: 1 icon = the in-app orange shirt, also replacing the favicon; 2 "Có bản mới" notice with "Tải lại" / "Để sau", never an automatic reload; 3 iOS shows its plain launch screen; 4 the Android splash is always light cream; 5 the first PWA release cannot be undone by an image rollback alone: recovery is a new self-destroying release, which reloads open tabs.
 - [ ] **M-58 — Revoke or rotate the F-705 spike keys:** OpenAI and Gemini network secrets and the `F705_ANTHROPIC_KEY` variable on environment TuDoCuaTui (unless one is promoted under M-57).
 - [x] (2026-12-11, cancelled: Ming keeps the free tier; spike runs Claude SVG only) **M-56 — Enable billing for the F-705 Gemini key:** the key's Google Cloud project is still on the free tier (2026-12-11: `gemini-nano-banana-2.1` → 429, free-tier limit 0, second time). Link a billing account to that project (AI Studio → API keys → project → Set up billing) or replace the network secret for `generativelanguage.googleapis.com` with a key from a paid project. Optional: allow host `ai.google.dev` so the live Gemini price can be read. Then `/run F-705`.
 - [x] (2026-12-11) **M-55 — Add the F-705 keys** (environment **TuDoCuaTui**, created 2026-12-11): Settings → Network secrets → add host `generativelanguage.googleapis.com`, header `x-goog-api-key`, value = the Gemini key (billing enabled); and Environment variables → `ANTHROPIC_API_KEY` = a Claude API key (D58; network secrets cannot be saved for Anthropic hosts). Start a new session on that environment so the variable is loaded. The secure form Claude can open cannot save this header, so it has to be added there by hand. Then tell Claude to resume `/run F-705`.

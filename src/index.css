@@ -4046,3 +4046,40 @@ main {
     padding-inline: 14px;
   }
 }
+
+/* F-1001: "new version" notice, above the toast and under modals. */
+.update-notice {
+  position: fixed;
+  right: 24px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 90;
+  max-width: 340px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.update-notice p {
+  margin: 4px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.update-actions {
+  display: flex;
+  gap: 8px;
+}
+.update-actions .btn {
+  min-height: 44px;
+}
+html:has(.modal-backdrop) #update {
+  display: none;
+}
+@media (max-width: 650px) {
+  .update-notice {
+    right: 12px;
+    left: 12px;
+    max-width: none;
+  }
+}
