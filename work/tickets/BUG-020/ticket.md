@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Severity | S3 |
 | Priority | P1 |
 | Size | S |
@@ -13,9 +13,9 @@
 | Introduced in | F-711.4 (route and test file added) |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-12-29 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-29T02:23:40Z |
 | PR | — |
 
 ## Report
@@ -63,7 +63,7 @@ Open for the plan: a client that taps again immediately after a response can get
 ## Notes / answers from Ming
 - 2026-12-29: record and fix in a separate PR.
 
-Waiting for Ming: plan approval (High tier)
+- 2026-12-29: Plan approved (Ming: "Duyệt plan BUG-020"), including the default that a short, uncharged `ai_busy` right after a render stays accepted.
 
 ## Handoff
 
