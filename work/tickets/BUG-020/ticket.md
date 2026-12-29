@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | PLANNING |
+| State | BLOCKED |
 | Severity | S3 |
 | Priority | P1 |
 | Size | S |
@@ -15,7 +15,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T01:57:26Z |
+| Claimed by | — |
 | PR | — |
 
 ## Report
@@ -44,7 +44,7 @@ The `ci` job fails at random in `server/ai/renderRoute.db.test.ts`, each time in
 Open for the plan: a client that taps again immediately after a response can get the same short `ai_busy`. Decide whether that matters in the product or only in tests.
 
 ## Scope
-- Make the affected tests deterministic. Check every test in the file for the same pattern, not only the 8 above.
+- Make the affected tests deterministic. Check every test in the file for the same pattern, not only the 8 above. The consult found a ninth, "logs: ai_render carries only fixed fields", which passes silently.
 
 ## Out of scope
 - Skipping, retrying or loosening a test.
@@ -63,4 +63,12 @@ Open for the plan: a client that taps again immediately after a response can get
 ## Notes / answers from Ming
 - 2026-12-29: record and fix in a separate PR.
 
+Waiting for Ming: plan approval (High tier)
+
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 2, about 166k tokens in total (software-architect 88k, planner 78k; input/output split not reported)
+- Done: race reproduced and recorded; plan READY (test-only, `server/ai/renderRoute.db.test.ts`).
+- In progress / next: Ming approves the plan (M-84), then implement, review and PR.
+- Gotchas: wait per request, not for all requests; three tests hold one request open on purpose.
