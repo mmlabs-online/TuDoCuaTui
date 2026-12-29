@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Type | bug |
-| State | REVIEW |
+| State | DONE |
 | Severity | S3 |
 | Priority | P1 |
 | Size | S |
@@ -51,10 +51,10 @@ Open for the plan: a client that taps again immediately after a response can get
 - Changing the credit, spend or dedupe behaviour of the route.
 
 ## Acceptance criteria
-- [ ] Regression evidence: with the 50 ms delay, the file fails before the fix and passes after it (recorded in impl-log; the delay is not committed).
-- [ ] Without the delay, the file passes 20 consecutive runs against a real Postgres.
-- [ ] No assertion is removed or weakened.
-- [ ] All checks pass, with the DB tests running against a real Postgres.
+- [x] Regression evidence: with the 50 ms delay, the file fails before the fix and passes after it (recorded in impl-log; the delay is not committed).
+- [x] Without the delay, the file passes 20 consecutive runs against a real Postgres.
+- [x] No assertion is removed or weakened.
+- [x] All checks pass, with the DB tests running against a real Postgres.
 
 ## Technical notes
 - Files: `server/ai/renderRoute.db.test.ts`; `server/ai/renderRoute.js` only if the plan shows a product race worth fixing. `server/**` is a High path.
