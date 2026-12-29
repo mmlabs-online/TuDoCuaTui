@@ -282,6 +282,23 @@ Tick (`- [x]`) and date items when done. `/run` adds plan-approval and escalatio
       Expect `{"suggestion":{...}}` with a Vietnamese `name`. This is the only check against the real Anthropic API
       (model ids and the tool-use response shape are taken on trust). T-019.3 clears the saved key later; enter it again then.
 
+### F-1001 — Installable PWA
+- [ ] **M-87 — After F-1001 is deployed:** check Cloudflare and both phones.
+      Cloudflare, for `tudocuatui.mmlabs.online`: Browser Cache TTL is "Respect Existing Headers", and no Cache Rule or
+      Page Rule caches everything or overrides the origin's cache headers. Then
+      `curl -sI https://tudocuatui.mmlabs.online/sw.js` shows `content-type: text/javascript` and
+      `cache-control: no-cache`, and `cf-cache-status` is not a `HIT` with a growing `age`; repeat for
+      `/manifest.webmanifest` (`application/manifest+json`, `no-cache`).
+      Android Chrome and iPhone Safari:
+      1. Install to the home screen. Check the shirt icon and the name, and that the app opens without browser bars.
+      2. Sign in inside the installed app. iOS may need a separate sign-in from Safari.
+      3. Take a photo and pick one from the library.
+      4. Export CSV and JSON on the iPhone. The installed app may handle downloads differently from Safari.
+      5. Check the top and bottom edges on a notched phone, including AI settings and the admin page, light and dark.
+      6. Open a verify or reset email link. It is expected to open in the browser, not in the installed app.
+      7. At the **next** release, bring the installed app back from the background: "Có bản mới" appears, and "Tải lại"
+         moves the "Phiên bản" line to the new version.
+
 ## Plan approvals and escalations
 <!-- /run appends items here, e.g. "- [ ] Approve plan for F-101: work/tickets/F-101/plan.md" -->
 - [x] (2026-11-15, approved in session) Approve plan for T-019.7 (branch `claude/magical-cori-2ssw8l`): work/tickets/T-019.7/plan.md — SPA sign-in/sign-up/verify wired to Identity; confirm A1–A16 (A3 gate only for `auth: identity`, A6 distinct `no_access` notice, A9 sign-up does not sign in, A11 positional args kept); one ticket (~1,600 lines incl. tests)

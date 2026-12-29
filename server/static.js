@@ -66,11 +66,23 @@ export function referrerPolicyFor(urlPath) {
   return NO_REFERRER_PATHS.has(p) ? "no-referrer" : undefined;
 }
 
+// Revalidated on every load, so a new release (and service worker) gets past browser and Cloudflare caches.
+const NO_CACHE_FILES = new Set(["index.html", "version.txt", "sw.js", "manifest.webmanifest"]);
+
+/** Missing here = 404, never index.html. @param {string} urlPath */
+function isFileOnlyPath(urlPath) {
+  return (
+    urlPath.startsWith("/assets/") ||
+    urlPath.startsWith("/icons/") ||
+    urlPath === "/sw.js" ||
+    urlPath === "/manifest.webmanifest"
+  );
+}
+
 /** @param {string} urlPath @param {string} file */
 function cacheControlFor(urlPath, file) {
   if (urlPath.startsWith("/assets/")) return "public, max-age=31536000, immutable";
-  const base = path.basename(file);
-  if (base === "index.html" || base === "version.txt") return "no-cache";
+  if (NO_CACHE_FILES.has(path.basename(file))) return "no-cache";
   return undefined;
 }
 
@@ -87,7 +99,7 @@ export async function serveStatic(req, res, distDir, urlPath) {
   let cacheTarget = urlPath;
   if ("file" in resolved) {
     file = resolved.file;
-  } else if (urlPath.startsWith("/assets/")) {
+  } else if (isFileOnlyPath(urlPath)) {
     return notFound(res);
   } else {
     const index = await resolveStaticPath(distDir, "/index.html");

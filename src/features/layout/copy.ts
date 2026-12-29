@@ -11,6 +11,12 @@ export const LAYOUT_COPY = {
   },
   collage: "Một vài món đồ trong bộ sưu tập",
   signOut: "Đăng xuất",
+  update: {
+    title: "Có bản mới",
+    body: "Tải lại để cập nhật. Nội dung chưa lưu sẽ mất.",
+    reload: "Tải lại",
+    later: "Để sau",
+  },
   version: (v: string) => `Phiên bản ${v}`,
   serverUnavailable: {
     title: "Không kết nối được máy chủ",

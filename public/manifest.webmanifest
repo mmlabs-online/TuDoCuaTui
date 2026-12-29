@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "Tủ đồ của tôi",
+  "short_name": "Tủ đồ",
+  "description": "Quản lý tủ quần áo cá nhân với tìm kiếm, theo dõi số lần mặc và nhập xuất dữ liệu, giúp bạn dễ dàng sắp xếp và lựa chọn trang phục.",
+  "lang": "vi",
+  "display": "standalone",
+  "theme_color": "#f6f1e7",
+  "background_color": "#f6f1e7",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
