@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P2 |
 | Size | M |
 | Milestone | M4 |
@@ -11,7 +11,7 @@
 | Gate | none |
 | Depends on | F-705 |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-11-22 |
 | Claimed by | claude@2026-12-29T01:23:15Z |
 | PR | — |
